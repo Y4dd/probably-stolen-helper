@@ -170,3 +170,26 @@ export function filterAndSort(items: Item[], query: string, category: string, ke
   })
   return out
 }
+
+// Name other features use for this type; same shape as Item.
+export type InventoryItem = Item
+
+// Adding a name that is already listed tops up that line instead of making a duplicate. With a location given,
+// only a line in that location counts; without one (the add box has none) the first line of that name does.
+// A cost or value given with the new entry replaces the old one; blank (0) keeps it.
+export function addOrMerge(items: Item[], input: ItemInput, id: string): { items: Item[]; item: Item; merged: boolean } {
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+  const old = items.find((it) => same(it.name, input.name) && (!input.location.trim() || same(it.location, input.location)))
+  if (!old) {
+    const item = { ...input, id }
+    return { items: [...items, item], item, merged: false }
+  }
+  const item = {
+    ...old,
+    quantity: old.quantity + input.quantity,
+    unitCost: input.unitCost || old.unitCost,
+    unitValue: input.unitValue || old.unitValue,
+    category: old.category || input.category,
+  }
+  return { items: items.map((it) => (it === old ? item : it)), item, merged: true }
+}

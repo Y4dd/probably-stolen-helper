@@ -55,49 +55,6 @@
   margin: 16px 0 8px;
 }
 
-.inventory-totals dl {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 8px;
-  margin: 0;
-}
-
-.inventory-totals dl > div {
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 8px 12px;
-}
-
-.inventory-totals dt {
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
-.inventory-totals dd {
-  margin: 0;
-  font-size: 1.25rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.inventory-form {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 8px;
-  margin-top: 16px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-.inventory-form h3,
-.inventory-wide {
-  grid-column: 1 / -1;
-}
-
-.inventory-form h3 {
-  margin: 0;
-}
-
 .inventory-error {
   color: var(--accent);
   white-space: pre-line;
@@ -136,20 +93,6 @@
   text-align: right;
 }
 
-.inventory-notes {
-  white-space: pre-line;
-  color: var(--muted);
-  max-width: 220px;
-}
-
-.inventory-actions {
-  white-space: nowrap;
-}
-
-.inventory-actions button + button {
-  margin-left: 4px;
-}
-
 .inventory-chips {
   list-style: none;
   padding: 0;
@@ -177,4 +120,174 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+.inventory-wide {
+  grid-column: 1 / -1;
+  flex-basis: 100%;
+}
+
+.inventory-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.inventory-add > label,
+.inventory-add > button {
+  margin-top: 0;
+}
+
+.inventory-add > button {
+  align-self: flex-start;
+  margin-top: 1.35rem;
+}
+
+.inventory-combo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 240px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.inventory-combo input {
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.inventory-hint {
+  font-size: 0.8rem;
+}
+
+.inventory-small input {
+  width: 7em;
+}
+
+.inventory .inventory-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+  padding: 4px 16px;
+}
+
+.inventory-suggest {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  margin: -1.1rem 0 0;
+  padding: 4px 0;
+  list-style: none;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.15);
+  color: var(--text);
+  font-size: 0.95rem;
+}
+
+.inventory-suggest li {
+  padding: 4px 10px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.inventory-suggest li:hover,
+.inventory-suggest li[aria-selected='true'] {
+  background: var(--border);
+}
+
+.inventory-suggest .muted {
+  font-size: 0.8rem;
+}
+
+.inventory-undo {
+  min-height: 1.6em;
+  margin: 8px 0;
+}
+
+.inventory-toolbar {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.inventory-summary {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.inventory .inventory-cell,
+.inventory .inventory-expand {
+  border-color: transparent;
+  background: none;
+  text-align: inherit;
+  padding: 2px 6px;
+}
+
+.inventory .inventory-cell:hover,
+.inventory .inventory-expand:hover {
+  border-color: var(--border);
+}
+
+.inventory .inventory-expand {
+  font-weight: 600;
+}
+
+.inventory-cell-input {
+  width: 9em;
+}
+
+.inventory-qty {
+  white-space: nowrap;
+}
+
+.inventory-qty > button:not(.inventory-cell) {
+  padding: 0 8px;
+}
+
+.inventory-open th,
+.inventory-open td {
+  border-bottom: none !important;
+}
+
+.inventory-details dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+  margin: 0 0 8px;
+}
+
+.inventory-details dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.inventory-details dd {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.inventory .inventory-delete {
+  color: var(--accent);
+}
+
+.inventory-more {
+  margin-top: 24px;
+}
+
+.inventory-more summary {
+  cursor: pointer;
+  color: var(--muted);
 }
