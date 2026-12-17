@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filterAndSort, parseCsv, parseJson, toCsv, toJson, totals, type Item } from './inventory'
+import { addOrMerge, filterAndSort, parseCsv, parseJson, toCsv, toJson, totals, type Item } from './inventory'
 
 const items: Item[] = [
   { id: 'a', name: 'Grow tube', category: 'Machines', quantity: 2, unitCost: 100, unitValue: 150, location: 'Machine Bay', notes: '' },
@@ -56,5 +56,25 @@ describe('filterAndSort', () => {
     expect(filterAndSort(items, '', 'Machines', 'name', true).map((i) => i.id)).toEqual(['a'])
     expect(filterAndSort(items, '', '', 'profit', false).map((i) => i.id)).toEqual(['a', 'b'])
     expect(filterAndSort(items, '', '', 'name', true).map((i) => i.id)).toEqual(['b', 'a'])
+  })
+})
+
+describe('addOrMerge', () => {
+  const input = { name: 'grow tube', category: '', quantity: 1, unitCost: 0, unitValue: 0, location: 'machine bay', notes: '' }
+  it('tops up a matching line (ignoring case) and keeps old prices when none given', () => {
+    const res = addOrMerge(items, input, 'new')
+    expect(res.merged).toBe(true)
+    expect(res.items).toHaveLength(2)
+    expect(res.item).toMatchObject({ id: 'a', quantity: 3, unitCost: 100, unitValue: 150, category: 'Machines' })
+    expect(addOrMerge(items, { ...input, unitValue: 175 }, 'new').item.unitValue).toBe(175)
+  })
+  it('tops up the first line of that name when no location is given', () => {
+    expect(addOrMerge(items, { ...input, location: '' }, 'new').item).toMatchObject({ id: 'a', quantity: 3 })
+  })
+  it('adds a new line for a new name or another location', () => {
+    const res = addOrMerge(items, { ...input, location: 'Storage' }, 'new')
+    expect(res.merged).toBe(false)
+    expect(res.items.at(-1)).toEqual({ ...input, location: 'Storage', id: 'new' })
+    expect(addOrMerge(items, { ...input, name: 'Fridge' }, 'new').merged).toBe(false)
   })
 })
