@@ -10,7 +10,7 @@ const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? o
 
 // One "Load my save" control for the whole app. Parses once, then writes to the tabs' own keys;
 // onChange lets the shell remount the current tab so it reads the new values.
-export function SaveLoader({ onChange }: { onChange: () => void }) {
+export function SaveLoader({ onChange, quiet = false }: { onChange: () => void; quiet?: boolean }) {
   const [open, setOpen] = useState(false)
   const [save, setSave] = useState<{ file: string; data: ParsedSave } | null>(null)
   const [error, setError] = useState('')
@@ -99,14 +99,14 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
     }
     const stages = { ...(prev && typeof prev === 'object' ? prev : {}), [m.machineId]: m.stage }
     apply(
-      { [MODULES_KEY]: nextModules(get(MODULES_KEY), m), [SPARES_KEY]: toPieces(save.data.spareModules), [SHOP_KEY]: toShop(save.data.machines, save.data.spareModules), 'modules:machine': m.machineId, 'modules:stages': stages },
+      { [MODULES_KEY]: nextModules(get(MODULES_KEY), m), [SPARES_KEY]: toPieces(save.data.spareModules), [SHOP_KEY]: toShop(save.data.machines, save.data.spareModules), 'modules:machine': m.machineId, 'modules:stages': stages, 'modules:view': save.data.spareModules.length > 0 ? 'shop' : 'one' },
       `Loaded the modules in your ${m.name} into Modules, replacing that machine's list.`,
     )
   }
 
   function loadShop() {
     if (!save) return
-    apply({ [SHOP_KEY]: toShop(save.data.machines, save.data.spareModules) }, 'Loaded every machine and spare module into Modules. Open its Whole shop view to share them out.')
+    apply({ [SHOP_KEY]: toShop(save.data.machines, save.data.spareModules), 'modules:view': 'shop' }, 'Loaded every machine and spare module into Modules. It opens on the Whole shop view to share them out.')
   }
 
   function revert() {
@@ -140,7 +140,7 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
   return (
     <>
       {/* app chrome, not the page's primary action: slate, so each tool keeps its one teal button */}
-      <button ref={toggleRef} type="button" className="save-loader-toggle" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
+      <button ref={toggleRef} type="button" className={quiet ? 'save-loader-toggle is-quiet' : 'save-loader-toggle'} aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
         {label}
       </button>
       <section
@@ -151,7 +151,7 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
         onKeyDown={(e) => { if (e.key === 'Escape' && !(e.target instanceof HTMLSelectElement)) close() }}
       >
         <div className="win-title">
-          <h2 id={titleId} className="save-loader-title">{label}</h2>
+          <span id={titleId} className="save-loader-title">{label}</span>
           <button type="button" className="save-loader-close" onClick={close}>Close</button>
         </div>
         <div className="win-body">

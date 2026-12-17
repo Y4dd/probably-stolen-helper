@@ -27,7 +27,7 @@ typography:
     fontWeight: 700
     lineHeight: 1.1
   headline:
-    fontFamily: "Pixelify Sans, Barlow, system-ui, sans-serif"
+    fontFamily: "Barlow, system-ui, sans-serif"
     fontSize: "1.6rem"
     fontWeight: 700
     lineHeight: 1.15
@@ -195,7 +195,7 @@ Bright hues in `src/features/bay/parts.ts` (PART_HUES: blue, mustard, pink, lave
 
 ### Hierarchy
 - **Brand** (700, 1.5rem, 1.1; 1.15rem on phones): the app name in the header. Pixelify.
-- **Headline** (700, 1.6rem h2 / 1.1rem h3, 1.15, balanced wrap): page and section headings. Pixelify.
+- **Headline** (700, 1.6rem h2 / 1.1rem h3, 1.15, -0.01em, balanced wrap): page and section headings. Barlow, never Pixelify.
 - **Title bar** (700, 0.95rem, uppercase, 0.03em): window title bars. Pixelify.
 - **Verdict** (700, fluid 1.75 to 2.9rem, 1.05): Tonight's one-line verdict. Barlow, coloured by state.
 - **Big number** (700, 2.25rem, 1): headline figures (kJ, nights, totals), coloured by meaning. Title-bar figures are Barlow 700 1.25rem.
@@ -205,7 +205,7 @@ Bright hues in `src/features/bay/parts.ts` (PART_HUES: blue, mustard, pink, lave
 - **Sticker** (700, 0.75rem, uppercase, 0.05em): state stickers.
 
 ### Named Rules
-**The Nameplate Rule.** Pixelify Sans appears only on the app name, headings and window title bars. Never body, buttons, inputs or tables.
+**The Nameplate Rule.** Pixelify Sans appears only on the app name and window title bars. Never headings, body, buttons, inputs or tables.
 
 **The Honest Digits Rule.** Any number, even inside a title bar, is set in Barlow: Pixelify's 2 reads as an 8 at small sizes.
 
@@ -264,13 +264,17 @@ Small uppercase tags: 1.5px border in the tone, 5px radius, Barlow 700 0.75rem. 
 ### Chips and segmented toggles
 - **Filter chips** (Inventory categories): pills, 1.5px border in the category colour, 14% tint, count in bold; `aria-pressed="true"` fills with the colour and Ink text ("all"/"none" use selection grey and white).
 - **Segmented toggles** (Modules modes, traits): pills on raised slate with a hairline border; the pressed one is filled.
+- **Selected state:** one for all of them, a solid fill (`--chip` colour + `--chip-ink`, else selection grey + white). Shared `.chip` class and global `:where(button[aria-pressed="true"])`; see Consistency rule 11.
+
+### Footer disclosure
+`details.disclosure`: slate bar, muted 44px summary with a drawn chevron, hairline under it when open. See Consistency rule 10.
 
 ### Tables
 Collapsed borders, 6px 8px cells, hairline under each row. Column heads use the Label style in muted. Expandable rows open a details row on a darker 45% backdrop tint with a small definition grid. Wide tables scroll inside a wrapper.
 
 ### Navigation
 - **Desktop tabs:** text links, 8px radius, 6px 14px, Barlow 600 0.95rem; hover shows a control-outline border; the current tab (`aria-current="page"`) fills selection grey with white text.
-- **Phone bottom bar:** fixed, slate, control-outline top edge, equal-width tabs with short labels at 0.8rem.
+- **Phone bottom bar:** fixed, slate, control-outline top edge, equal-width tabs with short whole-word labels at 0.75rem (Tonight, Items, Recipes, Bay, Modules, Energy, Wiki; checked at 375px). Never clipped abbreviations like "Chem" or "Ref".
 - **Header search:** combobox; results float in a raised-slate popover, selected hit in selection grey.
 
 ### Machine Bay grid (signature)
@@ -284,15 +288,20 @@ A darker floor with 1px gridlines at the cell size, cells 22 to 52px. Parts fill
 
 Every page designer follows these, so seven tools read as one app.
 
-1. **One primary action per tool.** Exactly one teal button visible per tool view (Bay: arrange, then Apply on a proposal; Energy: fill from my bay; Modules shop: run; Tonight: the verdict's next-step link). Everything else is a default slate button or a link. The header's "Load my save" is app chrome and does not count. Caution: every `type="submit"` button is teal by default, so a secondary add/save form shown beside the tool's primary action (for example "Add to bay") must be styled as a default button or kept inside a collapsed section.
-2. **Intro, then tool.** A tool opens with at most one short lead sentence in body text saying what it answers. No paragraphs of explanation above the controls.
-3. **Help is fine print or folded.** Hints and sources use the Fine style (0.85rem, muted) next to the thing they explain. Longer "how this works" goes in a `<details>` with a muted summary, or a collapsible window whose title bar is the summary.
+1. **One primary action per tool.** Exactly one teal button visible per tool view (Bay: arrange, then Apply on a proposal; Energy: Use my bay; Modules shop: run; Tonight: the verdict's next-step link). Everything else is a default slate button or a link. The header's "Load my save" is app chrome and does not count. Caution: every `type="submit"` button is teal by default, so a secondary add/save form shown beside the tool's primary action (for example "Add to bay") must be styled as a default button or kept inside a collapsed section.
+2. **Intro, then tool. No visible page heading.** Every tab opens with `<h2 className="visually-hidden">Tab name</h2>` (the tab bar already names the page, highlighted), then at most one lead sentence as `<p className="page-lead">` (muted body text, 16px below) saying what the tool answers. No paragraphs above the controls. Tabs whose first window already says it (Tonight's verdict, Energy's verdict) skip the lead. Any h2/h3 that is shown is Barlow 700 from the global style; never set Pixelify on a heading.
+3. **Help is fine print or folded.** Hints and sources use the Fine style (0.85rem, muted) next to the thing they explain. Longer "how this works" goes in the footer disclosure (rule 10).
 4. **Advanced options are collapsed.** Settings beyond the defaults live in a `<details>` ("More options", "Advanced") below the main controls, closed by default.
 5. **Status is a sticker or a tinted row.** Use the six sticker tones for inline state; use the verdict card or tone-bordered rows for whole-item state. Never colour alone, never a new state colour.
 6. **Unverified is lavender, always labelled.** Any value not confirmed from a source gets the unverified sticker or tone and stays editable.
 7. **Empty states teach the next step.** Centred in the window body, one bold line saying what's missing, one muted line, and the tool's primary action (usually Load my save or add an item). Placeholders for missing content use a dashed hairline box.
 8. **Containers are windows.** New groups go in `.win` with a title bar; don't invent new card styles or reach for bare bordered divs.
 9. **Numbers that answer are big.** The headline figure of a tool uses Big number and its state colour; the same figure may also ride in the title bar meta.
+10. **One footer disclosure.** "How this works / sources", "Edit recipes", "Edit categories", "Import / export", "Notes and corrections", "Reset / example" and other page-level folds below the tool's windows are `<details className="disclosure"><summary>Label</summary>…</details>`: a slate bar, 44px tall summary in muted Barlow 600 with a drawn chevron (rotates on open), a hairline under the summary when open, 16px above the first and 8px between stacked ones. Delete the page's own margin, background, `win`/`win-title` classes, chevron icons and summary rules for these. Small folds inside a window ("Why?", "Where's my save?", "Generator settings", "Space limit and money", "How this is worked out") stay plain `<details>` with the default muted summary. Never a Pixelify title bar as a disclosure.
+11. **One selected state for toggles.** Every `aria-pressed` chip, pill or segmented button shows "on" as a solid fill. Neutral toggles fill selection grey with white text; coloured chips (category, stat, machine) set `--chip: <their colour>; --chip-ink: var(--ink)` and fill with that colour. The global `:where(button[aria-pressed='true'])` rule does it: delete the page's own `[aria-pressed='true']` rule (and any outline-only or inset-ring variant) to adopt it. New chips use `class="chip"` (pill, 1.5px border in `--chip`, 14% tint, 30% on hover). Unpressed never looks filled.
+12. **One verb pair for power.** A link that takes the player to Energy says **"Check power"**. The Energy button that reads the Machine Bay says **"Use my bay"**, and its refresh says **"Use my bay again"**. A machine without a known draw: **"Set power use"**. Don't coin new phrasings for these.
+13. **Money.** Item worth and profit stay plain numbers until a source confirms they share the in-game price unit; Reference prices keep their sourced wording ("200 Credits"). Don't add a currency word on a guess.
+14. **Save loading.** The header "Load my save" / "Load a newer save" is the app's one loader; on Tonight it renders quiet (`.save-loader-toggle.is-quiet`, muted text button) because the hero offers it. Pages open it with `openSaveLoader()` and never add a second loader panel.
 
 ## Do's and Don'ts
 

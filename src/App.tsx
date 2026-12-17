@@ -15,11 +15,11 @@ import { tabFromHash } from './lib/route'
 const tools = [
   { id: 'tonight', name: 'Tonight', short: 'Tonight', Component: Tonight },
   { id: 'inventory', name: 'Inventory', short: 'Items', Component: Inventory },
-  { id: 'chemicals', name: 'Chemicals', short: 'Chem', Component: Chemicals },
+  { id: 'chemicals', name: 'Chemicals', short: 'Recipes', Component: Chemicals },
   { id: 'bay', name: 'Machine Bay', short: 'Bay', Component: Bay },
   { id: 'modules', name: 'Modules', short: 'Modules', Component: Modules },
   { id: 'energy', name: 'Energy', short: 'Energy', Component: Energy },
-  { id: 'reference', name: 'Reference', short: 'Ref', Component: Reference },
+  { id: 'reference', name: 'Reference', short: 'Wiki', Component: Reference },
 ]
 
 const TAB_KEY = 'app:tab'
@@ -69,7 +69,8 @@ export default function App() {
         <h1 className="app-title">Probably Stolen Helper</h1>
         <div className="app-actions">
           <HeaderSearch tabs={tools} />
-          <SaveLoader onChange={() => setRev((r) => r + 1)} />
+          {/* Tonight's hero already offers loading a save, so the header copy steps back there */}
+          <SaveLoader quiet={active === 'tonight'} onChange={() => setRev((r) => r + 1)} />
         </div>
       </header>
       <nav aria-label="Tools" className="app-tabs">

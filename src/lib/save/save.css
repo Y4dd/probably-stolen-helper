@@ -10,6 +10,19 @@
   border-color: var(--select);
 }
 
+/* Tonight: the hero already offers loading, so the header copy is a quiet text button */
+.save-loader-toggle.is-quiet:not([aria-expanded='true']) {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.save-loader-toggle.is-quiet:not([aria-expanded='true']):hover {
+  color: var(--text);
+  border-color: var(--control);
+}
+
 .save-loader-title {
   margin: 0;
   font: inherit;
