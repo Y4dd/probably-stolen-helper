@@ -81,7 +81,7 @@ describe('headline', () => {
       'energy:machines': [{ id: '1', name: 'Fine', capacity: 10, charge: 10, draw: 1, received: 1 }],
       'energy:reactor': { integrity: 20, baseLoss: 5, upgrades: 0 },
     }))
-    expect(t.generator).toMatchObject({ storePower: 'now', tonight: true })
+    expect(t.generator).toMatchObject({ storePower: 'already', tonight: true })
     expect(headline(t)).toMatchObject({ title: 'The generator is too weak to power the store', tone: 'danger' })
   })
   it('is green with no next step when every machine makes it', () => {

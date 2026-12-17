@@ -49,8 +49,8 @@ function Card({ title, href, tone, figure, unit, children }: {
   )
 }
 
-// 'tonight' and 'now' are the urgent generator answers; 'never' is the all-clear.
-const genTone = (text: string) => (text === 'tonight' || text === 'now' ? 'danger' : text === 'never' ? 'ok' : '')
+// 'tonight' and 'already' are the urgent generator answers; 'never' is the all-clear.
+const genTone = (text: string) => (text === 'tonight' || text === 'already' ? 'danger' : text === 'never' ? 'ok' : '')
 
 // Read once on mount: the shell remounts this tab after a save import, and tabs remount on every switch.
 export default function Tonight() {

@@ -103,8 +103,8 @@ function generator(get: Get): Tonight['generator'] {
   const loss = reactorLoss(r.baseLoss as number, r.upgrades as number)
   const integrity = r.integrity as number
   const storePower = generatorText(integrity, loss, STORE_POWER_THRESHOLD)
-  // 'now' = already below the threshold: at least as urgent as 'tonight'
-  return { storePower, explodes: generatorText(integrity, loss, EXPLODE_THRESHOLD), tonight: storePower === 'tonight' || storePower === 'now' }
+  // 'already' = below the threshold: at least as urgent as 'tonight'
+  return { storePower, explodes: generatorText(integrity, loss, EXPLODE_THRESHOLD), tonight: storePower === 'tonight' || storePower === 'already' }
 }
 
 function inventory(get: Get): Tonight['inventory'] {
@@ -155,7 +155,7 @@ export function headline(t: Tonight): { title: string; tone: Tone; next: Step | 
   const stickers: Sticker[] = []
   const p = t.power
   const noDraw = p?.severity === 'unknown' || (!!p && /no draw set/.test(p.text))
-  if (t.generator?.tonight) stickers.push({ text: t.generator.storePower === 'now' ? 'Generator off' : 'Generator stops tonight', tone: 'danger', filled: true })
+  if (t.generator?.tonight) stickers.push({ text: t.generator.storePower === 'already' ? 'Generator off' : 'Generator stops tonight', tone: 'danger', filled: true })
   if (p?.severity === 'tonight') stickers.push({ text: 'Runs dry tonight', tone: 'danger', filled: true })
   if (p?.severity === 'soon') stickers.push({ text: 'Runs dry soon', tone: 'warn', filled: false })
   if (t.buy?.length) stickers.push({ text: `Buy ${t.buy.length}`, tone: 'warn', filled: false })
@@ -169,7 +169,7 @@ export function headline(t: Tonight): { title: string; tone: Tone; next: Step | 
   const empty = !t.save && !t.buy && !t.inventory && (!t.bay || t.bay.example)
   const energy = (label: string): Step => ({ label, href: '#energy' })
   const [title, tone, next]: [string, Tone, Step | null] =
-    t.generator?.tonight ? [t.generator.storePower === 'now' ? 'The generator is too weak to power the store' : 'The generator stops powering the store tonight', 'danger', energy('Check the generator')]
+    t.generator?.tonight ? [t.generator.storePower === 'already' ? 'The generator is too weak to power the store' : 'The generator stops powering the store tonight', 'danger', energy('Check the generator')]
     : p && (p.severity === 'tonight' || p.severity === 'soon') ? [p.text, p.severity === 'tonight' ? 'danger' : 'warn', energy('See your batteries')]
     : n ? [`Buy ${n} ${n === 1 ? 'thing' : 'things'} before you cook`, 'warn', { label: 'Open the shopping list', href: '#chemicals' }]
     : p ? [p.text, noDraw ? 'info' : 'ok', noDraw ? energy('Set the missing draw') : null]
