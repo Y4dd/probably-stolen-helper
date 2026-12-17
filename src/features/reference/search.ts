@@ -1,3 +1,5 @@
+import { CATALOG } from '../bay/model'
+import { partColor } from '../bay/parts'
 import { SEED_RECIPES } from '../chemicals/recipes'
 import { CATEGORIES } from './data'
 import type { Category, Entry, StatKey } from './data'
@@ -95,4 +97,40 @@ export function searchGuides(query: string, guides: Guide[] = GUIDES): Guide[] {
 export function queryFromHash(hash: string): string | null {
   const i = hash.indexOf('?')
   return i < 0 ? null : new URLSearchParams(hash.slice(i + 1)).get('q')
+}
+
+// One colour per category for chips, group headings and non-machine cards, spread round the hue wheel so no two
+// look alike. Bright fills for dark --ink labels. Pure green is left out (it means charged/good), as on the Bay.
+export const CATEGORY_COLOR: Record<Category, string> = {
+  Production: '#ff8a65', // coral
+  Salvage: '#d6a679', // rust tan
+  Power: '#ffc75a', // amber
+  'Plants & genetics': '#e3e05a', // yellow
+  Vendor: '#6fe0b0', // mint
+  'Water, wine & chemistry': '#6fd0ff', // sky
+  'Store & security': '#8f9bff', // periwinkle
+  Storage: '#c49cff', // violet
+  'Animals & fish': '#f08ae0', // orchid
+  Item: '#ff7eb6', // pink
+}
+
+const ON_BAY = new Set(CATALOG.map((c) => c.catalogId))
+
+/** A card's colour: the Bay's part colour for anything the Bay can place, so it looks the same on both pages; else its category's. */
+export const entryColor = (e: Pick<Entry, 'id' | 'category'>) => (ON_BAY.has(e.id) ? partColor(e.id) : CATEGORY_COLOR[e.category])
+
+/** Split a value into its leading figure (with kJ or Credits) and the rest: "8 kJ per smelt" -> ["8 kJ", " per smelt"]. */
+export function leadFigure(value: string): [string, string] | null {
+  const m = /^(\d[\d,.]*(?:\s*-\s*\d[\d,.]*)?(?:\s*(?:kJ|Credits))?)(.*)$/.exec(value)
+  return m ? [m[1], m[2]] : null
+}
+
+/** Width and height from a footprint like "3 x 4" or "2 x 2 each", capped for drawing; null if it doesn't start with one. */
+export function parseFootprint(value: string, cap = 12): { w: number; h: number } | null {
+  const m = /^(\d+)\s*x\s*(\d+)/i.exec(value.trim())
+  if (!m) return null
+  const w = Number(m[1])
+  const h = Number(m[2])
+  if (!w || !h) return null
+  return { w: Math.min(w, cap), h: Math.min(h, cap) }
 }

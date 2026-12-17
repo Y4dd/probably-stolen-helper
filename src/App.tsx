@@ -17,7 +17,7 @@ const tools = [
   { id: 'chemicals', name: 'Chemicals', short: 'Chems', Component: Chemicals },
   { id: 'bay', name: 'Machine Bay', short: 'Bay', Component: Bay },
   { id: 'energy', name: 'Energy', short: 'Energy', Component: Energy },
-  { id: 'reference', name: 'Reference', short: 'Lookup', Component: Reference },
+  { id: 'reference', name: 'Reference', short: 'Reference', Component: Reference },
 ]
 
 const TAB_KEY = 'app:tab'

@@ -1,180 +1,406 @@
-.reference-muted {
+/* Reference: an in-game catalogue. --cat is the card's colour: the Bay part colour for anything the Bay can place,
+   else its category colour (also used by that category's chip and group heading). Bright fills carry --ink labels. */
+.ref {
+  --cat: var(--muted);
+}
+
+.ref-muted {
   color: var(--muted);
 }
 
-.reference-search {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 8px 12px;
-  font-size: 1.05rem;
+.ref-intro {
+  margin: 0 0 12px;
+  color: var(--muted);
 }
 
-.reference-chips {
+/* finder: stays at the top while the catalogue scrolls under it */
+.ref-finder {
+  position: sticky;
+  top: 8px;
+  z-index: 5;
+  /* a collar of page colour so cards never peek out above or around it */
+  box-shadow: 0 -8px 0 4px var(--bg), 0 8px 18px rgb(0 0 0 / 0.5);
+}
+
+.ref-finder .win-body {
+  display: grid;
+  gap: 10px;
+}
+
+.ref-search {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 14px;
+  font-size: 1.1rem;
+  background: var(--bg);
+}
+
+.ref-search:focus-visible {
+  border-color: var(--accent);
+}
+
+/* chips: tinted with their colour when off, filled with dark ink when on, dimmed when the search leaves none */
+.ref-chips {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin: 12px 0 4px;
 }
 
-.reference-chip {
-  border-radius: var(--radius);
-  padding: 2px 12px;
+.ref .ref-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 11px;
+  border: 1.5px solid color-mix(in srgb, var(--cat) 75%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--cat) 16%, var(--surface));
+  color: var(--text);
   font-size: 0.875rem;
+  white-space: nowrap;
 }
 
-.reference-chip[aria-pressed='true'] {
-  background: var(--accent);
-  border-color: var(--accent);
+.ref .ref-chip:hover {
+  border-color: var(--cat);
+  background: color-mix(in srgb, var(--cat) 28%, var(--surface));
+}
+
+.ref .ref-chip.is-neutral {
+  --cat: var(--muted);
+  background: var(--surface);
+}
+
+.ref .ref-chip[aria-pressed='true'] {
+  background: var(--cat);
+  border-color: var(--cat);
   color: var(--ink);
 }
 
-.reference-count {
-  font-size: 0.875rem;
-  margin: 8px 0;
+.ref .ref-chip.is-empty:not([aria-pressed='true']) {
+  opacity: 0.4;
 }
 
-.reference-link {
+.ref-chip-n {
+  font-size: 0.75rem;
+  font-weight: 700;
+  opacity: 0.75;
+}
+
+.ref-count {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.ref-count b {
+  color: var(--text);
+  font-size: 1.05rem;
+}
+
+.ref-link {
   background: none;
   border: none;
   padding: 0;
   color: var(--link);
   text-decoration: underline;
+  font-weight: 600;
 }
 
-.reference-list {
+.ref .ref-link:hover {
+  background: none;
+  color: var(--text);
+}
+
+.ref-empty {
+  margin: 20px 0;
+}
+
+/* guides found on the Chemicals tab */
+.ref-guides {
+  margin-top: 16px;
+}
+
+.ref-guides ul {
+  margin: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.ref-guides a {
+  font-weight: 700;
+}
+
+.ref-guides .ref-desc {
+  margin: 2px 0 0;
+}
+
+/* one group per category, headed by its colour */
+.ref-group {
+  margin-top: 26px;
+}
+
+.ref-group-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  font-size: 1.35rem;
+}
+
+.ref-swatch {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--cat);
+}
+
+.ref-group-n {
+  font: 600 1rem/1 var(--font);
+  color: var(--muted);
+}
+
+.ref-list {
   list-style: none;
   padding: 0;
   margin: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 12px;
 }
 
-.reference-card {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  padding: 12px 14px;
+.ref-flat {
+  margin-top: 16px;
+}
+
+/* entry cards: a game window whose title bar is lit in the card's colour */
+.app-main .ref-card {
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  scroll-margin-top: 220px;
+}
+
+.ref .ref-card-title {
+  background: var(--cat);
+  color: var(--ink);
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+/* Barlow for names: Pixelify's 2 and 3 misread at this size ("3D Printer") */
+.ref-card-title h4 {
+  margin: 0;
+  min-width: 0;
+  font: 700 1.05rem/1.2 var(--font);
+  letter-spacing: 0;
+  text-transform: none;
+  text-wrap: balance;
+}
+
+.ref-card-cat {
+  font: 600 0.75rem/1.2 var(--font);
+  letter-spacing: 0.03em;
+  text-transform: none;
+  opacity: 0.75;
+}
+
+.ref-card-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   font-size: 0.9375rem;
 }
 
-.reference-card-head {
+.app-main .ref-card :where(p, li, dd) {
+  max-width: none;
+}
+
+.ref-desc {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+/* key stats in one row: label over value, no boxes */
+.ref-stats {
+  margin: 0;
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+}
+
+.ref-stat {
+  min-width: 0;
+}
+
+.ref-stat-power {
+  flex: 1 1 10rem;
+}
+
+.ref-stat dt,
+.ref-label {
+  font: 700 0.75rem/1.2 var(--font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.ref-stat dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 3px 0 0;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.ref-fig {
+  font: 700 1.25rem/1.1 var(--font);
+  color: var(--text);
+}
+
+.ref-fig.tone-ok,
+.ref-fig.tone-warn {
+  color: var(--tone);
+}
+
+.ref-was {
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+.ref-does {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.ref-does .ref-label {
+  margin-right: 4px;
+}
+
+/* footprint drawn as cells, like the Bay's part chips */
+.ref-shape {
+  flex: none;
+  box-sizing: border-box;
+  border-radius: 2px;
+  background-color: var(--cat);
+  background-image:
+    linear-gradient(to right, var(--surface) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--surface) 1px, transparent 1px);
+  background-size: var(--px) var(--px);
+}
+
+.ref-more > summary {
+  font-size: 0.875rem;
+}
+
+.ref-more[open] {
+  display: grid;
   gap: 8px;
 }
 
-.reference-card h3 {
+.ref-notes {
   margin: 0;
-  font-size: 1rem;
-}
-
-.reference-cat {
-  flex: none;
+  padding-left: 1.1em;
+  font-size: 0.875rem;
   color: var(--muted);
-  font-size: 0.75rem;
 }
 
-.reference-desc {
-  margin: 4px 0 8px;
+.ref-notes b {
+  color: var(--text);
 }
 
-.reference-stats,
-.reference-all {
+.ref-nonotes {
   margin: 0;
   font-size: 0.875rem;
 }
 
-.reference-stats div,
-.reference-all div {
-  display: flex;
-  gap: 8px;
-}
-
-.reference-stats dt,
-.reference-all dt {
-  flex: none;
-  width: 6.5em;
-  color: var(--muted);
-}
-
-.reference-stats dd,
-.reference-all dd {
-  margin: 0;
-}
-
-.reference-more {
-  margin-top: 8px;
-}
-
-.reference-more[open] > summary {
-  margin-bottom: 6px;
-}
-
-.reference-srcs {
-  font-size: 0.875rem;
-  margin: 8px 0;
-}
-
-.reference-actions {
+.ref-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
 
-.reference-edit {
+.ref-actions button {
+  font-size: 0.875rem;
+}
+
+.ref-edit {
   display: grid;
   gap: 6px;
   font-size: 0.875rem;
 }
 
-.reference-edit label {
+.ref-edit label {
   display: grid;
   gap: 2px;
 }
 
-.reference-note {
-  display: block;
+.ref-edit p,
+.ref-undo {
+  margin: 0;
+}
+
+.ref-undo {
+  font-size: 0.875rem;
   color: var(--muted);
 }
 
-.reference-tag {
-  color: var(--muted);
-  font-size: 0.8em;
-}
-
-.reference-warn {
-  color: var(--unverified);
-}
-
-.reference-about {
-  margin-top: 24px;
-}
-
-.reference-intro {
-  margin: 0 0 12px;
+/* where to get, then sources: one quiet line pinned to the bottom of the card */
+.ref-foot {
+  margin: auto 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 0.8rem;
   color: var(--muted);
 }
 
-.reference-card h3 {
-  text-wrap: balance;
+.ref-obtain {
+  color: var(--text);
 }
 
-.reference-desc {
-  text-wrap: pretty;
+.ref-foot a {
+  color: var(--muted);
 }
 
-.reference-guides h3 {
-  margin: 8px 0 4px;
-  font-size: 1rem;
+.ref-foot a:hover {
+  color: var(--link);
 }
 
-.reference-guides ul {
-  padding-left: 1.25em;
-  margin: 0 0 16px;
+.ref-about {
+  margin-top: 28px;
 }
 
-.reference-guides .reference-desc {
-  margin: 2px 0 8px;
+@media (max-width: 640px) {
+  .ref-finder {
+    top: 0;
+  }
+
+  /* one swipeable row of 40px chips, fading out at the right edge */
+  .ref-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 -12px;
+    padding: 0 28px 0 12px;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  }
+
+  .ref-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ref .ref-chip {
+    min-height: 40px;
+  }
+
+  .ref-more > summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
 }

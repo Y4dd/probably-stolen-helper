@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CATEGORIES, ENTRIES, SOURCES, STAT_KEYS } from './data'
-import { applyOverrides, filterEntries, MACHINE_CATEGORIES, queryFromHash, searchGuides, typeOfFilter } from './search'
+import { applyOverrides, CATEGORY_COLOR, entryColor, filterEntries, leadFigure, MACHINE_CATEGORIES, parseFootprint, queryFromHash, searchGuides, typeOfFilter } from './search'
+import { partColor } from '../bay/parts'
 
 const names = (q: string, c = '') => filterEntries(ENTRIES, q, c).map((e) => e.name)
 
@@ -94,5 +95,47 @@ describe('data integrity', () => {
       for (const k of Object.keys(e.stats)) expect(STAT_KEYS).toContain(k)
       for (const s of Object.values(e.stats)) expect(SOURCES[s!.src]).toBeDefined()
     }
+  })
+})
+
+describe('parseFootprint', () => {
+  it('reads a leading W x H and ignores the rest', () => {
+    expect(parseFootprint('3 x 4')).toEqual({ w: 3, h: 4 })
+    expect(parseFootprint('2 x 2 each')).toEqual({ w: 2, h: 2 })
+    expect(parseFootprint('4 x 4 (item size)')).toEqual({ w: 4, h: 4 })
+    expect(parseFootprint('Grid: small 9 x 7, medium 10 x 8')).toBeNull()
+    expect(parseFootprint('0 x 3')).toBeNull()
+    expect(parseFootprint('big')).toBeNull()
+  })
+  it('caps user-typed sizes', () => {
+    expect(parseFootprint('900 x 2')).toEqual({ w: 12, h: 2 })
+  })
+})
+
+describe('CATEGORY_COLOR', () => {
+  it('gives every category its own colour', () => {
+    expect(new Set(CATEGORIES.map((c) => CATEGORY_COLOR[c])).size).toBe(CATEGORIES.length)
+  })
+})
+
+describe('entryColor', () => {
+  it('matches the Bay for placeable machines and items, category colour otherwise', () => {
+    for (const id of ['furnace', 'powerbloc', 'energy-cell']) {
+      const e = ENTRIES.find((x) => x.id === id)!
+      expect(entryColor(e)).toBe(partColor(id))
+    }
+    const kit = ENTRIES.find((x) => x.id === 'water-testing')!
+    expect(entryColor(kit)).toBe(CATEGORY_COLOR.Item)
+  })
+})
+
+describe('leadFigure', () => {
+  it('splits a leading figure and unit from the rest', () => {
+    expect(leadFigure('200 Credits')).toEqual(['200 Credits', ''])
+    expect(leadFigure('8 kJ per smelt (1 smelt/night)')).toEqual(['8 kJ', ' per smelt (1 smelt/night)'])
+    expect(leadFigure('1,200 Credits (Joe Wild network upgrade)')).toEqual(['1,200 Credits', ' (Joe Wild network upgrade)'])
+    expect(leadFigure('4-11 kJ per bottle')).toEqual(['4-11 kJ', ' per bottle'])
+    expect(leadFigure('None')).toBeNull()
+    expect(leadFigure('Value: 150 / 300 Credits')).toBeNull()
   })
 })
