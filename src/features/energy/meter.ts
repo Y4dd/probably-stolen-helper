@@ -11,11 +11,11 @@ export function pips(m: Machine): { now: number; morning: number } {
   return { now: lit(m.charge), morning: m.draw === null ? lit(m.charge) : lit(chargeAfter(m, 1)) }
 }
 
-/** The big "nights left" figure: '?' when the draw is unknown, '∞' when it never empties. */
+/** The big figure, matching statusText: nights until empty, '!' for tonight, '?' when the draw is unknown, '∞' when it never empties. */
 export function nightsFigure(m: Machine): string {
   if (m.draw === null) return '?'
   const n = nightsUntilEmpty(m)
-  return n === null ? '∞' : String(n)
+  return n === null ? '∞' : n <= 1 ? '!' : String(n)
 }
 
 /** Colour of the generator bar: red when the store loses power tonight or already has, orange within a week. */

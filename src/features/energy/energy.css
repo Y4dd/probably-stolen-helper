@@ -64,7 +64,8 @@
 .energy input, .energy select { max-width: 100%; box-sizing: border-box; }
 .energy button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--ink); }
 .energy-undo { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--muted); font-size: 0.9rem; }
-.energy-undo:empty { display: none; }
+/* its own reserved line, so the rows never move under the pointer when a message appears */
+.energy-tools .energy-undo { flex-basis: 100%; min-height: 30px; }
 
 /* empty state: push the bay */
 .energy-start { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 18px 16px; }

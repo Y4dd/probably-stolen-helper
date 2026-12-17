@@ -5,7 +5,7 @@ import {
   chargeAfter, EXPLODE_THRESHOLD, reactorLoss, reactorOutput, STORE_POWER_THRESHOLD, type Machine,
 } from './projection'
 import { generatorText, severity, SOON_NIGHTS, simulate, status, statusText, verdict, worstFirst, type Severity } from './simulate'
-import { applyBay, bayTargets, KJ_PER_BLOC, readBay } from './bay'
+import { applyBay, bayDraw, bayTargets, KJ_PER_BLOC, readBay } from './bay'
 import { generatorSeverity, nightsFigure, PIPS, pips, sameMachines } from './meter'
 import './energy.css'
 
@@ -67,7 +67,10 @@ export default function Energy() {
     if (!bayItems) return
     const next = applyBay(machines, bayTargets(bayItems), DEFAULT_CELL)
     // applyBay gives fresh objects, so compare contents to tell the player when nothing changed
-    if (sameMachines(next, machines)) return setUndo({ label: 'No powered machines found to add or update in your Machine Bay.', machines: null })
+    if (sameMachines(next, machines)) {
+      const powered = bayTargets(bayItems).some((t) => bayDraw(t) !== 'skip')
+      return setUndo({ label: powered ? 'Already matches your Machine Bay.' : 'No powered machines found in your Machine Bay.', machines: null })
+    }
     setUndo({ label: 'Filled in from your Machine Bay.', machines })
     setMachines(next)
   }
@@ -194,7 +197,7 @@ export default function Energy() {
                     <li key={m.id} className={`energy-row is-${sev}`} style={{ '--tone': TONE[sev] } as CSSProperties}>
                       <div className="energy-fig" aria-hidden="true">
                         <span className="big-num">{fig}</span>
-                        <small>{fig === '?' ? 'set draw' : fig === '∞' ? 'never empty' : plural(Number(fig), 'night')}</small>
+                        <small>{fig === '?' ? 'set draw' : fig === '∞' ? 'never empty' : fig === '!' ? 'tonight' : 'nights'}</small>
                       </div>
                       <div className="energy-main">
                         <div className="energy-head">

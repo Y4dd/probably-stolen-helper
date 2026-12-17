@@ -16,6 +16,7 @@ describe('meter', () => {
   it('shows nights left', () => {
     expect(nightsFigure(m({ charge: 20, draw: 4 }))).toBe('5')
     expect(nightsFigure(m({ draw: null }))).toBe('?')
+    expect(nightsFigure(m({ charge: 3, draw: 4 }))).toBe('!')
     expect(nightsFigure(m({ draw: 2, received: 4 }))).toBe('∞')
   })
   it('colours the generator', () => {
