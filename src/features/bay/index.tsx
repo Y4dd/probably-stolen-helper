@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { useLocalStorage } from '../../lib/useLocalStorage'
 import {
   canPlace, CATALOG, defaultStore, dims, firstFree, fromCatalog, isExample, MAX_SIZE, newUid, normalizeStore, PRESETS,
@@ -6,6 +6,7 @@ import {
 } from './model'
 import { EFFORT } from './solver'
 import { MY_ITEMS, paletteGroups, shortLabel } from './palette'
+import { results } from './results'
 import './bay.css'
 
 type Drag = { item: BayItem; fromGrid: boolean; ox: number; oy: number; sx: number; sy: number; px: number; py: number; moved: boolean; at?: { inside: boolean; x: number; y: number } }
@@ -39,8 +40,6 @@ export default function BayEditor() {
   const [effort, setEffort] = useLocalStorage<keyof typeof EFFORT>('bay:effort', 'normal')
   const [kept, setKept] = useLocalStorage('bay:exampleKept', false)
   const [query, setQuery] = useState('')
-  // phones start with the palette folded so the grid is on screen
-  const [palOpen] = useState(() => typeof matchMedia !== 'function' || matchMedia('(min-width: 700px)').matches)
   const [progress, setProgress] = useState<{ it: number; total: number; kj: number } | null>(null)
   const [proposal, setProposal] = useState<Proposal | null>(null)
   const [custom, setCustom] = useState({ name: '', w: 2, h: 2, chargeable: true })
@@ -49,7 +48,7 @@ export default function BayEditor() {
   const justDragged = useRef(false)
   const focusNext = useRef<string | null>(null)
 
-  const { kj, charged } = useMemo(() => scoreBay(bay), [bay])
+  const { kj } = useMemo(() => scoreBay(bay), [bay])
   const locked = !!progress || !!proposal
   const sel = bay.items.find((i) => i.uid === selected)
 
@@ -231,23 +230,34 @@ export default function BayEditor() {
   }
 
   const shown = proposal ? proposal.items : bay.items
-  const shownCharged = proposal ? scoreBay({ items: proposal.items }).charged : charged
+  const res = useMemo(() => results({ items: shown }), [shown])
+  const shownCharged = new Map(res.charged.map((r) => [r.item.uid, r.blocs]))
   const { pinned, groups } = paletteGroups(CATALOG, query)
-  const palette = (items: CatalogItem[]) =>
-    items.map((c) => (
+  const chip = (c: CatalogItem) => {
+    const shape = fromCatalog(c)
+    const px = Math.max(3, Math.min(8, Math.floor(36 / Math.max(c.w, c.h)))) // preview fits a 36px box
+    return (
       <li key={c.catalogId}>
-        <button type="button" className="bay-pal" disabled={locked} onClick={() => addFromPalette(c)} onPointerDown={(e) => startDrag(e, fromCatalog(c), false)}>
-          <span className={`bay-swatch bay-k-${c.kind}`} aria-hidden="true" /> {c.name} <span className="bay-dim">{c.w} x {c.h}{c.cells ? ' L' : ''}</span>
+        <button type="button" className="bay-chip" disabled={locked} onClick={() => addFromPalette(c)} onPointerDown={(e) => startDrag(e, shape, false)} title={`${c.name}, ${c.w} x ${c.h}. Tap to add, or drag onto the bay.`}>
+          <span className={`bay-chip-shape bay-k-${c.kind}`} style={{ width: c.w * px, height: c.h * px }} aria-hidden="true">
+            {shapeCells(shape).map(([x, y]) => <i key={`${x},${y}`} style={{ left: x * px, top: y * px, width: px - 1, height: px - 1 }} />)}
+          </span>
+          <span className="bay-chip-name">{c.name}</span>
+          <span className="bay-dim">{c.w} x {c.h}</span>
         </button>
       </li>
-    ))
+    )
+  }
+  const pick = (uid: string) => { if (!locked) focusItem(uid) }
+  const pips = (n: number) => (
+    <span className="bay-pips" aria-hidden="true">{[0, 1, 2, 3].map((i) => <i key={i} className={i < n ? 'on' : ''} />)}</span>
+  )
 
   const example = isExample(bay) && !kept
 
   return (
     <div className="bay">
-      <h2>Machine Bay</h2>
-      <p className="bay-intro">Lay out your bay: every PowerBloc charges what touches its sides.</p>
+      <h2 className="visually-hidden">Machine Bay</h2>
 
       {example && (
         <div className="bay-example" role="group" aria-label="Example bay">
@@ -257,130 +267,176 @@ export default function BayEditor() {
         </div>
       )}
 
-      <div className="bay-top">
-        <label>
-          Bay size{' '}
-          <select
-            value={customSize ? 'custom' : presetIdx} disabled={locked}
-            onChange={(e) => {
-              if (e.target.value === 'custom') return setCustomSize(true)
-              const p = PRESETS[Number(e.target.value)]
-              setCustomSize(false)
-              resize(p.w, p.h, p.name)
-            }}
-          >
-            {PRESETS.map((p, i) => <option key={p.name} value={i}>{p.name} {p.w} x {p.h}</option>)}
-            <option value="custom">Custom size</option>
-          </select>
-        </label>
-        {customSize && <>{sizeInput('w')}{sizeInput('h')}</>}
-        {store.bays.length > 1 && (
+      <section className="bay-win bay-bench" aria-label="Bay controls and parts">
+        <div className="bay-wb bay-top">
           <label>
-            Show{' '}
-            <select value={store.active} disabled={locked} onChange={(e) => { setRaw({ ...store, active: Number(e.target.value) }); setSelected(null) }}>
-              {store.bays.map((b, i) => <option key={i} value={i}>{b.name} ({i + 1})</option>)}
+            <span className="visually-hidden">Bay size</span>
+            <select
+              value={customSize ? 'custom' : presetIdx} disabled={locked}
+              onChange={(e) => {
+                if (e.target.value === 'custom') return setCustomSize(true)
+                const p = PRESETS[Number(e.target.value)]
+                setCustomSize(false)
+                resize(p.w, p.h, p.name)
+              }}
+            >
+              {PRESETS.map((p, i) => <option key={p.name} value={i}>{p.name} {p.w} x {p.h}</option>)}
+              <option value="custom">Custom size</option>
             </select>
           </label>
-        )}
-        <p className="bay-kj" aria-live="polite"><strong>{kj}</strong> kJ per night</p>
-        {progress ? (
-          <button type="button" className="bay-primary" onClick={() => finish('Stopped before finding anything better.')}>Stop</button>
-        ) : (
-          <button type="button" className="bay-primary" onClick={arrange} disabled={locked || !canArrange} title={canArrange ? undefined : 'Add a PowerBloc and something to charge first'}>
-            Auto-arrange
-          </button>
-        )}
-        <label>
-          <input type="checkbox" checked={effort === 'thorough'} disabled={locked} onChange={(e) => setEffort(e.target.checked ? 'thorough' : 'normal')} /> Search longer
-        </label>
-        {undo && !locked && <button type="button" onClick={() => { setRaw(undo); setUndo(null); setHint('Undone.'); setSelected(null) }}>Undo</button>}
-      </div>
+          {customSize && <>{sizeInput('w')}{sizeInput('h')}</>}
+          {store.bays.length > 1 && (
+            <label>
+              Show{' '}
+              <select value={store.active} disabled={locked} onChange={(e) => { setRaw({ ...store, active: Number(e.target.value) }); setSelected(null) }}>
+                {store.bays.map((b, i) => <option key={i} value={i}>{b.name} ({i + 1})</option>)}
+              </select>
+            </label>
+          )}
+          <label className="bay-search">
+            <span className="visually-hidden">Find a part</span>
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a part" />
+          </label>
+          <span className="bay-top-end">
+            {undo && !locked && <button type="button" onClick={() => { setRaw(undo); setUndo(null); setHint('Undone.'); setSelected(null) }}>Undo</button>}
+            <label className="bay-longer">
+              <input type="checkbox" checked={effort === 'thorough'} disabled={locked} onChange={(e) => setEffort(e.target.checked ? 'thorough' : 'normal')} /> Search longer
+            </label>
+            {progress ? (
+              <button type="button" className="bay-primary" onClick={() => finish('Stopped before finding anything better.')}>Stop</button>
+            ) : (
+              <button type="button" className="bay-primary" onClick={arrange} disabled={locked || !canArrange} title={canArrange ? undefined : 'Add a PowerBloc and something to charge first'}>
+                Auto-arrange
+              </button>
+            )}
+          </span>
+        </div>
+        <div className="bay-tray" role="group" aria-label="Parts: tap to add, or drag onto the bay">
+          {pinned.length > 0 && <ul aria-label="Power basics">{pinned.map(chip)}</ul>}
+          {groups.map((g) => (g.name === MY_ITEMS && !query.trim() ? null : (
+            <ul key={g.name} aria-label={g.name}><li className="bay-tray-label" aria-hidden="true">{g.name}</li>{g.items.map(chip)}</ul>
+          )))}
+          {groups.some((g) => g.name === MY_ITEMS) && !query.trim() && (
+            <ul aria-label={MY_ITEMS}><li className="bay-tray-label" aria-hidden="true">{MY_ITEMS}</li>{groups.find((g) => g.name === MY_ITEMS)!.items.map(chip)}</ul>
+          )}
+          {!pinned.length && !groups.length && <p className="bay-dim">Nothing matches. Add it under Custom item below.</p>}
+        </div>
+      </section>
 
       {progress && (
-        <p aria-live="polite"><progress value={progress.it} max={progress.total} /> Searching... best so far {progress.kj} kJ per night</p>
+        <p className="bay-progress" aria-live="polite"><progress value={progress.it} max={progress.total} /> Searching... best so far {progress.kj} kJ per night</p>
       )}
       {proposal && (
         <div className="bay-proposal" role="group" aria-label="Auto-arrange result">
-          <p>Found a layout with <strong>{proposal.kj} kJ</strong> per night (yours: {proposal.from} kJ). It is shown below.</p>
+          <p>Found a layout with <strong>{proposal.kj} kJ</strong> per night, {proposal.kj - proposal.from} more than yours. It is shown below.</p>
           <button type="button" className="bay-primary" onClick={() => { save({ ...bay, items: proposal.items }, `Applied: ${proposal.kj} kJ per night.`); setProposal(null) }}>Apply</button>
           <button type="button" onClick={() => setProposal(null)}>Keep mine</button>
         </div>
       )}
 
-      <div className="bay-main">
-        <details className="bay-palette" open={palOpen}>
-          <summary>Add items</summary>
-          <p className="bay-dim">Tap one to add it, or drag it onto the bay.</p>
-          <label className="bay-search">
-            Find{' '}
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Machine name" />
-          </label>
-          <div className="bay-pal-list">
-            {pinned.length > 0 && <ul aria-label="Power basics">{palette(pinned)}</ul>}
-            {groups.map((g) =>
-              g.name === MY_ITEMS && !query.trim() ? (
-                <details key={g.name} className="bay-pal-group">
-                  <summary>{g.name}</summary>
-                  <ul>{palette(g.items)}</ul>
-                </details>
-              ) : (
-                <section key={g.name} className="bay-pal-group" aria-label={g.name}>
-                  <h3>{g.name}</h3>
-                  <ul>{palette(g.items)}</ul>
-                </section>
-              ),
+      <div className="bay-work">
+        <section className="bay-win bay-window" aria-label={bay.name}>
+          <div className="bay-wt">
+            <span>{bay.name}</span>
+            <span className="bay-wt-kj" aria-live="polite">{proposal ? `${proposal.kj} kJ (proposed)` : `${kj} kJ per night`}</span>
+          </div>
+          <div className="bay-board">
+            <div
+              ref={gridRef}
+              className={`bay-grid${locked ? ' bay-locked' : ''}`}
+              style={{ '--bw': bay.w, '--bh': bay.h, width: `calc(${bay.w} * var(--bay-cell))`, height: `calc(${bay.h} * var(--bay-cell))` } as CSSProperties}
+              aria-label={`${bay.name}, ${bay.w} wide by ${bay.h} tall`}
+              role="group"
+              onClick={(e) => e.target === e.currentTarget && moveSelectedTo(e.clientX, e.clientY)}
+            >
+              {shown.map((it) => {
+                const n = shownCharged.get(it.uid) ?? 0
+                const d = dims(it)
+                const label = `${it.name} at column ${it.x + 1}, row ${it.y + 1}` + (it.kind === 'bloc' ? ', PowerBloc' : n ? `, charged by ${n} PowerBloc${n > 1 ? 's' : ''} (+${n * 2} kJ)` : it.kind === 'target' ? ', not charged' : '')
+                return (
+                  <button
+                    key={it.uid} type="button" data-uid={it.uid} aria-label={label} title={label} disabled={locked} tabIndex={locked ? -1 : 0}
+                    className={`bay-item bay-k-${it.kind}${n ? ' bay-charged' : ''}${it.cells ? ' bay-masked' : ''}${drag?.item.uid === it.uid ? ' bay-dragging' : ''}${drag?.moved && drag.item.uid === it.uid ? ' bay-lifted' : ''}${selected === it.uid && !locked ? ' bay-selected' : ''}`}
+                    style={{ left: `calc(${it.x} * var(--bay-cell))`, top: `calc(${it.y} * var(--bay-cell))`, width: `calc(${d.w} * var(--bay-cell))`, height: `calc(${d.h} * var(--bay-cell))` }}
+                    onFocus={() => setSelected(it.uid)}
+                    onPointerDown={(e) => startDrag(e, it, true)}
+                    onKeyDown={(e) => onItemKey(e, it)}
+                    onContextMenu={(e) => { e.preventDefault(); if (!drag && !locked) tryPut(turn(it)) }}
+                  >
+                    {it.cells && <Shape item={{ ...it, x: 0, y: 0 }} className="bay-mask" />}
+                    <span className="bay-label">{shortLabel(it.name, d.w)}{n > 0 && <b> +{n * 2}</b>}</span>
+                  </button>
+                )
+              })}
+              {ghost?.inside && <Shape item={ghost.item} className={`bay-ghost ${ghost.problem ? 'bay-bad' : 'bay-ok'}`} />}
+            </div>
+          </div>
+          <div className="bay-strip">
+            {sel && !locked ? (
+              <div className="bay-selpanel" role="group" aria-label={`Selected: ${sel.name}`}>
+                <span><strong>{sel.name}</strong> <span className="bay-dim">{sel.w} x {sel.h}{shownCharged.get(sel.uid) ? `, +${shownCharged.get(sel.uid)! * 2} kJ` : ''}</span></span>
+                {sel.kind !== 'bloc' && sel.catalogId !== 'energy-cell' && (
+                  <label>
+                    <input type="checkbox" checked={sel.kind === 'target'} onChange={(e) => save({ ...bay, items: bay.items.map((o) => (o.uid === sel.uid ? { ...o, kind: e.target.checked ? 'target' : 'other' } : o)) })} />{' '}
+                    Has an energy cell
+                  </label>
+                )}
+                <span className="bay-strip-actions">
+                  <button type="button" onClick={() => tryPut(turn(sel))}>Turn (R)</button>
+                  <button type="button" onClick={() => remove(sel)}>Remove (Del)</button>
+                </span>
+              </div>
+            ) : null}
+            <p className="bay-status" aria-live="polite">{status || (sel && !locked ? `Tap an empty spot to move ${sel.name} there.` : 'Tap a part above to add it, or drag it onto the bay.')}</p>
+          </div>
+        </section>
+
+        <section className="bay-win bay-results" aria-labelledby="bay-res-title">
+          <div className="bay-wt"><span id="bay-res-title">{proposal ? 'Proposed layout' : 'Where your kJ comes from'}</span></div>
+          <div className="bay-wb">
+            <p className="bay-res-total"><strong>{res.kj}</strong> kJ per night{res.charged.length > 0 && <> from {res.charged.length} charged item{res.charged.length > 1 ? 's' : ''}</>}</p>
+            {res.charged.length > 0 && (
+              <div className="bay-res-bar" aria-hidden="true">
+                {res.charged.map((r) => <span key={r.item.uid} style={{ flexGrow: r.kj }} className={selected === r.item.uid ? 'on' : ''} />)}
+              </div>
             )}
-            {!pinned.length && !groups.length && <p className="bay-dim">Nothing matches. Add it as a custom item below.</p>}
+            {res.charged.length > 0 ? (
+              <ul className="bay-res-list">
+                {res.charged.map((r) => (
+                  <li key={r.item.uid}>
+                    <button type="button" className={selected === r.item.uid ? 'on' : ''} onClick={() => pick(r.item.uid)} disabled={locked}>
+                      {pips(r.blocs)}
+                      <span className="bay-res-name">{r.item.name}</span>
+                      <span className="bay-res-kj">+{r.kj} kJ</span>
+                      <span className="visually-hidden">, touching {r.blocs} PowerBloc{r.blocs > 1 ? 's' : ''}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="bay-dim">Nothing is charged yet. Put chargeable items next to a PowerBloc's sides.</p>
+            )}
+            {(res.uncharged.length > 0 || res.idleBlocs.length > 0) && (
+              <>
+                <h3 className="bay-res-h">Could do more</h3>
+                <ul className="bay-res-list bay-res-idle">
+                  {res.uncharged.map((it) => (
+                    <li key={it.uid}><button type="button" onClick={() => pick(it.uid)} disabled={locked}>
+                      <span className="sticker tone-warn">Not charged</span><span className="bay-res-name">{it.name}</span>
+                    </button></li>
+                  ))}
+                  {res.idleBlocs.map((it) => (
+                    <li key={it.uid}><button type="button" onClick={() => pick(it.uid)} disabled={locked}>
+                      <span className="sticker tone-info">Idle</span><span className="bay-res-name">PowerBloc at column {it.x + 1}, row {it.y + 1}</span>
+                    </button></li>
+                  ))}
+                </ul>
+                <p className="bay-dim">Each PowerBloc side that touches a chargeable item adds 2 kJ. {canArrange && 'Auto-arrange tries every move for you.'}</p>
+              </>
+            )}
           </div>
-        </details>
-
-        <div className="bay-board">
-          <div
-            ref={gridRef}
-            className={`bay-grid${locked ? ' bay-locked' : ''}`}
-            style={{ width: `calc(${bay.w} * var(--bay-cell))`, height: `calc(${bay.h} * var(--bay-cell))` }}
-            aria-label={`${bay.name}, ${bay.w} wide by ${bay.h} tall`}
-            role="group"
-            onClick={(e) => e.target === e.currentTarget && moveSelectedTo(e.clientX, e.clientY)}
-          >
-            {shown.map((it) => {
-              const n = shownCharged.get(it.uid) ?? 0
-              const d = dims(it)
-              const label = `${it.name} at column ${it.x + 1}, row ${it.y + 1}` + (it.kind === 'bloc' ? ', PowerBloc' : n ? `, charged by ${n} PowerBloc${n > 1 ? 's' : ''} (+${n * 2} kJ)` : it.kind === 'target' ? ', not charged' : '')
-              return (
-                <button
-                  key={it.uid} type="button" data-uid={it.uid} aria-label={label} title={label} disabled={locked} tabIndex={locked ? -1 : 0}
-                  className={`bay-item bay-k-${it.kind}${n ? ' bay-charged' : ''}${it.cells ? ' bay-masked' : ''}${drag?.item.uid === it.uid ? ' bay-dragging' : ''}${drag?.moved && drag.item.uid === it.uid ? ' bay-lifted' : ''}${selected === it.uid && !locked ? ' bay-selected' : ''}`}
-                  style={{ left: `calc(${it.x} * var(--bay-cell))`, top: `calc(${it.y} * var(--bay-cell))`, width: `calc(${d.w} * var(--bay-cell))`, height: `calc(${d.h} * var(--bay-cell))` }}
-                  onFocus={() => setSelected(it.uid)}
-                  onPointerDown={(e) => startDrag(e, it, true)}
-                  onKeyDown={(e) => onItemKey(e, it)}
-                  onContextMenu={(e) => { e.preventDefault(); if (!drag && !locked) tryPut(turn(it)) }}
-                >
-                  {it.cells && <Shape item={{ ...it, x: 0, y: 0 }} className="bay-mask" />}
-                  <span className="bay-label">{shortLabel(it.name, d.w)}{n > 0 && <b> +{n * 2}</b>}</span>
-                </button>
-              )
-            })}
-            {ghost?.inside && <Shape item={ghost.item} className={`bay-ghost ${ghost.problem ? 'bay-bad' : 'bay-ok'}`} />}
-          </div>
-          <p className="bay-status" aria-live="polite">{status || (sel && !locked ? `Tap an empty spot to move ${sel.name} there.` : ' ')}</p>
-        </div>
+        </section>
       </div>
-
-      {sel && !locked && (
-        <div className="bay-selpanel" role="group" aria-label={`Selected: ${sel.name}`}>
-          <strong>{sel.name}</strong> <span className="bay-dim">{sel.w} x {sel.h}</span>
-          {sel.kind !== 'bloc' && (
-            <label>
-              <input type="checkbox" checked={sel.kind === 'target'} onChange={(e) => save({ ...bay, items: bay.items.map((o) => (o.uid === sel.uid ? { ...o, kind: e.target.checked ? 'target' : 'other' } : o)) })} />{' '}
-              Has an energy cell (gets charged)
-            </label>
-          )}
-          <button type="button" onClick={() => tryPut(turn(sel))}>Turn (R)</button>
-          <button type="button" onClick={() => remove(sel)}>Remove (Del)</button>
-        </div>
-      )}
 
       <details className="bay-more">
         <summary>Custom item</summary>

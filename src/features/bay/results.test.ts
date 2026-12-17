@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest'
+import { results } from './results'
+import type { BayItem } from './model'
+
+const item = (uid: string, kind: BayItem['kind'], x: number, y: number, w = 1, h = 1): BayItem =>
+  ({ uid, catalogId: uid, name: uid, w, h, x, y, rot: 0, kind })
+
+describe('results', () => {
+  it('lists charged items by kJ, uncharged targets and idle PowerBlocs', () => {
+    const r = results({ items: [
+      item('b1', 'bloc', 0, 0, 2, 2),
+      item('b2', 'bloc', 3, 0, 2, 2),
+      item('mid', 'target', 2, 0, 1, 2), // touches both blocs
+      item('low', 'target', 0, 2), // touches b1 only
+      item('far', 'target', 8, 8),
+      item('idle', 'bloc', 8, 0),
+    ] })
+    expect(r.kj).toBe(6)
+    expect(r.charged.map((c) => [c.item.uid, c.kj])).toEqual([['mid', 4], ['low', 2]])
+    expect(r.uncharged.map((i) => i.uid)).toEqual(['far'])
+    expect(r.idleBlocs.map((i) => i.uid)).toEqual(['idle'])
+  })
+  it('handles an empty bay', () => {
+    expect(results({ items: [] })).toEqual({ kj: 0, charged: [], uncharged: [], idleBlocs: [] })
+  })
+})
