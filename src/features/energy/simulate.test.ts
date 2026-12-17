@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest'
+import type { Machine } from './projection'
+import { generatorText, simulate, status, statusText, worstFirst } from './simulate'
+import { applyBay, bayTargets, occupied, readBay, type BayItemLike } from './bay'
+
+const m = (id: string, over: Partial<Machine> = {}): Machine =>
+  ({ id, name: id, capacity: 100, charge: 50, draw: 4, received: 0, ...over })
+
+describe('status', () => {
+  it('labels each case', () => {
+    expect(statusText(status(m('a', { charge: 3, draw: 4 })))).toBe('Runs dry tonight')
+    expect(statusText(status(m('a', { charge: 0, draw: 4 })))).toBe('Runs dry tonight')
+    expect(statusText(status(m('a', { charge: 20, draw: 4 })))).toBe('Runs dry in 5 nights')
+    expect(statusText(status(m('a', { charge: 100, draw: 4 })))).toBe('OK (25 nights)')
+    expect(statusText(status(m('a', { draw: 4, received: 4 })))).toBe('Self-sustaining')
+  })
+  it('orders worst first, self-sustaining last', () => {
+    const ms = [
+      m('self', { draw: 2, received: 4 }),
+      m('ok', { charge: 100, draw: 4 }),
+      m('tonight', { charge: 2, draw: 4 }),
+      m('soon', { charge: 12, draw: 4 }),
+      m('soonBigger', { charge: 12, draw: 6, received: 2 }), // also 3 nights, same net: keeps input order
+    ]
+    expect(worstFirst(ms).map((x) => x.id)).toEqual(['tonight', 'soon', 'soonBigger', 'ok', 'self'])
+  })
+})
+
+describe('simulate', () => {
+  it('steps several nights with capping and reports when each runs dry', () => {
+    const ms = [
+      m('a', { charge: 10, draw: 4 }), // 6, 2, 0 (dry night 3), 0
+      m('b', { charge: 98, draw: 1, received: 2 }), // 99, 100, 100, 100 (capped)
+      m('c', { charge: 0, draw: 4 }), // already empty: never reported as newly dry
+    ]
+    const n = simulate(ms, 100, 18, 4)
+    expect(n.map((x) => x.charges.a)).toEqual([6, 2, 0, 0])
+    expect(n.map((x) => x.charges.b)).toEqual([99, 100, 100, 100])
+    expect(n.map((x) => x.dry)).toEqual([[], [], ['a'], []])
+    expect(n.map((x) => x.integrity)).toEqual([82, 64, 46, 28])
+  })
+  it('floors generator integrity at 0', () => {
+    expect(simulate([], 20, 18, 3).map((x) => x.integrity)).toEqual([2, 0, 0])
+  })
+  it('generator text', () => {
+    expect(generatorText(100, 18, 25)).toBe('in 5 nights')
+    expect(generatorText(30, 18, 25)).toBe('tonight')
+    expect(generatorText(20, 18, 25)).toBe('now')
+    expect(generatorText(50, 0, 25)).toBe('never')
+  })
+})
+
+const item = (over: Partial<BayItemLike>): BayItemLike =>
+  ({ uid: 'u', name: 'x', w: 1, h: 1, x: 0, y: 0, rot: 0, kind: 'other', ...over })
+
+describe('bay kJ', () => {
+  it('rotates footprints and masks', () => {
+    expect(occupied(item({ w: 2, h: 1, x: 3, y: 3, rot: 1 }))).toEqual([[3, 3], [3, 4]])
+    // L: cells (0,0),(0,1),(1,1) in a 2x2; one clockwise turn -> (1,0),(0,0),(0,1)
+    expect(occupied(item({ w: 2, h: 2, cells: [[0, 0], [0, 1], [1, 1]], rot: 1 }))).toEqual([[1, 0], [0, 0], [0, 1]])
+  })
+  it('counts each edge-adjacent bloc once, ignores diagonals', () => {
+    const items = [
+      item({ uid: 't', name: 'Hydroponic System', kind: 'target', w: 2, h: 2, x: 2, y: 2 }),
+      item({ uid: 'b1', kind: 'bloc', w: 2, h: 2, x: 0, y: 2 }), // left side, touches on 2 cells
+      item({ uid: 'b2', kind: 'bloc', w: 2, h: 2, x: 2, y: 4 }), // below
+      item({ uid: 'b3', kind: 'bloc', w: 2, h: 2, x: 4, y: 0 }), // diagonal only
+    ]
+    expect(bayTargets(items)).toEqual([{ name: 'Hydroponic System', kj: 4 }])
+  })
+  it('reads the stored layout defensively', () => {
+    const t = item({ kind: 'target' })
+    expect(readBay(JSON.stringify({ bays: [{ name: 'A', w: 5, h: 5, items: [t] }], active: 0 }))).toEqual([t])
+    expect(readBay(null)).toBeNull()
+    expect(readBay('not json')).toBeNull()
+    expect(readBay(JSON.stringify({ bays: [] }))).toBeNull()
+  })
+  it('matches by name and adds unmatched targets', () => {
+    const out = applyBay(
+      [m('1', { name: 'Fridge' }), m('2', { name: 'Furnace', received: 9 })],
+      [{ name: 'fridge', kj: 4 }, { name: 'Energy Cell', kj: 2 }],
+      () => 0, 100,
+    )
+    expect(out.map((x) => [x.name, x.received])).toEqual([['Fridge', 4], ['Furnace', 9], ['Energy Cell', 2]])
+  })
+})
