@@ -1,4 +1,5 @@
-import { PART_HUES } from '../bay/parts'
+import { CATALOG } from '../bay/model'
+import { partColor } from '../bay/parts'
 import { SEED_RECIPES } from '../chemicals/recipes'
 import { CATEGORIES } from './data'
 import type { Category, Entry, StatKey } from './data'
@@ -98,19 +99,30 @@ export function queryFromHash(hash: string): string | null {
   return i < 0 ? null : new URLSearchParams(hash.slice(i + 1)).get('q')
 }
 
-// One colour per category, from the Bay's part palette, shared by the chips, group headings and cards.
-// Lavender (reads as the unverified sticker) and salmon (reads as danger) are left out.
+// One colour per category for chips, group headings and non-machine cards, spread round the hue wheel so no two
+// look alike. Bright fills for dark --ink labels. Pure green is left out (it means charged/good), as on the Bay.
 export const CATEGORY_COLOR: Record<Category, string> = {
-  Production: PART_HUES[5], // coral
-  'Store & security': PART_HUES[0], // blue
-  Power: PART_HUES[10], // amber
-  Storage: PART_HUES[9], // steel
-  'Plants & genetics': PART_HUES[1], // mustard
-  'Water, wine & chemistry': PART_HUES[6], // sky
-  'Animals & fish': PART_HUES[2], // pink
-  Vendor: PART_HUES[8], // tan
-  Salvage: PART_HUES[7], // orchid
-  Item: PART_HUES[4], // periwinkle
+  Production: '#ff8a65', // coral
+  Salvage: '#d6a679', // rust tan
+  Power: '#ffc75a', // amber
+  'Plants & genetics': '#e3e05a', // yellow
+  Vendor: '#6fe0b0', // mint
+  'Water, wine & chemistry': '#6fd0ff', // sky
+  'Store & security': '#8f9bff', // periwinkle
+  Storage: '#c49cff', // violet
+  'Animals & fish': '#f08ae0', // orchid
+  Item: '#ff7eb6', // pink
+}
+
+const ON_BAY = new Set(CATALOG.map((c) => c.catalogId))
+
+/** A card's colour: the Bay's part colour for anything the Bay can place, so it looks the same on both pages; else its category's. */
+export const entryColor = (e: Pick<Entry, 'id' | 'category'>) => (ON_BAY.has(e.id) ? partColor(e.id) : CATEGORY_COLOR[e.category])
+
+/** Split a value into its leading figure (with kJ or Credits) and the rest: "8 kJ per smelt" -> ["8 kJ", " per smelt"]. */
+export function leadFigure(value: string): [string, string] | null {
+  const m = /^(\d[\d,.]*(?:\s*-\s*\d[\d,.]*)?(?:\s*(?:kJ|Credits))?)(.*)$/.exec(value)
+  return m ? [m[1], m[2]] : null
 }
 
 /** Width and height from a footprint like "3 x 4" or "2 x 2 each", capped for drawing; null if it doesn't start with one. */

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CATEGORIES, ENTRIES, SOURCES, STAT_KEYS } from './data'
-import { applyOverrides, CATEGORY_COLOR, filterEntries, MACHINE_CATEGORIES, parseFootprint, queryFromHash, searchGuides, typeOfFilter } from './search'
+import { applyOverrides, CATEGORY_COLOR, entryColor, filterEntries, leadFigure, MACHINE_CATEGORIES, parseFootprint, queryFromHash, searchGuides, typeOfFilter } from './search'
+import { partColor } from '../bay/parts'
 
 const names = (q: string, c = '') => filterEntries(ENTRIES, q, c).map((e) => e.name)
 
@@ -114,5 +115,27 @@ describe('parseFootprint', () => {
 describe('CATEGORY_COLOR', () => {
   it('gives every category its own colour', () => {
     expect(new Set(CATEGORIES.map((c) => CATEGORY_COLOR[c])).size).toBe(CATEGORIES.length)
+  })
+})
+
+describe('entryColor', () => {
+  it('matches the Bay for placeable machines and items, category colour otherwise', () => {
+    for (const id of ['furnace', 'powerbloc', 'energy-cell']) {
+      const e = ENTRIES.find((x) => x.id === id)!
+      expect(entryColor(e)).toBe(partColor(id))
+    }
+    const kit = ENTRIES.find((x) => x.id === 'water-testing')!
+    expect(entryColor(kit)).toBe(CATEGORY_COLOR.Item)
+  })
+})
+
+describe('leadFigure', () => {
+  it('splits a leading figure and unit from the rest', () => {
+    expect(leadFigure('200 Credits')).toEqual(['200 Credits', ''])
+    expect(leadFigure('8 kJ per smelt (1 smelt/night)')).toEqual(['8 kJ', ' per smelt (1 smelt/night)'])
+    expect(leadFigure('1,200 Credits (Joe Wild network upgrade)')).toEqual(['1,200 Credits', ' (Joe Wild network upgrade)'])
+    expect(leadFigure('4-11 kJ per bottle')).toEqual(['4-11 kJ', ' per bottle'])
+    expect(leadFigure('None')).toBeNull()
+    expect(leadFigure('Value: 150 / 300 Credits')).toBeNull()
   })
 })

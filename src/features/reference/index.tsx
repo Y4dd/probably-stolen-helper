@@ -6,7 +6,9 @@ import type { Category, Entry, SourceKey, Stat, StatKey } from './data'
 import {
   applyOverrides,
   CATEGORY_COLOR,
+  entryColor,
   filterEntries,
+  leadFigure,
   MACHINE_CATEGORIES,
   overrideKey,
   parseFootprint,
@@ -17,16 +19,35 @@ import {
 import type { Overrides } from './search'
 import './reference.css'
 
-// Shown on the card face as labelled values; the rest (what it does, notes) sit behind the details toggle.
-const FACE_STATS: StatKey[] = ['footprint', 'cost', 'power', 'obtain']
+// The inline stat row on the card face; the figure in cost and power is coloured by meaning.
+const ROW_STATS: StatKey[] = ['footprint', 'cost', 'power']
+const FIGURE_TONE: Partial<Record<StatKey, string>> = { cost: 'tone-warn', power: 'tone-ok' }
 const SHAPE_PX = 7
 
-const catStyle = (c: Category) => ({ '--cat': CATEGORY_COLOR[c] }) as CSSProperties
+const colorStyle = (color: string) => ({ '--cat': color }) as CSSProperties
 // "Bloxodes wiki: Machines (...)" reads as "Bloxodes wiki" on the card; the full title is the link's tooltip.
 const sourceName = (k: SourceKey) => SOURCES[k].title.split(':')[0]
+const sourcedValue = (id: string, k: StatKey) => ENTRIES.find((e) => e.id === id)?.stats[k]?.value
 
-function Tags({ stat }: { stat: Stat }) {
-  if (stat.edited) return <> <span className="sticker tone-info">your edit</span></>
+function Tags({ stat, was }: { stat: Stat; was?: string }) {
+  if (stat.edited)
+    return (
+      <>
+        {' '}
+        <span className="sticker tone-info" title={was ? `Sourced value: ${was}` : 'No sourced value'}>
+          your edit
+        </span>
+        {was && (
+          <>
+            {' '}
+            <s className="ref-was">
+              <span className="visually-hidden">sourced value </span>
+              {was}
+            </s>
+          </>
+        )}
+      </>
+    )
   if (stat.unverified) return <> <span className="sticker tone-unverified">unverified</span></>
   return null
 }
@@ -44,16 +65,40 @@ function Shape({ value }: { value: string }) {
   )
 }
 
+function StatValue({ k, stat }: { k: StatKey; stat: Stat }) {
+  const value = k === 'footprint' ? stat.value.replace(/^(\d+)\s*x\s*(\d+)/i, '$1 × $2') : stat.value
+  const lead = k === 'footprint' ? null : leadFigure(value)
+  return (
+    <>
+      {k === 'footprint' && <Shape value={stat.value} />}
+      <span>
+        {lead ? (
+          <>
+            <b className={`ref-fig ${FIGURE_TONE[k] ?? ''}`}>{lead[0]}</b>
+            {lead[1]}
+          </>
+        ) : (
+          <span className={k === 'footprint' ? 'ref-fig' : undefined}>{value}</span>
+        )}
+      </span>
+    </>
+  )
+}
+
 function Card({
   entry,
+  showCategory,
   overrides,
   setOverrides,
   onReset,
+  undo,
 }: {
   entry: Entry
+  showCategory: boolean
   overrides: Overrides
   setOverrides: (fn: (o: Overrides) => Overrides) => void
   onReset: (entry: Entry) => void
+  undo: (() => void) | null
 }) {
   const [draft, setDraft] = useState<Record<StatKey, string> | null>(null)
   const hasEdits = STAT_KEYS.some((k) => overrideKey(entry.id, k) in overrides)
@@ -66,7 +111,7 @@ function Card({
       ...(Object.keys(SOURCES) as SourceKey[]).filter((k) => notes.includes(k)),
     ]),
   ]
-  // Return focus to the Edit button after closing the editor, so keyboard users keep their place.
+  // Return focus to "Correct a value" after the editor closes or a reset, so keyboard users keep their place.
   const refocus = useRef(false)
   const close = () => {
     refocus.current = true
@@ -83,7 +128,7 @@ function Card({
       for (const k of STAT_KEYS) {
         const key = overrideKey(entry.id, k)
         const v = draft[k].trim()
-        const original = ENTRIES.find((e) => e.id === entry.id)?.stats[k]?.value ?? ''
+        const original = sourcedValue(entry.id, k) ?? ''
         if (v && v !== original) next[key] = v
         else delete next[key] // blank or unchanged: fall back to the sourced value
       }
@@ -92,38 +137,40 @@ function Card({
     close()
   }
 
-  const face = FACE_STATS.filter((k) => entry.stats[k])
-  const output = entry.stats.output
+  const row = ROW_STATS.filter((k) => entry.stats[k])
+  const { output, obtain } = entry.stats
   const noted = STAT_KEYS.filter((k) => entry.stats[k]?.note && !entry.stats[k]!.edited)
+  const tags = (k: StatKey) => <Tags stat={entry.stats[k]!} was={sourcedValue(entry.id, k)} />
 
   return (
-    <li className="win ref-card" style={catStyle(entry.category)}>
+    <li className="win ref-card" style={colorStyle(entryColor(entry))}>
       <div className="win-title ref-card-title">
         <h4>{entry.name}</h4>
+        {showCategory && <span className="ref-card-cat">{entry.category}</span>}
       </div>
       <div className="win-body ref-card-body">
         <p className="ref-desc">{entry.description}</p>
-        {face.length > 0 && (
+        {row.length > 0 && (
           <dl className="ref-stats">
-            {face.map((k) => {
-              const s = entry.stats[k]!
-              return (
-                <div key={k} className={`ref-stat ref-stat-${k}`}>
-                  <dt>{STAT_LABELS[k]}</dt>
-                  <dd>
-                    {k === 'footprint' && <Shape value={s.value} />}
-                    <span>
-                      {s.value}
-                      <Tags stat={s} />
-                    </span>
-                  </dd>
-                </div>
-              )
-            })}
+            {row.map((k) => (
+              <div key={k} className={`ref-stat ref-stat-${k}`}>
+                <dt>{STAT_LABELS[k]}</dt>
+                <dd>
+                  <StatValue k={k} stat={entry.stats[k]!} />
+                  {tags(k)}
+                </dd>
+              </div>
+            ))}
           </dl>
         )}
+        {output && (
+          <p className="ref-does">
+            <span className="ref-label">Does</span> {output.value}
+            {tags('output')}
+          </p>
+        )}
         <details className="ref-more">
-          <summary>{output ? 'What it does, notes, corrections' : 'Notes and corrections'}</summary>
+          <summary>Notes and corrections</summary>
           {draft ? (
             <form
               className="ref-edit"
@@ -149,20 +196,7 @@ function Card({
             </form>
           ) : (
             <>
-              {output && (
-                <dl className="ref-stats">
-                  <div className="ref-stat ref-stat-output">
-                    <dt>{STAT_LABELS.output}</dt>
-                    <dd>
-                      <span>
-                        {output.value}
-                        <Tags stat={output} />
-                      </span>
-                    </dd>
-                  </div>
-                </dl>
-              )}
-              {noted.length > 0 && (
+              {noted.length > 0 ? (
                 <ul className="ref-notes">
                   {noted.map((k) => (
                     <li key={k}>
@@ -170,6 +204,8 @@ function Card({
                     </li>
                   ))}
                 </ul>
+              ) : (
+                <p className="ref-muted ref-nonotes">Sources agree on every value here.</p>
               )}
               <div className="ref-actions">
                 <button
@@ -186,7 +222,14 @@ function Card({
                   Correct a value
                 </button>
                 {hasEdits && (
-                  <button type="button" onClick={() => onReset(entry)} aria-label={`Undo my edits to ${entry.name}`}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      refocus.current = true
+                      onReset(entry)
+                    }}
+                    aria-label={`Undo my edits to ${entry.name}`}
+                  >
                     Use sourced values
                   </button>
                 )}
@@ -194,8 +237,31 @@ function Card({
             </>
           )}
         </details>
-        <p className="ref-srcs">
-          {srcKeys.length > 1 ? 'Sources' : 'Source'}:{' '}
+        {undo && (
+          <p className="ref-undo" role="status">
+            Sourced values restored.{' '}
+            <button
+              type="button"
+              className="ref-link"
+              onClick={() => {
+                refocus.current = true
+                undo()
+              }}
+            >
+              Undo
+            </button>
+          </p>
+        )}
+        <p className="ref-foot">
+          {obtain && (
+            <>
+              <span className="ref-obtain" title="Where to get">
+                {obtain.value}
+                {tags('obtain')}
+              </span>
+              {' · '}
+            </>
+          )}
           {srcKeys.map((s, i) => (
             <span key={s}>
               {i > 0 && ', '}
@@ -213,7 +279,7 @@ function Card({
 // Item, vendor and salvage chips stand for a one-category Type; older saves may hold the Type name instead.
 const ONE_CAT_TYPE: Partial<Record<string, Category>> = { Items: 'Item', Vendors: 'Vendor', Salvage: 'Salvage' }
 const OTHER_CATS = CATEGORIES.filter((c) => !(MACHINE_CATEGORIES as readonly string[]).includes(c))
-const count = (cats: readonly string[]) => ENTRIES.filter((e) => cats.includes(e.category)).length
+const chipLabel = (v: string) => (v === 'Machines' ? 'machines' : v)
 
 function Chip({
   value,
@@ -233,8 +299,8 @@ function Chip({
   return (
     <button
       type="button"
-      className={cat ? 'ref-chip' : 'ref-chip is-neutral'}
-      style={cat ? catStyle(cat) : undefined}
+      className={`ref-chip${cat ? '' : ' is-neutral'}${n ? '' : ' is-empty'}`}
+      style={cat ? colorStyle(CATEGORY_COLOR[cat]) : undefined}
       aria-pressed={pressed}
       onClick={() => onChange(value)}
     >
@@ -243,31 +309,54 @@ function Chip({
   )
 }
 
+const hashFor = (q: string) => (q ? `#reference?q=${encodeURIComponent(q)}` : '#reference')
+
 export default function Reference() {
-  const [query, setQuery] = useLocalStorage('reference:query', '')
+  const [query, setQueryRaw] = useLocalStorage('reference:query', '')
   // '' (all), a Type name, or one machine category; older saves hold a single category and still work.
-  const [filter, setFilter] = useLocalStorage('reference:category', '')
+  const [filter, setFilterRaw] = useLocalStorage('reference:category', '')
   const [overrides, setOverrides] = useLocalStorage<Overrides>('reference:overrides', {})
-  // One-step undo for "Use sourced values", the only action here that throws data away.
-  const [undo, setUndo] = useState<{ name: string; prev: Overrides } | null>(null)
+  // One-step undo for "Use sourced values", shown in that card and dropped on the next action.
+  const [undo, setUndo] = useState<{ id: string; prev: Overrides } | null>(null)
+  const setQuery = (q: string) => {
+    setUndo(null)
+    setQueryRaw(q)
+  }
+  const setFilter = (f: string) => {
+    setUndo(null)
+    setFilterRaw(f)
+  }
 
   // A deep link (#reference?q=...) beats whatever was stored, on mount and when the header search changes it later.
+  // The chip resets only for a new query, so a reload of our own synced hash keeps it.
+  const queryRef = useRef(query)
+  useEffect(() => {
+    queryRef.current = query
+  }, [query])
   useEffect(() => {
     const apply = () => {
       const q = queryFromHash(window.location.hash)
-      if (q === null) return
-      setQuery(q)
-      setFilter('')
+      if (q === null || q === queryRef.current) return
+      setQueryRaw(q)
+      setFilterRaw('')
     }
     apply()
     window.addEventListener('hashchange', apply)
     return () => window.removeEventListener('hashchange', apply)
-  }, [setQuery, setFilter])
+  }, [setQueryRaw, setFilterRaw])
 
-  const shown = useMemo(
-    () => filterEntries(applyOverrides(ENTRIES, overrides), query, filter),
-    [overrides, query, filter],
-  )
+  // Keep the address in step with the search, so a reload or a shared link shows the same thing.
+  useEffect(() => {
+    if (window.location.hash.split('?')[0] !== '#reference') return
+    const want = hashFor(query.trim())
+    if (window.location.hash !== want) history.replaceState(history.state, '', want)
+  }, [query])
+
+  const edited = useMemo(() => applyOverrides(ENTRIES, overrides), [overrides])
+  const matching = useMemo(() => filterEntries(edited, query, ''), [edited, query])
+  const shown = useMemo(() => filterEntries(matching, '', filter), [matching, filter])
+  const count = (cats: readonly string[]) => matching.filter((e) => cats.includes(e.category)).length
+  const searching = query.trim() !== ''
   const groups = CATEGORIES.map((c) => [c, shown.filter((e) => e.category === c)] as const).filter(([, es]) => es.length)
   const guides = useMemo(() => searchGuides(query), [query])
   const chipValue = ONE_CAT_TYPE[filter] ?? filter
@@ -280,18 +369,43 @@ export default function Reference() {
   }, [chipValue])
 
   const reset = (entry: Entry) => {
-    setUndo({ name: entry.name, prev: overrides })
+    setUndo({ id: entry.id, prev: overrides })
     setOverrides((o) => {
       const next = { ...o }
       for (const k of STAT_KEYS) delete next[overrideKey(entry.id, k)]
       return next
     })
   }
+  const saveOverrides = (fn: (o: Overrides) => Overrides) => {
+    setUndo(null)
+    setOverrides(fn)
+  }
 
   const clear = () => {
     setQuery('')
     setFilter('')
   }
+
+  const card = (e: Entry) => (
+    <Card
+      key={e.id}
+      entry={e}
+      showCategory={searching}
+      overrides={overrides}
+      setOverrides={saveOverrides}
+      onReset={reset}
+      undo={
+        undo?.id === e.id
+          ? () => {
+              setOverrides(() => undo.prev)
+              setUndo(null)
+            }
+          : null
+      }
+    />
+  )
+
+  const guideText = `${guides.length} recipe${guides.length === 1 ? '' : 's'} and how-tos in Chemicals`
 
   return (
     <div className="ref">
@@ -309,44 +423,34 @@ export default function Reference() {
             placeholder="Search: water, PowerBloc, dream cap, 3 x 3"
           />
           <div className="ref-chips" role="group" aria-label="Category" ref={chipsRef}>
-            <Chip value="" text="All" n={ENTRIES.length} pressed={!filter} onChange={setFilter} />
-            <Chip value="Machines" text="All machines" n={count(TYPES.Machines)} pressed={filter === 'Machines'} onChange={setFilter} />
+            <Chip value="" text="All" n={matching.length} pressed={!filter} onChange={setFilter} />
+            <Chip
+              value="Machines"
+              text="All machines"
+              n={count(TYPES.Machines)}
+              pressed={filter === 'Machines'}
+              onChange={setFilter}
+            />
             {[...MACHINE_CATEGORIES, ...OTHER_CATS].map((c) => (
               <Chip key={c} value={c} text={c} n={count([c])} cat={c} pressed={chipValue === c} onChange={setFilter} />
             ))}
           </div>
           <p role="status" className="ref-count">
-            {shown.length === ENTRIES.length ? (
+            {shown.length === 0 && guides.length > 0 ? (
               <>
-                <b>{shown.length}</b> entries
+                <b>{guideText}</b> · no catalogue entries
               </>
             ) : (
               <>
-                <b>{shown.length}</b> of {ENTRIES.length} entries
-              </>
-            )}
-            {guides.length > 0 && ` · ${guides.length} in Chemicals`}
-            {undo && (
-              <>
-                {' '}
-                · Restored sourced values for {undo.name}.{' '}
-                <button
-                  type="button"
-                  className="ref-link"
-                  onClick={() => {
-                    setOverrides(() => undo.prev)
-                    setUndo(null)
-                  }}
-                >
-                  Undo
-                </button>
+                <b>{shown.length}</b> {shown.length === ENTRIES.length ? 'entries' : `of ${ENTRIES.length} entries`}
+                {guides.length > 0 && ` · ${guideText}`}
               </>
             )}
             {(query || filter) && (
               <>
                 {' '}
                 <button type="button" className="ref-link" onClick={clear}>
-                  Clear search
+                  Clear
                 </button>
               </>
             )}
@@ -371,32 +475,53 @@ export default function Reference() {
         </section>
       )}
 
-      {shown.length === 0
-        ? guides.length === 0 && (
-            <p className="ref-empty">
-              Nothing matches. Try other words, or <a href="#chemicals">Chemicals</a> for recipes.
-            </p>
-          )
-        : groups.map(([c, es]) => (
-            <section key={c} className="ref-group" style={catStyle(c)} aria-labelledby={`ref-g-${CATEGORIES.indexOf(c)}`}>
-              <h3 className="ref-group-h" id={`ref-g-${CATEGORIES.indexOf(c)}`}>
-                <span className="ref-group-tag">{c}</span>
-                <span className="ref-group-n">{es.length}</span>
-              </h3>
-              <ul className="ref-list">
-                {es.map((e) => (
-                  <Card key={e.id} entry={e} overrides={overrides} setOverrides={setOverrides} onReset={reset} />
-                ))}
-              </ul>
-            </section>
-          ))}
+      {shown.length === 0 ? (
+        guides.length === 0 && (
+          <p className="ref-empty">
+            Nothing {filter ? `in ${chipLabel(chipValue)} ` : ''}matches{searching ? ` “${query.trim()}”` : ''}.{' '}
+            {filter && searching && (
+              <>
+                <button type="button" className="ref-link" onClick={() => setFilter('')}>
+                  Search all
+                </button>{' '}
+                ·{' '}
+              </>
+            )}
+            <button type="button" className="ref-link" onClick={clear}>
+              Clear
+            </button>{' '}
+            · recipes live in <a href="#chemicals">Chemicals</a>.
+          </p>
+        )
+      ) : searching ? (
+        <ul className="ref-list ref-flat" aria-label="Matching entries">
+          {shown.map(card)}
+        </ul>
+      ) : (
+        groups.map(([c, es]) => (
+          <section
+            key={c}
+            className="ref-group"
+            style={colorStyle(CATEGORY_COLOR[c])}
+            aria-labelledby={`ref-g-${CATEGORIES.indexOf(c)}`}
+          >
+            <h3 className="ref-group-h" id={`ref-g-${CATEGORIES.indexOf(c)}`}>
+              <span className="ref-swatch" aria-hidden="true" />
+              {c}
+              <span className="ref-group-n">{es.length}</span>
+            </h3>
+            <ul className="ref-list">{es.map(card)}</ul>
+          </section>
+        ))
+      )}
 
       <details className="ref-about">
         <summary>How this works / sources</summary>
         <p className="ref-muted">
-          Collected from community guides. Footprints are inventory cells (width x height); power is kJ per night unless
-          stated. Values change between patches: anything marked unverified has sources that disagree. Open an entry to see
-          its notes or correct a value for yourself (saved in this browser).
+          Collected from community guides. Footprints are inventory cells (width × height); power is kJ per night unless
+          stated. Machines you can place in the Machine Bay keep their Bay colour here. Values change between patches:
+          anything marked unverified has sources that disagree. Open an entry's notes to see why, or correct a value for
+          yourself (saved in this browser).
         </p>
         <ul>
           {Object.entries(SOURCES).map(([k, s]) => (
