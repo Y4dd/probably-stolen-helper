@@ -41,8 +41,110 @@
 }
 
 @media (min-width: 960px) {
-  .mod-work { grid-template-columns: minmax(0, 1fr) 360px; }
-  .mod-goals { position: sticky; top: 16px; }
+  .mod-work { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .mod-result { position: sticky; top: 16px; }
+}
+
+.mod-goals { margin-top: 16px; }
+
+.mod-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-bottom: 10px;
+}
+
+.mod-toolbar label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+/* a module's footprint, drawn small in its type colour */
+.mod-mini {
+  display: inline-grid;
+  gap: 1px;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+.mod-mini i { border-radius: 1px; }
+
+/* goal switch: one button per stat that matters here, filled with that stat's cap colour */
+.mod-goal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.mod-goal span {
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+.mod-goal button {
+  border-radius: 999px;
+  padding: 5px 12px;
+  border: 1.5px solid var(--c);
+  background: color-mix(in srgb, var(--c) 12%, var(--surface));
+  color: var(--text);
+  font-weight: 600;
+}
+
+.mod-goal button[aria-pressed='true'] {
+  background: var(--c);
+  color: var(--ink);
+}
+
+/* the bay: dark slots like the game's, pieces in their cap colour */
+.mod-bay {
+  display: grid;
+  gap: 3px;
+  max-width: calc(var(--bw) * 56px);
+  margin: 0 auto 14px;
+  padding: 6px;
+  border-radius: var(--radius);
+  background: #16181b;
+}
+
+.mod-cell {
+  aspect-ratio: 1;
+  border-radius: 5px;
+  background: #2b3035;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+
+.mod-cell.is-blocked { background: transparent; }
+
+.mod-cell.is-piece {
+  background: var(--c);
+  color: var(--ink);
+}
+
+.mod-cell.is-node {
+  background: color-mix(in srgb, var(--c) 70%, #16181b);
+}
+
+/* fill the gap between cells of the same piece, so each piece reads as one part */
+.mod-cell.join-r::after,
+.mod-cell.join-b::before {
+  content: '';
+  position: absolute;
+  background: inherit;
+}
+
+.mod-cell.join-r::after { top: 0; bottom: 0; right: -3px; width: 3px; }
+.mod-cell.join-b::before { left: 0; right: 0; bottom: -3px; height: 3px; }
+
+.mod-cell b {
+  font: 700 0.75rem/1 var(--font);
+  position: relative;
+  z-index: 1;
 }
 
 .mod-title {
@@ -129,7 +231,8 @@
 .mod-slot {
   padding: 8px 10px;
   border-radius: var(--radius);
-  background: var(--surface-2);
+  background: color-mix(in srgb, var(--c) 7%, var(--surface-2));
+  border: 1.5px solid color-mix(in srgb, var(--c) 45%, transparent);
 }
 
 /* name, chips, then count and remove pinned right; chips drop to a second line when narrow */
@@ -194,13 +297,6 @@
 }
 
 .mod-x:hover { color: var(--danger); }
-
-.mod-slot-more summary {
-  margin-top: 4px;
-  font-size: 0.85rem;
-  color: var(--muted);
-  cursor: pointer;
-}
 
 .mod-slot-fields {
   display: flex;

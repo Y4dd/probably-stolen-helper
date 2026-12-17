@@ -1,28 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { bestFor, moduleById, moreNeeded, powerUse, slotStats, totals, type Slot } from './calc'
+import { bestFor, moduleById, moreNeeded, powerUse } from './calc'
 import { MACHINES, MODULES, desequencerNeed } from './data'
 
-const slot = (module: string, extra: Partial<Slot> = {}): Slot => ({ id: 1, module, count: 1, shape: 'normal', traits: [], nodes: 0, ...extra })
 const machine = (id: string) => MACHINES.find((m) => m.id === id)!
-
-describe('module stats', () => {
-  it('adds plain modules', () => {
-    expect(totals([slot('refinement', { count: 2 })])).toEqual({ p: -16, e: -30, q: 50 })
-  })
-  it('applies shape before traits and truncates', () => {
-    expect(slotStats(slot('performance', { shape: 'weak' }))).toEqual({ p: 12, e: 0, q: 0 })
-    expect(slotStats(slot('overclock', { shape: 'strong' }))).toEqual({ p: 45, e: -55, q: 0 })
-    expect(slotStats(slot('quality', { traits: ['premium'] }))).toEqual({ p: 0, e: 0, q: 9 })
-  })
-  it('counts receiver nodes and mounts as a share of base stats', () => {
-    // guide example: base Q25 with two touching nodes gives Q30
-    expect(slotStats(slot('refinement', { traits: ['receiver'], nodes: 2 })).q).toBe(30)
-    expect(slotStats(slot('performance', { traits: ['top-mount'] })).p).toBe(19)
-  })
-  it('counts learning algorithm fully trained: positives doubled, penalties gone', () => {
-    expect(slotStats(slot('eco', { traits: ['learning'] }))).toEqual({ p: 0, e: 64, q: 0 })
-  })
-})
 
 describe('power', () => {
   it('matches the gamertw efficiency table', () => {

@@ -43,7 +43,7 @@ export const MODULES: ModuleType[] = [
 ]
 
 // Random traits a module can roll from day 21, up to two per module (allthings, psGuide).
-export type Trait = 'premium' | 'inferior' | 'overcharged' | 'degrading' | 'learning' | 'negative-feedback' | 'top-mount' | 'side-mount' | 'receiver'
+export type Trait = 'premium' | 'inferior' | 'overcharged' | 'degrading' | 'learning' | 'negative-feedback' | 'top-mount' | 'side-mount' | 'receiver' | 'support-node'
 export const TRAITS: { id: Trait; name: string; text: string; unverified?: boolean }[] = [
   { id: 'premium', name: 'Premium', text: 'Base stats ×1.2, penalties too.' },
   { id: 'inferior', name: 'Inferior', text: 'Base stats ×0.8.', unverified: true },
@@ -54,8 +54,9 @@ export const TRAITS: { id: Trait; name: string; text: string; unverified?: boole
   { id: 'top-mount', name: 'Top Mount', text: '+20% of its stats while touching the top edge of the bay.' },
   { id: 'side-mount', name: 'Side Mount', text: '+20% of its stats while touching the left edge (the right edge does nothing).' },
   { id: 'receiver', name: 'Receiver', text: '+10% of its stats for each node it touches.' },
+  { id: 'support-node', name: 'Support Node', text: 'On a node: the node gains 20% of the touching modules\' stats.', unverified: true },
 ]
-export const TRAIT_NOTES = 'Inferior is −19% on allthings.how and −20% elsewhere. Overcharged is "200% higher" on allthings.how and "doubled" on two other guides.'
+export const TRAIT_NOTES = 'Support Node is 20% on allthings.how and "a fifth" elsewhere; neither says whether it rolls on nodes only. Inferior is −19% on allthings.how and −20% elsewhere. Overcharged is "200% higher" on allthings.how and "doubled" on two other guides.'
 
 export type Shape = 'normal' | 'weak' | 'strong'
 export const SHAPES: { id: Shape; name: string; mult: number; text: string }[] = [
@@ -215,3 +216,22 @@ export const BAY = {
   evaporator: 'The Evaporator has a 4 × 4 bay. allthings.how says it takes no expansion kits.',
   sources: ['gamesgg', 'allthings', 'psWiki'] as SourceKey[],
 }
+
+// Footprints a module can have. Guides say shapes vary but draw none, so the player picks the one they see in game.
+export const FOOTPRINTS: { id: string; name: string; cells: [number, number][] }[] = [
+  { id: '1', name: '1 cell', cells: [[0, 0]] },
+  { id: '2', name: '2 in a line', cells: [[0, 0], [1, 0]] },
+  { id: '3', name: '3 in a line', cells: [[0, 0], [1, 0], [2, 0]] },
+  { id: '3l', name: '3, corner', cells: [[0, 0], [1, 0], [0, 1]] },
+  { id: '4l', name: '4, L', cells: [[0, 0], [0, 1], [0, 2], [1, 2]] },
+  { id: '4t', name: '4, T', cells: [[0, 0], [1, 0], [2, 0], [1, 1]] },
+  { id: '4s', name: '4, S', cells: [[1, 0], [2, 0], [0, 1], [1, 1]] },
+  { id: '4', name: '4 in a line', cells: [[0, 0], [1, 0], [2, 0], [3, 0]] },
+  { id: '2x2', name: '2 × 2 square', cells: [[0, 0], [1, 0], [0, 1], [1, 1]] },
+]
+export const NODES = [
+  { id: 'node-small', name: 'Node (Small)', cells: [[0, 0]] as [number, number][] },
+  { id: 'node-medium', name: 'Node (Medium)', cells: [[0, 0], [1, 0]] as [number, number][] },
+]
+// Cap colours in game: red Performance, gold Quality, green Efficiency, purple glitched (corrupted).
+export const TYPE_COLOR = { p: '#ff6b5e', q: '#e6b85c', e: '#7fd65a', glitched: '#b48cff', node: '#a9b6c4' } as const

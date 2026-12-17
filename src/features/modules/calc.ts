@@ -1,36 +1,6 @@
-import { MODULES, SHAPES, type Machine, type ModuleType, type Shape, type Stats, type Target, type Trait } from './data'
-
-export type Slot = { id: number; module: string; count: number; shape: Shape; traits: Trait[]; nodes: number }
-
-const ZERO: Stats = { p: 0, e: 0, q: 0 }
-const map = (s: Stats, f: (n: number) => number): Stats => ({ p: f(s.p), e: f(s.e), q: f(s.q) })
-const add = (a: Stats, b: Stats): Stats => ({ p: a.p + b.p, e: a.e + b.e, q: a.q + b.q })
+import { MODULES, type Machine, type ModuleType, type Stats, type Target } from './data'
 
 export const moduleById = (id: string): ModuleType | undefined => MODULES.find((m) => m.id === id)
-
-/** One module's stats after its shape and traits. Stats truncate toward zero, as the game does. */
-export function slotStats(s: Slot): Stats {
-  const m = moduleById(s.module)
-  if (!m) return ZERO
-  const shape = SHAPES.find((x) => x.id === s.shape)?.mult ?? 1
-  const base = map(m.stats, (n) => Math.trunc(n * shape))
-  const has = (t: Trait) => s.traits.includes(t)
-  let mult = 1
-  if (has('premium')) mult *= 1.2
-  if (has('inferior')) mult *= 0.8
-  if (has('overcharged') || has('degrading')) mult *= 2
-  let stats = map(base, (n) => Math.trunc(n * mult))
-  if (has('learning')) stats = map(base, (n) => (n > 0 ? n * 2 : 0)) // fully trained
-  if (has('negative-feedback')) stats = map(stats, (n) => (n > 0 ? Math.trunc(n * 1.25) : n))
-  // temporary bonuses are a share of the base stats
-  let bonus = 0
-  if (has('top-mount')) bonus += 0.2
-  if (has('side-mount')) bonus += 0.2
-  if (has('receiver')) bonus += 0.1 * s.nodes
-  return add(stats, map(base, (n) => Math.trunc(n * bonus)))
-}
-
-export const totals = (slots: Slot[]): Stats => slots.reduce((t, s) => add(t, map(slotStats(s), (n) => n * s.count)), ZERO)
 
 /** What reaches the machine after its weighting (e.g. Quality counts at a quarter on the 3D Printer). */
 export const effective = (m: Machine, t: Stats): Stats => ({ p: t.p * m.weight.p, e: t.e * m.weight.e, q: t.q * m.weight.q })
