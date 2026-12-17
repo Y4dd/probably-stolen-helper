@@ -1,61 +1,36 @@
-.save-import {
-  display: grid;
-  gap: 4px;
-}
-
-.save-import-button {
-  justify-self: start;
-  padding: 6px 14px;
-  border-radius: 6px;
-  background: var(--accent);
-  color: var(--bg);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-/* Visually hidden but still focusable; the label shows the focus ring. */
-.save-import-button input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-
-.save-import-button:focus-within {
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
-}
-
-.save-import-hint,
-.save-import-done {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
-.save-import-hint input {
-  max-width: 100%;
-  font: inherit;
-  font-family: ui-monospace, monospace;
-  color: var(--text);
-  background: transparent;
+/* Header "Load my save" panel: drops onto its own full-width row under the header controls. */
+.save-loader {
+  flex-basis: 100%;
+  min-width: 0;
+  margin-top: 8px;
+  padding: 12px;
   border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 0 4px;
+  border-radius: var(--radius);
+  background: var(--surface);
 }
 
-.save-import-error {
-  margin: 0;
-  color: var(--accent);
+.save-loader p {
+  margin: 0 0 8px;
 }
 
-.save-import-preview p {
-  margin: 4px 0;
-}
-
-.save-import-row {
+.save-loader-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+/* The path scrolls inside its own box instead of widening the page on phones. */
+.save-loader-path {
+  flex: 1 1 16rem;
+  min-width: 0;
+  width: 100%;
+}
+
+.save-loader-where {
+  margin-bottom: 8px;
+}
+
+.save-loader-error {
+  color: var(--accent);
 }

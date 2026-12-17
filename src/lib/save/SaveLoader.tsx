@@ -1,0 +1,168 @@
+import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react'
+import { STORE_KEY } from '../../features/bay/model'
+import { parseSave, SaveError, type ParsedSave } from './parse'
+import { INVENTORY_KEY, SAVE_FOLDER, nextBayStore, nextInventory, SAVE_KEY, undo, write, type SaveRecord, type Snapshot } from './apply'
+import { OPEN_EVENT } from './open'
+import './save.css'
+
+
+const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
+
+// One "Load my save" control for the whole app. Parses once, then writes to the tabs' own keys;
+// onChange lets the shell remount the current tab so it reads the new values.
+export function SaveLoader({ onChange }: { onChange: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [save, setSave] = useState<{ file: string; data: ParsedSave } | null>(null)
+  const [error, setError] = useState('')
+  const [bayIndex, setBayIndex] = useState(0)
+  const [done, setDone] = useState<{ text: string; snap: Snapshot | null } | null>(null)
+  const [copied, setCopied] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const chooseRef = useRef<HTMLButtonElement>(null)
+  const panelId = useId()
+  const pathId = useId()
+
+  const [focusAsk, setFocusAsk] = useState(0)
+  useEffect(() => {
+    const show = () => {
+      setOpen(true)
+      setFocusAsk((n) => n + 1)
+    }
+    window.addEventListener(OPEN_EVENT, show)
+    return () => window.removeEventListener(OPEN_EVENT, show)
+  }, [])
+  // after the panel is shown, so the button is focusable
+  useEffect(() => {
+    if (focusAsk) chooseRef.current?.focus()
+  }, [focusAsk])
+
+  async function pick(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = '' // let the same file be picked again
+    if (!file) return
+    setSave(null)
+    setError('')
+    setDone(null)
+    setBayIndex(0)
+    try {
+      setSave({ file: file.name, data: parseSave(await file.text()) })
+    } catch (err) {
+      setError(err instanceof SaveError ? err.message : "This file couldn't be read.")
+    }
+  }
+
+  function apply(values: Record<string, unknown>, text: string) {
+    if (!save) return
+    const record: SaveRecord = { fileName: save.file, at: Date.now(), items: save.data.inventory.length, bays: save.data.bays.length }
+    try {
+      setDone({ text, snap: write(localStorage, { ...values, [SAVE_KEY]: record }) })
+    } catch {
+      setDone({ text: "Couldn't save to this browser (storage full or blocked). Nothing was changed.", snap: null })
+    }
+    onChange()
+  }
+
+  const get = (key: string) => {
+    try {
+      return localStorage.getItem(key)
+    } catch {
+      return null
+    }
+  }
+
+  function addInventory(mode: 'add' | 'replace') {
+    if (!save) return
+    if (mode === 'replace' && !confirm('Replace your whole inventory with the items from this save?')) return
+    const items = nextInventory(get(INVENTORY_KEY), save.data.inventory, mode)
+    const n = plural(save.data.inventory.length, 'item')
+    apply({ [INVENTORY_KEY]: items }, mode === 'add' ? `Added ${n} to your inventory.` : `Replaced your inventory with ${n}.`)
+  }
+
+  function loadBay() {
+    const bay = save?.data.bays[bayIndex]
+    if (!bay) return
+    apply({ [STORE_KEY]: nextBayStore(get(STORE_KEY), bay) }, `Loaded ${bay.name} into Machine Bay, replacing the bay you had open.`)
+  }
+
+  function revert() {
+    if (!done?.snap) return
+    const ok = undo(localStorage, done.snap)
+    setDone({ text: ok ? 'Undone.' : "Can't undo: that data was changed since.", snap: null })
+    if (ok) onChange()
+  }
+
+  async function copyPath() {
+    try {
+      await navigator.clipboard.writeText(SAVE_FOLDER)
+      setCopied(true)
+    } catch {
+      document.getElementById(pathId)?.focus() // clipboard blocked: select it so the player can copy by hand
+    }
+  }
+
+  const data = save?.data
+  const bay = data?.bays[bayIndex]
+  const bayLabel = (b: NonNullable<typeof bay>) => `${b.name} (${b.w} x ${b.h}, ${plural(b.items.length, 'item')})`
+  return (
+    <>
+      <button type="button" className="primary save-loader-toggle" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
+        Load my save
+      </button>
+      <section id={panelId} className="save-loader" hidden={!open} aria-label="Load my save">
+        <p className="save-loader-row">
+          <button ref={chooseRef} type="button" onClick={() => fileRef.current?.click()}>
+            Choose save file
+          </button>
+          <input ref={fileRef} type="file" accept=".es3" hidden onChange={pick} />
+          <span className="muted">A file like save_0.es3. It's read in your browser and never uploaded.</span>
+        </p>
+        <details className="save-loader-where" onToggle={() => setCopied(false)}>
+          <summary>Where's my save?</summary>
+          <p>Paste this folder into File Explorer's address bar, then pick a file like save_0.es3:</p>
+          <p className="save-loader-row">
+            <input id={pathId} className="save-loader-path" readOnly aria-label="Save folder" value={SAVE_FOLDER} onFocus={(e) => e.target.select()} />
+            <button type="button" onClick={copyPath}>Copy</button>
+            <span role="status">{copied ? 'Copied.' : ''}</span>
+          </p>
+        </details>
+
+        {error && <p className="save-loader-error" role="alert">{error}</p>}
+
+        {data && (
+          <div className="save-loader-found">
+            <p>
+              Found {plural(data.inventory.length, 'item')} and {plural(data.bays.length, 'machine bay')} in {save.file}.
+            </p>
+            {data.inventory.length > 0 && (
+              <p className="save-loader-row">
+                <button type="button" onClick={() => addInventory('add')}>Add to inventory</button>
+                <button type="button" onClick={() => addInventory('replace')}>Replace inventory</button>
+              </p>
+            )}
+            {bay && (
+              <p className="save-loader-row">
+                {data.bays.length > 1 ? (
+                  <select aria-label="Bay to load" value={bayIndex} onChange={(e) => setBayIndex(Number(e.target.value))}>
+                    {data.bays.map((b, i) => <option key={i} value={i}>{bayLabel(b)}</option>)}
+                  </select>
+                ) : (
+                  <span>{bayLabel(bay)}</span>
+                )}
+                <button type="button" onClick={loadBay}>Load this bay</button>
+              </p>
+            )}
+          </div>
+        )}
+        <p className="save-loader-row" role="status">
+          {done && <>
+            {done.text}
+            {done.snap && <button type="button" onClick={revert}>Undo</button>}
+          </>}
+        </p>
+        <p>
+          <button type="button" onClick={() => setOpen(false)}>Close</button>
+        </p>
+      </section>
+    </>
+  )
+}
