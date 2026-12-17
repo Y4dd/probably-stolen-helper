@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addOrMerge, filterAndSort, parseCsv, parseJson, showMoney, toCsv, toJson, totals, type Item } from './inventory'
+import { addOrMerge, byCategory, CATEGORY_COLORS, categoryColor, DEFAULT_CATEGORIES, fillTone, filterAndSort, parseCsv, parseJson, showMoney, toCsv, toJson, totals, USER_HUES, type Item } from './inventory'
 
 const items: Item[] = [
   { id: 'a', name: 'Grow tube', category: 'Machines', quantity: 2, unitCost: 100, unitValue: 150, location: 'Machine Bay', notes: '' },
@@ -87,5 +87,59 @@ describe('showMoney', () => {
     expect(showMoney(null, [{ ...base, unitCost: 2 }])).toBe(true)
     expect(showMoney(false, [{ ...base, unitCost: 2 }])).toBe(false)
     expect(showMoney(true, [])).toBe(true)
+  })
+})
+
+describe('categoryColor, fillTone, byCategory', () => {
+  it('gives fixed and stable colours, none for blank', () => {
+    expect(categoryColor('Energy cells')).toBe('#ffad4a')
+    expect(categoryColor(' machines ')).toBe(categoryColor('Machines'))
+    expect(categoryColor('Power')).toBe(categoryColor('Power'))
+    expect(categoryColor('')).toBeNull()
+  })
+  it('turns orange then red as storage fills', () => {
+    expect(fillTone(10, null)).toBeNull()
+    expect(fillTone(10, 0)).toBeNull()
+    expect(fillTone(74, 100)).toBe('ok')
+    expect(fillTone(75, 100)).toBe('warn')
+    expect(fillTone(90, 100)).toBe('danger')
+    expect(fillTone(120, 100)).toBe('danger')
+  })
+  it('groups counts by category, biggest first', () => {
+    expect(byCategory(items)).toEqual([
+      { category: 'Energy cells', count: 3, lines: 1 },
+      { category: 'Machines', count: 2, lines: 1 },
+    ])
+  })
+})
+
+// OKLab distance; 0.05 is about where two fills stop reading as "the same colour" side by side.
+const oklab = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s]
+}
+const dist = (a: string, b: string) => Math.hypot(...oklab(a).map((v, i) => v - oklab(b)[i]))
+
+describe('category colours', () => {
+  const fixed = Object.values(CATEGORY_COLORS)
+  it('every default category has its own fixed colour', () => {
+    for (const c of DEFAULT_CATEGORIES) expect(CATEGORY_COLORS[c.toLowerCase()], c).toBeDefined()
+    expect(Object.keys(CATEGORY_COLORS)).toHaveLength(DEFAULT_CATEGORIES.length)
+  })
+  it('fixed and user colours are all distinct', () => {
+    const all = [...fixed, ...USER_HUES]
+    for (let i = 0; i < all.length; i++)
+      for (let j = i + 1; j < all.length; j++) expect(dist(all[i], all[j]), `${all[i]} vs ${all[j]}`).toBeGreaterThan(0.05)
+  })
+  it('user categories never hash to the accent teal', () => {
+    expect(USER_HUES).not.toContain('#4fd8c8')
+    for (const name of ['Junk', 'Loot', 'Sell later', 'Gifts', 'Mine']) expect(USER_HUES).toContain(categoryColor(name))
   })
 })
