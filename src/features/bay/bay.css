@@ -79,20 +79,77 @@
   align-items: flex-start;
 }
 
+.bay-intro,
+.bay-help p {
+  max-width: 70ch;
+}
+
+.bay-example {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 12px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.bay-example p {
+  margin: 0;
+  flex: 1 1 30ch;
+}
+
 .bay-palette {
-  flex: 0 1 230px;
+  flex: 0 1 250px;
+  min-width: 0;
   user-select: none;
 }
 
-.bay-palette h3 {
-  font-size: 1rem;
-  margin: 0 0 8px;
+.bay-palette > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.bay-palette > p {
+  margin: 4px 0;
+}
+
+.bay-search {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 6px 0;
+}
+
+.bay-search input {
+  flex: 1;
+  min-width: 0;
+}
+
+.bay-pal-group h3,
+.bay-pal-group > summary {
+  font-size: 0.9rem;
+  margin: 8px 0 2px;
+  color: var(--muted);
+}
+
+.bay-pal-group > summary {
+  cursor: pointer;
 }
 
 .bay-palette ul {
   list-style: none;
   padding: 0;
-  margin: 0 0 8px;
+  margin: 0 0 4px;
+}
+
+/* Desktop: the palette sits beside the grid and scrolls on its own; phones get the plain page flow. */
+@media (min-width: 700px) {
+  .bay-pal-list {
+    max-height: 70vh;
+    overflow-y: auto;
+  }
 }
 
 .bay .bay-pal {
@@ -100,8 +157,11 @@
   text-align: left;
   margin: 2px 0;
   padding: 3px 8px;
-  touch-action: none;
   cursor: grab;
+}
+
+.bay-pal .bay-dim {
+  white-space: nowrap;
 }
 
 .bay-dim {
@@ -126,7 +186,6 @@
     linear-gradient(to bottom, var(--border) 1px, transparent 1px);
   background-size: var(--bay-cell) var(--bay-cell);
   user-select: none;
-  touch-action: none;
 }
 
 .bay .bay-item {
@@ -138,8 +197,13 @@
   overflow: hidden;
   font-size: 0.7rem;
   line-height: 1.1;
-  touch-action: none;
   cursor: grab;
+}
+
+/* Only an item that is picked up blocks page scrolling; elsewhere touches scroll the page. */
+.bay .bay-item.bay-selected,
+.bay .bay-item.bay-dragging {
+  touch-action: none;
 }
 
 .bay .bay-item:disabled {
@@ -185,7 +249,9 @@
   display: block;
   padding: 2px;
   pointer-events: none;
-  word-break: break-word;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
 }
 
 /* Kind colors are tinted against --bg so they read in light and dark mode. */
@@ -259,17 +325,11 @@
 }
 
 .bay-more {
-  margin: 16px 0;
+  margin: 12px 0;
 }
 
 .bay-more summary {
   cursor: pointer;
-}
-
-.bay-more-body {
-  display: grid;
-  gap: 12px;
-  margin-top: 8px;
 }
 
 .bay-more fieldset {
@@ -277,11 +337,20 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 14px;
+  margin: 8px 0 0;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
 }
 
-.bay-more fieldset p {
-  flex-basis: 100%;
-  margin: 0;
+/* Phones: the open palette lists items in two columns so the grid stays close. */
+@media (max-width: 699px) {
+  .bay-palette {
+    flex-basis: 100%;
+  }
+
+  .bay-palette ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    column-gap: 6px;
+  }
 }

@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { useLocalStorage } from '../../lib/useLocalStorage'
-import { SaveImport } from '../../lib/save/SaveImport'
 import {
-  canPlace, CATALOG, defaultStore, dims, firstFree, fromCatalog, MAX_SIZE, newUid, normalizeStore, PRESETS,
+  canPlace, CATALOG, defaultStore, dims, firstFree, fromCatalog, isExample, MAX_SIZE, newUid, normalizeStore, PRESETS,
   scoreBay, shapeCells, STORE_KEY, type Bay, type BayItem, type BayStore, type CatalogItem, type PlaceProblem, type Rot,
 } from './model'
 import { EFFORT } from './solver'
+import { MY_ITEMS, paletteGroups, shortLabel } from './palette'
 import './bay.css'
 
 type Drag = { item: BayItem; fromGrid: boolean; ox: number; oy: number; sx: number; sy: number; px: number; py: number; moved: boolean; at?: { inside: boolean; x: number; y: number } }
@@ -37,7 +37,10 @@ export default function BayEditor() {
   const [hint, setHint] = useState('')
   const [drag, setDrag] = useState<Drag | null>(null)
   const [effort, setEffort] = useLocalStorage<keyof typeof EFFORT>('bay:effort', 'normal')
-  const [seed, setSeed] = useState('')
+  const [kept, setKept] = useLocalStorage('bay:exampleKept', false)
+  const [query, setQuery] = useState('')
+  // phones start with the palette folded so the grid is on screen
+  const [palOpen] = useState(() => typeof matchMedia !== 'function' || matchMedia('(min-width: 700px)').matches)
   const [progress, setProgress] = useState<{ it: number; total: number; kj: number } | null>(null)
   const [proposal, setProposal] = useState<Proposal | null>(null)
   const [custom, setCustom] = useState({ name: '', w: 2, h: 2, chargeable: true })
@@ -78,6 +81,13 @@ export default function BayEditor() {
     save({ ...bay, items: bay.items.filter((o) => o.uid !== it.uid) }, `Removed ${it.name}.`)
     setSelected(null)
   }
+  // tap/click an empty cell while an item is selected: move it there (top-left on that cell, nudged inside the bay)
+  const moveSelectedTo = (px: number, py: number) => {
+    if (justDragged.current || locked || !sel) return void setSelected(null)
+    const at = locate(px, py, { ox: 0, oy: 0 })
+    const d = dims(sel)
+    tryPut({ ...sel, x: Math.max(0, Math.min(at.x, bay.w - d.w)), y: Math.max(0, Math.min(at.y, bay.h - d.h)) })
+  }
   const addFromPalette = (c: CatalogItem) => {
     if (justDragged.current) return void (justDragged.current = false)
     const spot = firstFree(bay, fromCatalog(c))
@@ -114,7 +124,7 @@ export default function BayEditor() {
     const up = (e: PointerEvent) => {
       setDrag(null)
       if (!drag.moved) return
-      justDragged.current = !drag.fromGrid
+      justDragged.current = true
       const at = locate(e.clientX, e.clientY, drag)
       if (at.inside) tryPut({ ...drag.item, x: at.x, y: at.y })
       else if (drag.fromGrid) remove(drag.item)
@@ -169,7 +179,7 @@ export default function BayEditor() {
     if (!(w >= 1 && h >= 1 && w <= MAX_SIZE && h <= MAX_SIZE)) return setHint(`Pick a size from 1 to ${MAX_SIZE}.`)
     const next = { ...bay, w, h, name }
     const stuck = bay.items.filter((it) => canPlace(next, it))
-    if (stuck.length) return setHint(`${stuck.length} item${stuck.length > 1 ? 's' : ''} would be outside a ${w} x ${h} bay. Move or remove ${stuck.length > 1 ? 'them' : 'it'} first (or empty the bay under More options).`)
+    if (stuck.length) return setHint(`${stuck.length} item${stuck.length > 1 ? 's' : ''} would be outside a ${w} x ${h} bay. Move or remove ${stuck.length > 1 ? 'them' : 'it'} first (or empty the bay under Reset / example).`)
     save(next)
   }
   const sizeInput = (dim: 'w' | 'h') => (
@@ -204,7 +214,7 @@ export default function BayEditor() {
   }
   const arrange = () => {
     stop()
-    const total = EFFORT[effort]
+    const total = effort === 'thorough' ? EFFORT.thorough : EFFORT.normal
     const w = new Worker(new URL('./bay.worker.ts', import.meta.url), { type: 'module' })
     worker.current = w
     setProgress({ it: 0, total, kj })
@@ -217,14 +227,14 @@ export default function BayEditor() {
       finish(`Your layout is already the best one found (${kj} kJ per night). Try again for another attempt.`)
     }
     w.onerror = () => { stop(); setHint('Auto-arrange failed to run in this browser.') }
-    const s = seed.trim() === '' ? Math.floor(Math.random() * 2 ** 31) : Math.trunc(Number(seed)) || 0
-    w.postMessage({ bay, seed: s, iterations: total })
+    w.postMessage({ bay, seed: Math.floor(Math.random() * 2 ** 31), iterations: total })
   }
 
   const shown = proposal ? proposal.items : bay.items
   const shownCharged = proposal ? scoreBay({ items: proposal.items }).charged : charged
-  const palette = (group: CatalogItem['group']) =>
-    CATALOG.filter((c) => c.group === group).map((c) => (
+  const { pinned, groups } = paletteGroups(CATALOG, query)
+  const palette = (items: CatalogItem[]) =>
+    items.map((c) => (
       <li key={c.catalogId}>
         <button type="button" className="bay-pal" disabled={locked} onClick={() => addFromPalette(c)} onPointerDown={(e) => startDrag(e, fromCatalog(c), false)}>
           <span className={`bay-swatch bay-k-${c.kind}`} aria-hidden="true" /> {c.name} <span className="bay-dim">{c.w} x {c.h}{c.cells ? ' L' : ''}</span>
@@ -232,12 +242,24 @@ export default function BayEditor() {
       </li>
     ))
 
+  const example = isExample(bay) && !kept
+
   return (
     <div className="bay">
       <h2>Machine Bay</h2>
+      <p className="bay-intro">Lay out your bay: every PowerBloc charges what touches its sides.</p>
+
+      {example && (
+        <div className="bay-example" role="group" aria-label="Example bay">
+          <p>This is an example bay. Use <strong>Load my save</strong> at the top to bring in yours.</p>
+          <button type="button" disabled={locked} onClick={() => save({ ...bay, items: [] }, 'Emptied. Undo brings the example back.')}>Start empty</button>
+          <button type="button" onClick={() => setKept(true)}>Keep it</button>
+        </div>
+      )}
+
       <div className="bay-top">
         <label>
-          Bay{' '}
+          Bay size{' '}
           <select
             value={customSize ? 'custom' : presetIdx} disabled={locked}
             onChange={(e) => {
@@ -268,6 +290,9 @@ export default function BayEditor() {
             Auto-arrange
           </button>
         )}
+        <label>
+          <input type="checkbox" checked={effort === 'thorough'} disabled={locked} onChange={(e) => setEffort(e.target.checked ? 'thorough' : 'normal')} /> Search longer
+        </label>
         {undo && !locked && <button type="button" onClick={() => { setRaw(undo); setUndo(null); setHint('Undone.'); setSelected(null) }}>Undo</button>}
       </div>
 
@@ -283,14 +308,31 @@ export default function BayEditor() {
       )}
 
       <div className="bay-main">
-        <div className="bay-palette">
-          <h3>Drag onto the bay</h3>
-          <ul>{palette('basic')}{palette('yours')}</ul>
-          <details>
-            <summary>More machines</summary>
-            <ul>{palette('machines')}</ul>
-          </details>
-        </div>
+        <details className="bay-palette" open={palOpen}>
+          <summary>Add items</summary>
+          <p className="bay-dim">Tap one to add it, or drag it onto the bay.</p>
+          <label className="bay-search">
+            Find{' '}
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Machine name" />
+          </label>
+          <div className="bay-pal-list">
+            {pinned.length > 0 && <ul aria-label="Power basics">{palette(pinned)}</ul>}
+            {groups.map((g) =>
+              g.name === MY_ITEMS && !query.trim() ? (
+                <details key={g.name} className="bay-pal-group">
+                  <summary>{g.name}</summary>
+                  <ul>{palette(g.items)}</ul>
+                </details>
+              ) : (
+                <section key={g.name} className="bay-pal-group" aria-label={g.name}>
+                  <h3>{g.name}</h3>
+                  <ul>{palette(g.items)}</ul>
+                </section>
+              ),
+            )}
+            {!pinned.length && !groups.length && <p className="bay-dim">Nothing matches. Add it as a custom item below.</p>}
+          </div>
+        </details>
 
         <div className="bay-board">
           <div
@@ -299,7 +341,7 @@ export default function BayEditor() {
             style={{ width: `calc(${bay.w} * var(--bay-cell))`, height: `calc(${bay.h} * var(--bay-cell))` }}
             aria-label={`${bay.name}, ${bay.w} wide by ${bay.h} tall`}
             role="group"
-            onPointerDown={(e) => e.target === e.currentTarget && setSelected(null)}
+            onClick={(e) => e.target === e.currentTarget && moveSelectedTo(e.clientX, e.clientY)}
           >
             {shown.map((it) => {
               const n = shownCharged.get(it.uid) ?? 0
@@ -308,7 +350,7 @@ export default function BayEditor() {
               return (
                 <button
                   key={it.uid} type="button" data-uid={it.uid} aria-label={label} title={label} disabled={locked} tabIndex={locked ? -1 : 0}
-                  className={`bay-item bay-k-${it.kind}${n ? ' bay-charged' : ''}${it.cells ? ' bay-masked' : ''}${drag?.moved && drag.item.uid === it.uid ? ' bay-lifted' : ''}${selected === it.uid && !locked ? ' bay-selected' : ''}`}
+                  className={`bay-item bay-k-${it.kind}${n ? ' bay-charged' : ''}${it.cells ? ' bay-masked' : ''}${drag?.item.uid === it.uid ? ' bay-dragging' : ''}${drag?.moved && drag.item.uid === it.uid ? ' bay-lifted' : ''}${selected === it.uid && !locked ? ' bay-selected' : ''}`}
                   style={{ left: `calc(${it.x} * var(--bay-cell))`, top: `calc(${it.y} * var(--bay-cell))`, width: `calc(${d.w} * var(--bay-cell))`, height: `calc(${d.h} * var(--bay-cell))` }}
                   onFocus={() => setSelected(it.uid)}
                   onPointerDown={(e) => startDrag(e, it, true)}
@@ -316,13 +358,13 @@ export default function BayEditor() {
                   onContextMenu={(e) => { e.preventDefault(); if (!drag && !locked) tryPut(turn(it)) }}
                 >
                   {it.cells && <Shape item={{ ...it, x: 0, y: 0 }} className="bay-mask" />}
-                  <span className="bay-label">{it.kind === 'bloc' ? 'PB' : it.name}{n > 0 && <b> +{n * 2}</b>}</span>
+                  <span className="bay-label">{shortLabel(it.name, d.w)}{n > 0 && <b> +{n * 2}</b>}</span>
                 </button>
               )
             })}
             {ghost?.inside && <Shape item={ghost.item} className={`bay-ghost ${ghost.problem ? 'bay-bad' : 'bay-ok'}`} />}
           </div>
-          <p className="bay-status" aria-live="polite">{status || ' '}</p>
+          <p className="bay-status" aria-live="polite">{status || (sel && !locked ? `Tap an empty spot to move ${sel.name} there.` : ' ')}</p>
         </div>
       </div>
 
@@ -340,69 +382,63 @@ export default function BayEditor() {
         </div>
       )}
 
-      <p className="muted">
-        Drag items onto the bay; drag one off the bay to remove it. Click an item, then use the arrow keys to move it, R to turn it, Delete to remove it. Right-click also turns.
-        Each PowerBloc gives 2 kJ a night to every chargeable item touching its sides (corners don't count).{' '}
-        <a href="https://gamerblurb.com/guides/probably-stolen-power-bloc-guide">PowerBloc rules (guide)</a>
-      </p>
-      <ul className="bay-legend" aria-label="Legend">
-        <li><span className="bay-swatch bay-k-bloc" aria-hidden="true" /> PowerBloc</li>
-        <li><span className="bay-swatch bay-k-target bay-charged" aria-hidden="true" /> Charged (number = kJ it gets)</li>
-        <li><span className="bay-swatch bay-k-target" aria-hidden="true" /> Chargeable, not touching a PowerBloc</li>
-        <li><span className="bay-swatch bay-k-other" aria-hidden="true" /> Never charged</li>
-      </ul>
-
-      <SaveImport onImportBay={(b) => save(b, `Loaded ${b.name} from your save. Undo brings back your previous layout.`)} />
+      <details className="bay-more">
+        <summary>Custom item</summary>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            const w = Math.trunc(custom.w), h = Math.trunc(custom.h)
+            if (!(w >= 1 && h >= 1 && w <= MAX_SIZE && h <= MAX_SIZE)) return setHint(`Pick a size from 1 to ${MAX_SIZE}.`)
+            const it: BayItem = { uid: newUid(), catalogId: 'custom', name: custom.name.trim() || 'Custom item', w, h, x: 0, y: 0, rot: 0, kind: custom.chargeable ? 'target' : 'other' }
+            const spot = firstFree(bay, it)
+            if (!spot) return setHint(`No room left for a ${w} x ${h} item.`)
+            tryPut(spot)
+          }}
+        >
+          <fieldset disabled={locked}>
+            <legend>Something not in the list</legend>
+            <label>Name <input value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} placeholder="Custom item" /></label>
+            <label>Width <input type="number" min={1} max={MAX_SIZE} value={custom.w} onChange={(e) => setCustom({ ...custom, w: Number(e.target.value) })} /></label>
+            <label>Height <input type="number" min={1} max={MAX_SIZE} value={custom.h} onChange={(e) => setCustom({ ...custom, h: Number(e.target.value) })} /></label>
+            <label><input type="checkbox" checked={custom.chargeable} onChange={(e) => setCustom({ ...custom, chargeable: e.target.checked })} /> Chargeable</label>
+            <button type="submit">Add to bay</button>
+          </fieldset>
+        </form>
+      </details>
 
       <details className="bay-more">
-        <summary>More options</summary>
-        <div className="bay-more-body">
-          <fieldset>
-            <legend>Auto-arrange</legend>
-            <label>
-              Effort{' '}
-              <select value={effort} onChange={(e) => setEffort(e.target.value as keyof typeof EFFORT)}>
-                <option value="quick">Quick</option>
-                <option value="normal">Normal</option>
-                <option value="thorough">Thorough (slower)</option>
-              </select>
-            </label>
-            <label>
-              Seed{' '}
-              <input type="number" value={seed} placeholder="random" onChange={(e) => setSeed(e.target.value)} />
-            </label>
-            <p className="bay-dim">The same seed repeats the same search. Results are the best found, not a proven maximum.</p>
-          </fieldset>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              const w = Math.trunc(custom.w), h = Math.trunc(custom.h)
-              if (!(w >= 1 && h >= 1 && w <= MAX_SIZE && h <= MAX_SIZE)) return setHint(`Pick a size from 1 to ${MAX_SIZE}.`)
-              const it: BayItem = { uid: newUid(), catalogId: 'custom', name: custom.name.trim() || 'Custom item', w, h, x: 0, y: 0, rot: 0, kind: custom.chargeable ? 'target' : 'other' }
-              const spot = firstFree(bay, it)
-              if (!spot) return setHint(`No room left for a ${w} x ${h} item.`)
-              tryPut(spot)
-            }}
-          >
-            <fieldset disabled={locked}>
-              <legend>Custom item</legend>
-              <label>Name <input value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} placeholder="Custom item" /></label>
-              <label>Width <input type="number" min={1} max={MAX_SIZE} value={custom.w} onChange={(e) => setCustom({ ...custom, w: Number(e.target.value) })} /></label>
-              <label>Height <input type="number" min={1} max={MAX_SIZE} value={custom.h} onChange={(e) => setCustom({ ...custom, h: Number(e.target.value) })} /></label>
-              <label><input type="checkbox" checked={custom.chargeable} onChange={(e) => setCustom({ ...custom, chargeable: e.target.checked })} /> Chargeable</label>
-              <button type="submit">Add to bay</button>
-            </fieldset>
-          </form>
-          <fieldset disabled={locked}>
-            <legend>Start over</legend>
-            <button type="button" onClick={() => save({ ...bay, items: [] }, 'Cleared. Undo brings it back.')}>Empty the bay</button>{' '}
-            <button type="button" onClick={() => { setCustomSize(false); save(defaultStore(oldSpares()).bays[0], 'Back to the example layout.') }}>Load the example layout</button>
-          </fieldset>
-          <p className="bay-dim">
-            Item sizes come from the Reference tab and from one player&apos;s Machine Bay. Machines are assumed to have a cell installed; untick
-            &quot;Has an energy cell&quot; on a selected item if it doesn&apos;t. Bay sizes: <a href="https://wikily.gg/probably-stolen/storage-bays">Wikily: storage bays</a>.
-          </p>
-        </div>
+        <summary>Reset / example</summary>
+        <fieldset disabled={locked}>
+          <legend>Start over</legend>
+          <button type="button" onClick={() => save({ ...bay, items: [] }, 'Cleared. Undo brings it back.')}>Empty the bay</button>{' '}
+          <button type="button" onClick={() => { setCustomSize(false); setKept(false); save(defaultStore(oldSpares()).bays[0], 'Back to the example layout.') }}>Load the example layout</button>
+        </fieldset>
+      </details>
+
+      <details className="bay-more bay-help">
+        <summary>How this works</summary>
+        <p>
+          Each PowerBloc gives 2 kJ a night to every chargeable item touching its sides (corners don&apos;t count).{' '}
+          <a href="https://gamerblurb.com/guides/probably-stolen-power-bloc-guide">PowerBloc rules (guide)</a>
+        </p>
+        <p>
+          Tap or drag items onto the bay; drag one off the bay to remove it. Tap a placed item, then tap an empty spot to
+          move it. With a keyboard: select an item, then use the arrow keys to move it, R to turn it, Delete to remove it.
+          Right-click also turns.
+        </p>
+        <p>Auto-arrange shows the best layout it finds, not a proven maximum. Search longer takes about three times as long.</p>
+        <ul className="bay-legend" aria-label="Legend">
+          <li><span className="bay-swatch bay-k-bloc" aria-hidden="true" /> PowerBloc</li>
+          <li><span className="bay-swatch bay-k-target bay-charged" aria-hidden="true" /> Charged (number = kJ it gets)</li>
+          <li><span className="bay-swatch bay-k-target" aria-hidden="true" /> Chargeable, not touching a PowerBloc</li>
+          <li><span className="bay-swatch bay-k-other" aria-hidden="true" /> Never charged</li>
+        </ul>
+        <p>
+          Item sizes come from the Reference tab and from one player&apos;s Machine Bay; the items under My items are
+          that player&apos;s own labels, not confirmed game names. Machines are assumed to have a cell installed; untick
+          &quot;Has an energy cell&quot; on a selected item if it doesn&apos;t. Bay sizes:{' '}
+          <a href="https://wikily.gg/probably-stolen/storage-bays">Wikily: storage bays</a>.
+        </p>
       </details>
     </div>
   )
