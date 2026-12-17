@@ -57,6 +57,7 @@ export default function Chemicals() {
   const ids = useId()
 
   const shopRef = useRef<HTMLElement>(null)
+  const calcRef = useRef<HTMLDivElement>(null)
   const [shopInView, setShopInView] = useState(true)
   useEffect(() => {
     const el = shopRef.current
@@ -129,7 +130,7 @@ export default function Chemicals() {
           <label>
             Have{' '}
             <input type="number" min="0" step="any" aria-label={`${row.name} you have (${row.unit})`}
-              value={row.overridden ? row.onHand : ''} placeholder={row.inventory === null ? '–' : String(row.inventory)}
+              value={row.overridden ? row.onHand : ''} placeholder={row.inventory === null ? '0' : String(row.inventory)}
               onChange={(e) => setHave(row.name, e.target.valueAsNumber)} />
           </label>
           {row.overridden ? <span className="chem-fine">typed by you</span>
@@ -160,7 +161,15 @@ export default function Chemicals() {
   return (
     <div className="chemicals">
       <h2>Chemicals</h2>
-      <p className="muted chem-lead">Pick what to make. You get what to buy, what to make yourself, and the steps.</p>
+      <p className="muted chem-lead">
+        Pick what to make. You get what to buy, what to make yourself, and the steps.
+        {/* wide screens already show the alcohol card beside the list, so CSS hides this jump there */}
+        {make.length === 0 && <span className="chem-lead-jump">{' '}Already have mush?{' '}
+          <button type="button" className="chem-link"
+            onClick={() => { calcRef.current?.scrollIntoView({ block: 'start' }); calcRef.current?.focus({ preventScroll: true }) }}>
+            Work out the alcohol
+          </button></span>}
+      </p>
 
       <div className="chem-work">
         <section className="win" aria-labelledby={`${ids}-make`}>
@@ -179,7 +188,7 @@ export default function Chemicals() {
                       <li key={r.id}>
                         <button type="button" className={on ? 'is-on' : ''} style={{ '--c': recipeColor(r.id) } as CSSProperties}
                           onClick={() => addRecipe(r.id, 1)} aria-label={`Add one ${r.name || '(unnamed)'}${r.unverified ? ', unverified' : ''}${on?.count ? `, ${on.count} on the list` : ''}`}>
-                          <span className="chem-recipe-name">{r.name || '(unnamed)'}</span>
+                          <span className="chem-recipe-name">{swatch(recipeColor(r.id))}{r.name || '(unnamed)'}</span>
                           <span className="chem-recipe-ing">{r.ingredients.map((i) => `${i.amount} ${i.unit} ${i.name}`).join(', ')}</span>
                           {r.unverified && <span className="sticker tone-unverified" title="Check the numbers in game">unverified</span>}
                           {on && Number.isFinite(on.count) && on.count > 0 && <b className="chem-count" aria-hidden="true">{on.count}</b>}
@@ -271,7 +280,7 @@ export default function Chemicals() {
                 )}
                 {buyCount === 0 && make.length === 0 && <p className="chem-done">You have everything for this list.</p>}
                 <div className="chem-copy">
-                  <button type="button" onClick={copy}>Copy shopping list</button>
+                  <button type="button" className="primary" onClick={copy}>Copy shopping list</button>
                   <span role="status" className="muted">
                     {copied === 'ok' ? 'Copied.' : copied === 'failed' ? 'Copy was blocked: select the text below.' : ''}
                   </span>
@@ -299,7 +308,7 @@ export default function Chemicals() {
         </MakeSteps>
       ))}
 
-      {make.length === 0 && <Extraction />}
+      {make.length === 0 && <div ref={calcRef} tabIndex={-1} className="chem-calc"><Extraction /></div>}
 
 
       <details className="chem-more">

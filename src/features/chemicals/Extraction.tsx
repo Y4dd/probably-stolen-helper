@@ -9,6 +9,8 @@ import { CHAINS, chainPlan, type Chain } from './chain'
 // The numbers live in chain.ts so the shopping-list chain and this calculator agree.
 const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString()
 const range = ([a, b]: [number, number]) => (fmt(a) === fmt(b) ? fmt(a) : `${fmt(a)}–${fmt(b)}`)
+// whole ml, rounded up like the shopping list (chainBuys), so the steps and the list show the same numbers
+const upRange = ([a, b]: [number, number]) => range([Math.ceil(a - 1e-9), Math.ceil(b - 1e-9)])
 const host = (url: string) => {
   try { return new URL(url).hostname.replace(/^www\./, '') } catch { return url }
 }
@@ -75,12 +77,12 @@ export function MakeSteps({ name, chain, extractMl, color, children }: {
       <div className="win-body">
         <Steps steps={[
           {
-            title: `Blend ${chain.raw}`, figure: range(plan.mush), unit: 'ml of mush', tone: color,
+            title: `Blend ${chain.raw}`, figure: upRange(plan.mush), unit: 'ml of mush', tone: color,
             why: <>Only part of the mush becomes extract: one guide's table shows roughly {Math.round(chain.yield[0] * 100)} to{' '}
               {Math.round(chain.yield[1] * 100)}%, depending on ratio and heat. So this is an estimate; blend a little extra.</>,
           },
           {
-            title: 'Add alcohol', figure: range(plan.alcohol), unit: 'ml', tone: 'var(--accent)',
+            title: 'Add alcohol', figure: upRange(plan.alcohol), unit: 'ml', tone: 'var(--text)',
             alert: `${chain.alcohol}x the mush, not the bottle`,
             why: <>Guides use {chain.alcohol}x the mush and accept {chain.alcoholRange[0]}x to {chain.alcoholRange[1]}x. Measure the
               mush itself on the scanner, not the bottle's total volume: other liquid in the bottle doesn't count.</>,
@@ -123,7 +125,7 @@ export default function Extraction({ inline = false }: { inline?: boolean }) {
       </div>
       <div className="chem-extract-out" aria-live="polite">
         <p className="chem-answer">
-          <b className="big-num chem-c-accent">{fmt(ml * chain.alcohol)}</b> ml of alcohol
+          <b className="big-num">{fmt(ml * chain.alcohol)}</b> ml of alcohol
         </p>
         <p className="chem-fine">
           {chain.alcohol}x the mush. Guides accept {chain.alcoholRange[0]}x to {chain.alcoholRange[1]}x:{' '}
@@ -153,7 +155,7 @@ export default function Extraction({ inline = false }: { inline?: boolean }) {
   }
   return (
     <section className="win chem-wide" aria-labelledby={`${id}-h`}>
-      <div className="win-title"><span id={`${id}-h`}>Already have mush? Alcohol to add</span></div>
+      <div className="win-title"><span id={`${id}-h`}>Already have mush? Work out the alcohol</span></div>
       <div className="win-body">
         {calc}
         <BatchTip />
