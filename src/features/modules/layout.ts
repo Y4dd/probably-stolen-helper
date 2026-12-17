@@ -16,6 +16,8 @@ export type Piece = {
   name?: string
   /** Where each copy sits in the machine now, as read from a save. */
   at?: Cell[][]
+  /** Place every copy even if it lowers the score. */
+  keep?: boolean
 }
 export type Placed = { piece: Piece; copy: number; cells: Cell[] }
 export type Goal = 'p' | 'e' | 'q'
@@ -137,7 +139,8 @@ export function bestLayout(pieces: Piece[], mask: boolean[][], goal: Goal, weigh
   }
   for (let t = 0; t < tries; t++) {
     // first try: modules that help the goal most go first; later tries shuffle
-    const order = t === 0 ? [...items].sort((a, b) => baseStats(b.piece)[goal] - baseStats(a.piece)[goal]) : [...items].sort(() => rand() - 0.5)
+    const order0 = t === 0 ? [...items].sort((a, b) => baseStats(b.piece)[goal] - baseStats(a.piece)[goal]) : [...items].sort(() => rand() - 0.5)
+    const order = [...order0.filter((i) => i.piece.keep), ...order0.filter((i) => !i.piece.keep)]
     const used = mask.map((r) => r.map((ok) => !ok))
     const placed: Placed[] = []
     const left: Layout['left'] = []
@@ -146,7 +149,7 @@ export function bestLayout(pieces: Piece[], mask: boolean[][], goal: Goal, weigh
     for (const it of order) {
       let pick: Placed | null = null
       fits = false
-      let pickScore = cur
+      let pickScore = it.piece.keep ? -Infinity : cur
       for (const shape of it.shapes)
         for (let y = 0; y < H; y++)
           for (let x = 0; x < W; x++) {

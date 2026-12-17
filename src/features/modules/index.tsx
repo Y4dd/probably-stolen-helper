@@ -173,6 +173,12 @@ export default function Modules() {
   const targets = [...m.targets, { label: ACHIEVEMENT.label, stat: 'q' as const, need: ACHIEVEMENT.need }]
   const leftOut = layout.left.reduce<Record<string, number>>((acc, l) => ({ ...acc, [l.piece.id]: (acc[l.piece.id] ?? 0) + 1 }), {})
   const leftFits = new Set(layout.left.filter((l) => l.fits).map((l) => l.piece.id))
+  /** Why a module that fits was left out: what it gives the goal against what it costs. */
+  const whyLeft = (st: Stats) => {
+    const gain = KEYS.filter((k) => st[k] > 0 && m.weight[k] > 0).map((k) => `${signed(st[k])} ${STAT[k]}`)
+    const cost = KEYS.filter((k) => st[k] < 0 && m.weight[k] > 0).map((k) => `${-st[k]} ${STAT[k]}`)
+    return `It fits, but you asked for the most ${STAT[goal]}: it gives ${st[goal] > 0 ? signed(st[goal]) : 'no'} ${STAT[goal]}${cost.length ? ` and costs ${cost.join(', ')}` : ''}${gain.length && st[goal] <= 0 ? ` (its ${gain.join(', ')} doesn't count toward ${STAT[goal]})` : ''}, so leaving it out scores higher.`
+  }
 
   const toggleTrait = (s: Owned, t: Trait) =>
     edit(s.id, { traits: s.traits.includes(t) ? s.traits.filter((x) => x !== t) : [...s.traits, t].slice(0, 2) })
@@ -287,6 +293,16 @@ export default function Modules() {
                           <X />
                         </button>
                       </div>
+                      {leftOut[s.id] ? (
+                        <p className="mod-left">
+                          {leftFits.has(s.id) ? whyLeft(baseStats(toPiece(s))) : 'No room left in the bay for it.'}{' '}
+                          {leftFits.has(s.id) && <button type="button" onClick={() => edit(s.id, { keep: true })}>Use it anyway</button>}
+                        </p>
+                      ) : s.keep ? (
+                        <p className="mod-left">
+                          Kept in even if it lowers the result. <button type="button" onClick={() => edit(s.id, { keep: false })}>Let the search decide</button>
+                        </p>
+                      ) : null}
                       {open && (
                         <div className="mod-slot-edit">
                           {s.stats && <p className="mod-fine">Shape, stats and traits come from your save, so they can't be changed here.</p>}

@@ -578,3 +578,15 @@
   .mod-slot-pick { grid-column: 1 / -1; }
   .mod-slot-head .mod-stepper { grid-column: 2; }
 }
+
+.mod-left {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.mod-left button {
+  margin-left: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+}

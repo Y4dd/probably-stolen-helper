@@ -74,6 +74,14 @@ describe('matches the game', () => {
 })
 
 describe('layout search', () => {
+  it('leaves out a module that only costs, unless told to keep it', () => {
+    const oc = piece('overclock', [[0, 0], [1, 0]], { stats: { p: 90, e: -110, q: 0 } })
+    const q = piece('quality', [[0, 0], [1, 0]])
+    const mask = bayMask(3)
+    expect(bestLayout([oc, q], mask, 'q').placed).toHaveLength(1)
+    expect(bestLayout([{ ...oc, keep: true }, q], mask, 'q').placed).toHaveLength(2)
+  })
+
   it('puts receivers next to nodes and leaves out modules that only hurt the goal', () => {
     const pieces = [
       piece('refinement', [[0, 0], [1, 0]], { traits: ['receiver'] }),
