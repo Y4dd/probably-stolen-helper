@@ -1,0 +1,77 @@
+// Writes an imported save into the tabs' existing localStorage keys, with a one-step undo.
+// Pure apart from the Storage passed in, so it is tested without a browser.
+import { newId, type Item } from '../../features/inventory/inventory'
+import { normalizeStore, type Bay } from '../../features/bay/model'
+
+export const INVENTORY_KEY = 'inventory:items'
+export const SAVE_KEY = 'app:save'
+export const SAVE_FOLDER = '%USERPROFILE%\\AppData\\LocalLow\\Questing Goose Studio\\Probably Stolen'
+
+/** Last import, shown on Tonight. Value of "app:save". */
+export type SaveRecord = { fileName: string; at: number; items: number; bays: number }
+
+type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+/** Raw values before a write (null = key was absent) and the values written, for a safe undo. */
+export type Snapshot = { before: Record<string, string | null>; after: Record<string, string> }
+
+function parse(raw: string | null): unknown {
+  try {
+    return raw === null ? null : JSON.parse(raw)
+  } catch {
+    return null
+  }
+}
+
+/** New "inventory:items" value. Appended items get fresh ids so adding the same save twice can't clash. */
+export function nextInventory(prevRaw: string | null, items: Item[], mode: 'add' | 'replace'): Item[] {
+  const fresh = items.map((it) => ({ ...it, id: newId() }))
+  const prev = parse(prevRaw)
+  return mode === 'replace' || !Array.isArray(prev) ? fresh : [...(prev as Item[]), ...fresh]
+}
+
+/** New "bay:layout" value: the imported bay replaces the active bay; a missing or broken store becomes just this bay. */
+export function nextBayStore(prevRaw: string | null, bay: Bay) {
+  const store = normalizeStore(parse(prevRaw), () => ({ bays: [bay], active: 0 }))
+  return normalizeStore({ ...store, bays: store.bays.map((b, i) => (i === store.active ? bay : b)) })
+}
+
+/** Writes every value (JSON-encoded) and returns what undo needs. Throws if storage refuses (quota, private mode). */
+export function write(storage: Store, values: Record<string, unknown>): Snapshot {
+  const snap: Snapshot = { before: {}, after: {} }
+  for (const key of Object.keys(values)) snap.before[key] = storage.getItem(key)
+  try {
+    for (const [key, v] of Object.entries(values)) {
+      snap.after[key] = JSON.stringify(v)
+      storage.setItem(key, snap.after[key])
+    }
+  } catch (err) {
+    restore(storage, snap) // leave nothing half-written
+    throw err
+  }
+  return snap
+}
+
+/** Restores the previous raw values. Skips (returns false) if any key changed since, so edits made in a tab are not lost. */
+export function undo(storage: Store, snap: Snapshot): boolean {
+  if (Object.entries(snap.after).some(([k, v]) => storage.getItem(k) !== v)) return false
+  restore(storage, snap)
+  return true
+}
+
+function restore(storage: Store, snap: Snapshot) {
+  for (const [k, v] of Object.entries(snap.before)) {
+    try {
+      if (v === null) storage.removeItem(k)
+      else storage.setItem(k, v)
+    } catch {
+      // storage unavailable: nothing more we can do
+    }
+  }
+}
+
+export function readSaveRecord(raw: string | null): SaveRecord | null {
+  const r = parse(raw) as Partial<SaveRecord> | null
+  return r && typeof r.fileName === 'string' && Number.isFinite(r.at) && Number.isFinite(r.items) && Number.isFinite(r.bays)
+    ? (r as SaveRecord)
+    : null
+}

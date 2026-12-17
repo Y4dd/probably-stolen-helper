@@ -1,26 +1,24 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import Tonight from './features/tonight'
 import Inventory from './features/inventory'
 import Chemicals from './features/chemicals'
 import Bay from './features/bay'
 import Energy from './features/energy'
 import Reference from './features/reference'
+import { SaveLoader } from './lib/save/SaveLoader'
+import { HeaderSearch } from './lib/HeaderSearch'
+import { tabFromHash } from './lib/route'
 
-// One tab per feature. Each feature owns its folder under src/features/ (see PLAN.md).
+// One tab per feature, in the order of a play session. Each feature owns its folder under src/features/ (see PLAN.md).
+// `short` is the label in the phone's bottom tab bar.
 const tools = [
-  { id: 'inventory', name: 'Inventory', Component: Inventory },
-  { id: 'chemicals', name: 'Chemicals', Component: Chemicals },
-  { id: 'bay', name: 'Bay optimizer', Component: Bay },
-  { id: 'energy', name: 'Energy', Component: Energy },
-  { id: 'reference', name: 'Reference', Component: Reference },
-] as const
-
-const blurbs: Record<string, string> = {
-  inventory: 'Keep track of what you own, what it cost and what it is worth.',
-  chemicals: 'Work out what your recipes need and what you can make.',
-  bay: 'Lay out your Machine Bay so PowerBlocs charge as much as possible.',
-  energy: 'See how much power your machines use each night.',
-  reference: 'Look up machines, items, vendors and salvage.',
-}
+  { id: 'tonight', name: 'Tonight', short: 'Tonight', Component: Tonight },
+  { id: 'inventory', name: 'Inventory', short: 'Items', Component: Inventory },
+  { id: 'chemicals', name: 'Chemicals', short: 'Chems', Component: Chemicals },
+  { id: 'bay', name: 'Machine Bay', short: 'Bay', Component: Bay },
+  { id: 'energy', name: 'Energy', short: 'Energy', Component: Energy },
+  { id: 'reference', name: 'Reference', short: 'Lookup', Component: Reference },
+]
 
 const TAB_KEY = 'app:tab'
 const isTool = (id: string | null) => tools.some((t) => t.id === id)
@@ -29,7 +27,7 @@ const subscribe = (cb: () => void) => {
   window.addEventListener('hashchange', cb)
   return () => window.removeEventListener('hashchange', cb)
 }
-const getHash = () => decodeURIComponent(window.location.hash.slice(1))
+const getTab = () => tabFromHash(window.location.hash)
 
 function storedTab() {
   try {
@@ -40,8 +38,10 @@ function storedTab() {
 }
 
 export default function App() {
-  const hash = useSyncExternalStore(subscribe, getHash)
-  // Valid hash first (links, reload), then the last tab used, then the first tab.
+  const hash = useSyncExternalStore(subscribe, getTab)
+  // Bumped after a save import or undo so the current tab remounts and re-reads storage.
+  const [rev, setRev] = useState(0)
+  // Valid hash first (links, reload), then the last tab used, then Tonight.
   const stored = storedTab()
   const active = isTool(hash) ? hash : isTool(stored) ? stored! : tools[0].id
   const tool = tools.find((t) => t.id === active)!
@@ -58,17 +58,21 @@ export default function App() {
     <>
       <header className="app-header">
         <h1 className="app-title">Probably Stolen Helper</h1>
-        <nav aria-label="Tools" className="app-tabs">
-          {tools.map((t) => (
-            <a key={t.id} href={`#${t.id}`} className="app-tab" aria-current={t.id === active ? 'page' : undefined}>
-              {t.name}
-            </a>
-          ))}
-        </nav>
-        <p className="app-blurb">{blurbs[active]}</p>
+        <div className="app-actions">
+          <HeaderSearch tabs={tools} />
+          <SaveLoader onChange={() => setRev((r) => r + 1)} />
+        </div>
       </header>
+      <nav aria-label="Tools" className="app-tabs">
+        {tools.map((t) => (
+          <a key={t.id} href={`#${t.id}`} className="app-tab" aria-current={t.id === active ? 'page' : undefined}>
+            <span className="app-tab-long">{t.name}</span>
+            <span className="app-tab-short">{t.short}</span>
+          </a>
+        ))}
+      </nav>
       <main className="app-main">
-        <tool.Component key={tool.id} />
+        <tool.Component key={`${tool.id}:${rev}`} />
       </main>
     </>
   )
