@@ -1,42 +1,236 @@
-.chemicals button,
-.chemicals input,
-.chemicals select,
-.chemicals textarea {
-  font: inherit;
-  color: inherit;
+/* Chemicals: a crafting window. Pick recipes (1), read the shopping list (2), then follow the numbered steps.
+   Recipe colours (--c) tie a recipe to its ingredients; state colours say buy (orange), make (teal), have (green). */
+.chemicals { --c: var(--control); }
+.chemicals :where(li) { max-width: none; }
+.chem-lead { margin: 0 0 16px; }
+.chem-fine { color: var(--muted); font-size: 0.85rem; line-height: 1.35; }
+/* doubled class beats the shared .win-meta b green */
+.chem-c-warn.chem-c-warn { color: var(--warn); }
+.chem-c-info.chem-c-info { color: var(--info); }
+.chem-c-ok.chem-c-ok { color: var(--ok); }
+.chem-c-accent.chem-c-accent { color: var(--accent); }
+
+.chem-work { display: grid; gap: 16px; align-items: start; }
+@media (min-width: 900px) {
+  .chem-work { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
-.chemicals button { cursor: pointer; }
-.chemicals input[type='number'] { width: 7em; }
-.chemicals-unit { width: 4em; }
-.chemicals-row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; margin: 8px 0; }
-.chemicals-block { display: block; margin: 8px 0; }
-.chemicals-block textarea { display: block; width: 100%; box-sizing: border-box; }
-.chemicals-table { border-collapse: collapse; width: 100%; margin: 8px 0; }
-.chemicals-table th, .chemicals-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
-.chemicals-table thead th { color: var(--muted); font-weight: 600; }
-.chemicals-actions { white-space: nowrap; }
-.chemicals-actions button + button { margin-left: 6px; }
-.chemicals-short { color: var(--danger); font-weight: 600; }
-.chemicals-ok { color: var(--muted); }
-.chemicals-editor { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; margin: 16px 0; }
-.chemicals-editor fieldset { border: 1px solid var(--border); border-radius: var(--radius); margin: 8px 0; }
-.chemicals-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.chemicals-list { list-style: none; padding: 0; margin: 8px 0; }
-.chemicals-list li { display: flex; gap: 10px; align-items: center; padding: 4px 0; }
-.chemicals-x { padding: 0 8px; line-height: 1.6; }
-.chemicals-tag { color: var(--muted); font-size: 0.8em; }
-.chemicals-more { margin-top: 24px; }
-.chemicals-more summary { cursor: pointer; color: var(--muted); }
-.chemicals-more summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.chemicals input:focus-visible, .chemicals select:focus-visible, .chemicals button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.chemicals-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
-.chemicals-table input[type='number'] { width: 5em; }
-.chemicals-source { display: block; }
-.chemicals-chain-row > td { padding-top: 0; }
-.chemicals-chain { border-left: 2px solid var(--border); padding: 4px 0 4px 12px; overflow-wrap: anywhere; }
-.chemicals-chain-title { font-weight: 600; margin: 0; }
-.chemicals-chain ol { margin: 4px 0; padding-left: 1.4em; }
-.chemicals-tip { margin: 8px 0; overflow-wrap: anywhere; }
-.chemicals-sources > div { margin: 8px 0; }
-.chemicals-sources dd { margin: 0; overflow-wrap: anywhere; }
-.chemicals-more + .chemicals-more { margin-top: 8px; }
+.chem-wide { margin-top: 16px; }
+
+.chem-sub { display: flex; align-items: center; gap: 8px; margin: 14px 0 6px; font-size: 0.95rem; }
+.chem-sub .chem-fine { font: 400 0.85rem/1.3 var(--font); }
+.chem-hint { margin: 0 0 8px; }
+
+/* recipe picker: bright tiles, one colour per recipe */
+.chem-recipes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chemicals .chem-recipes button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding: 7px 10px 7px 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  text-align: left;
+  box-shadow: inset 5px 0 0 var(--c);
+}
+.chemicals .chem-recipes button:hover {
+  border-color: var(--c);
+  background: color-mix(in srgb, var(--c) 10%, var(--surface-2));
+}
+.chemicals .chem-recipes button.is-on {
+  border-color: var(--c);
+  background: color-mix(in srgb, var(--c) 18%, var(--surface));
+}
+.chem-recipe-name { font-weight: 700; line-height: 1.2; padding-right: 22px; }
+.chem-recipes .sticker { margin-top: 2px; }
+.chem-count {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: var(--c);
+  color: var(--ink);
+  font: 700 0.8rem/20px var(--font);
+  text-align: center;
+}
+
+/* your list: name, stepper, remove */
+.chem-queue, .chem-items, .chem-edit-list { margin: 0; padding: 0; list-style: none; }
+.chem-queue li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0 5px 10px;
+  border-top: 1px solid var(--border);
+  box-shadow: inset 4px 0 0 var(--c);
+}
+.chem-queue-name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.chem-queue-name .chem-fine { font-weight: 400; }
+.chem-stepper { display: inline-flex; flex: none; }
+.chemicals .chem-stepper button { width: 32px; padding: 4px 0; }
+.chemicals .chem-stepper button:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+.chemicals .chem-stepper button:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+.chemicals .chem-stepper input { width: 3.5em; border-radius: 0; border-inline: 0; text-align: center; }
+.chemicals .chem-x { flex: none; width: 32px; padding: 4px 0; }
+
+/* shopping list rows: what is short as a big figure, coloured by state; the left edge is the recipe colour */
+.chem-group + .chem-group { margin-top: 4px; }
+.chem-group .chem-sub { margin-top: 10px; }
+.chem-group:first-child .chem-sub { margin-top: 0; }
+.chem-item {
+  --tone: var(--warn);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: center;
+  margin: 0 0 6px;
+  padding: 8px 10px 8px 14px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--tone) 7%, var(--surface-2));
+  box-shadow: inset 5px 0 0 var(--c);
+}
+.chem-item.is-info { --tone: var(--info); }
+.chem-item.is-ok { --tone: var(--ok); background: var(--surface); border: 1px solid var(--border); }
+.chem-item-name { display: flex; flex-direction: column; font-weight: 700; overflow-wrap: anywhere; }
+.chem-item-name .chem-fine { font-weight: 400; }
+.chem-item-amt { grid-row: span 2; justify-self: end; white-space: nowrap; color: var(--tone); font-weight: 600; }
+.chem-item-amt b { font: 700 2rem/1 var(--font); }
+.chem-item-have { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 0.9rem; }
+.chemicals .chem-item-have input { width: 5em; padding: 2px 8px; }
+.chem-done { margin: 0 0 8px; color: var(--ok); font-weight: 700; }
+.chem-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; }
+.chem-block, .chem-block textarea { display: block; width: 100%; box-sizing: border-box; margin: 8px 0; }
+
+/* numbered steps: big figure per step, the why one tap away */
+.chem-steps {
+  counter-reset: step;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chem-steps > li {
+  counter-increment: step;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  border-top: 3px solid var(--tone);
+}
+.chem-step-title { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.chem-step-title::before {
+  content: counter(step);
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 99px;
+  background: var(--tone);
+  color: var(--ink);
+  font: 700 0.8rem/1 var(--font);
+}
+.chem-step-fig { color: var(--muted); font-weight: 600; }
+.chem-step-fig b { font: 700 1.75rem/1.05 var(--font); color: var(--tone); }
+.chem-step-alert {
+  align-self: flex-start;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  color: var(--danger);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.chem-steps > li:nth-child(2) .chem-step-alert {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+.chem-why { margin-top: auto; }
+.chem-why summary { font-size: 0.85rem; color: var(--link); }
+.chem-why p { margin: 4px 0 0; font-size: 0.9rem; color: var(--muted); }
+
+/* alcohol calculator */
+.chem-extract {
+  display: grid;
+  gap: 10px 24px;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 700px) {
+  .chem-extract { grid-template-columns: auto minmax(0, 1fr); }
+  .chem-extract > :nth-child(n + 3) { grid-column: 1 / -1; }
+}
+.chem-extract-in { display: flex; flex-direction: column; gap: 4px; }
+.chem-extract-in label { font-weight: 700; }
+.chem-unit-input { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.chemicals .chem-unit-input input { width: 6em; font: 700 1.25rem/1.2 var(--font); }
+.chem-extract-out { align-self: center; }
+.chem-answer { margin: 0; font-weight: 600; }
+.chem-extract-out .chem-fine { margin: 4px 0 0; }
+.chem-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.chem-facts li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 180px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.chem-facts li > span:first-child { color: var(--muted); font-size: 0.85rem; }
+.chem-facts b { font: 700 1.4rem/1.1 var(--font); }
+.chem-key {
+  max-width: none;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  border-left: 4px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+.chem-key strong { color: var(--accent); }
+.chem-extract .chem-fine { margin: 0; }
+
+.chem-tip { margin: 10px 0 4px; }
+.chem-tip summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--text); }
+.chem-tip p { margin: 6px 0 0; color: var(--muted); font-size: 0.9rem; }
+.chem-wide .chem-fine:last-child { margin: 8px 0 0; overflow-wrap: anywhere; }
+
+/* advanced: recipes and sources */
+.chem-more { margin-top: 16px; }
+.chem-more + .chem-more { margin-top: 8px; }
+.chem-edit-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 0 6px 12px;
+  border-bottom: 1px solid var(--border);
+  box-shadow: inset 4px 0 0 var(--c);
+}
+.chem-edit-list li > span:first-child { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.chem-edit-list .chem-fine { display: block; }
+.chem-actions { display: flex; gap: 6px; }
+.chem-row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; margin: 8px 0; }
+.chem-row input[type='number'] { width: 7em; }
+.chem-unit { width: 4em; }
+.chem-error { color: var(--danger); font-weight: 600; }
+.chem-editor { padding: 12px 16px; margin: 16px 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.chem-editor fieldset { border: 1px solid var(--border); border-radius: var(--radius); margin: 8px 0; }
+.chem-editor input:not([type='checkbox'], [type='number']) { max-width: 100%; box-sizing: border-box; }
+.chem-sources > div { margin: 8px 0; }
+.chem-sources dd { margin: 0; overflow-wrap: anywhere; }

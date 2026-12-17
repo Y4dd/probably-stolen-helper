@@ -43,6 +43,10 @@ export const CHAINS: Record<string, Chain> = {
 
 export const chainFor = (ingredient: string): Chain | undefined => CHAINS[ingredient.trim().toLowerCase()]
 
+/** The chain for a shopping-list row you make yourself. Chains are sized in ml, so other units are bought. */
+export const rowChain = (row: { name: string; unit: string }): Chain | undefined =>
+  row.unit === 'ml' ? chainFor(row.name) : undefined
+
 export type ChainPlan = { mush: [number, number]; alcohol: [number, number] }
 
 /** Approximate mush and alcohol (at the recommended ratio) to end up with `extractMl` of extract. */
