@@ -44,7 +44,7 @@ export default function Chemicals() {
   const ids = useId()
 
   const rows = shoppingList(recipes, list, inventory, onHand)
-  const text = listText(rows)
+  const text = listText(rows, (n) => !!chainFor(n))
   const byId = (id: string) => recipes.find((r) => r.id === id)
 
   function addRecipe(id: string, count: number) {

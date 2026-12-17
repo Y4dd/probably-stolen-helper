@@ -65,7 +65,11 @@ export default function Tonight() {
 
         <Card title="Machine Bay" href="#bay">
           {t.bay ? (
+            t.bay.example ? (
+            <p>Showing the example bay. <a href="#bay">Load your save or lay out your own.</a></p>
+          ) : (
             <p><strong className="tonight-big">{t.bay.kj} kJ</strong> a night from PowerBlocs in {t.bay.name}.</p>
+          )
           ) : (
             <p>No bay yet. <a href="#bay">Lay out your Machine Bay.</a></p>
           )}
@@ -73,7 +77,7 @@ export default function Tonight() {
 
         <Card title="Batteries and generator" href="#energy">
           {t.battery ? (
-            t.battery.kind === 'self' && t.battery.draw === 0 ? (
+            t.battery.kind === 'unknown' || (t.battery.kind === 'self' && t.battery.draw === 0) ? (
               // a 0 draw usually means "not filled in", so this is not an all-clear
               <p>Set how much power your machines use in <a href="#energy">Energy</a> to see what runs dry.</p>
             ) : t.battery.kind === 'self' ? (

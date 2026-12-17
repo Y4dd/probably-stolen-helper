@@ -1,6 +1,6 @@
 // Tonight: one read-only picture of the player's night, derived from the other tabs' localStorage keys.
 // Missing or corrupt keys give an empty state (null / []) so the view can teach the next step. Never writes.
-import { normalizeStore, scoreBay, STORE_KEY } from '../bay/model'
+import { isExample, normalizeStore, scoreBay, STORE_KEY } from '../bay/model'
 import { inventoryAmounts, isEntry, migrateList, shoppingList, type ShopRow } from '../chemicals/calc'
 import { SEED_RECIPES, type Recipe } from '../chemicals/recipes'
 import { EXPLODE_THRESHOLD, reactorLoss, STORE_POWER_THRESHOLD, type Machine } from '../energy/projection'
@@ -13,9 +13,9 @@ export type Tonight = {
   save: SaveRecord | null
   /** null = nothing planned in Chemicals; [] = planned and you have everything. */
   buy: ShopRow[] | null
-  bay: { name: string; kj: number } | null
+  bay: { name: string; kj: number; example: boolean } | null
   /** Worst battery first; null = no machines in Energy. */
-  battery: { name: string; text: string; kind: Status['kind']; urgent: boolean; draw: number } | null
+  battery: { name: string; text: string; kind: Status["kind"]; urgent: boolean; draw: number | null } | null
   generator: { storePower: string; explodes: string } | null
   inventory: { lines: number; count: number; value: number } | null
 }
@@ -52,13 +52,13 @@ function bay(get: Get): Tonight['bay'] {
   if (raw === undefined) return null
   const store = normalizeStore(raw, () => ({ bays: [], active: 0 }))
   const b = store.bays[store.active]
-  return b ? { name: b.name, kj: scoreBay(b).kj } : null
+  return b ? { name: b.name, kj: scoreBay(b).kj, example: isExample(b) } : null
 }
 
 function battery(get: Get): Tonight['battery'] {
   const raw = read(get, 'energy:machines')
   const ms = (Array.isArray(raw) ? raw : []).filter(
-    (m): m is Machine => !!m && typeof m.name === 'string' && finite(m.capacity, m.charge, m.draw, m.received),
+    (m): m is Machine => !!m && typeof m.name === 'string' && finite(m.capacity, m.charge, m.received) && (m.draw === null || finite(m.draw)),
   )
   const worst = worstFirst(ms)[0]
   if (!worst) return null

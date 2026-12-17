@@ -20,7 +20,7 @@ describe('summarize', () => {
     expect(t.buy?.[0]).toMatchObject({ name: ing.name, short: ing.amount * 3 - 1 })
   })
   it('scores the active bay', () => {
-    expect(summarize(from({ 'bay:layout': defaultStore() })).bay?.kj).toBe(42)
+    expect(summarize(from({ 'bay:layout': defaultStore() })).bay).toMatchObject({ kj: 42, example: true })
   })
   it('picks the riskiest battery and generator nights', () => {
     const t = summarize(from({
@@ -32,6 +32,13 @@ describe('summarize', () => {
     }))
     expect(t.battery).toMatchObject({ name: 'Dying', text: 'Runs dry tonight', urgent: true })
     expect(t.generator).toEqual({ storePower: 'tonight', explodes: 'in 6 nights' })
+  })
+  it('does not give an all-clear for a machine with no draw set', () => {
+    const t = summarize(from({ 'energy:machines': [
+      { id: '1', name: 'Fine', capacity: 10, charge: 10, draw: 1, received: 1 },
+      { id: '2', name: 'Unknown', capacity: 10, charge: 10, draw: null, received: 0 },
+    ] }))
+    expect(t.battery).toMatchObject({ name: 'Unknown', kind: 'unknown' })
   })
   it('counts inventory', () => {
     const t = summarize(from({ 'inventory:items': [{ name: 'a', quantity: 2, unitValue: 5 }, { name: 'b', quantity: 1, unitValue: 0 }] }))

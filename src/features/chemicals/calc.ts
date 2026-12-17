@@ -80,9 +80,12 @@ export function shoppingList(
   })
 }
 
-/** Plain-text list of what to buy, for the clipboard. */
-export function listText(rows: ShopRow[]): string {
-  const buy = rows.filter((r) => r.short > 0)
-  if (!buy.length) return 'Nothing to buy: you have everything.'
-  return ['To buy:', ...buy.map((r) => `- ${r.short} ${r.unit} ${r.name}`)].join('\n')
+/** Plain-text list of what to buy (and what to make yourself, per `made`), for the clipboard. */
+export function listText(rows: ShopRow[], made: (name: string) => boolean = () => false): string {
+  const short = rows.filter((r) => r.short > 0)
+  if (!short.length) return 'Nothing to buy: you have everything.'
+  const line = (r: ShopRow) => `- ${r.short} ${r.unit} ${r.name}`
+  const buy = short.filter((r) => !made(r.name)).map(line)
+  const make = short.filter((r) => made(r.name)).map(line)
+  return [...(buy.length ? ['To buy:', ...buy] : []), ...(make.length ? ['To make:', ...make] : [])].join('\n')
 }
