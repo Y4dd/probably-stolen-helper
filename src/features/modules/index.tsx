@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 import { useLocalStorage } from '../../lib/useLocalStorage'
 import { machineColor } from '../energy/meter'
 import { ACHIEVEMENT, BAY, FOOTPRINTS, MACHINES, MODULES, NODES, SHAPES, SOURCES, TRAIT_NOTES, TRAITS, TYPE_COLOR, type Machine, type SourceKey, type Stats, type Target, type Trait } from './data'
@@ -147,6 +147,7 @@ export default function Modules() {
   const [machineId, setMachineId] = useLocalStorage<string>('modules:machine', MACHINES[0].id)
   const [all, setAll] = useLocalStorage<Record<string, Owned[]>>('modules:owned', {})
   const [stage, setStage] = useLocalStorage<1 | 2 | 3>('modules:stage', 1)
+  const [selected, setSelected] = useState<number | null>(null)
   const [goals, setGoals] = useLocalStorage<Record<string, Goal>>('modules:goal', {})
   const m: Machine = MACHINES.find((x) => x.id === machineId) ?? MACHINES[0]
   const owned = useMemo(() => (Array.isArray(all[m.id]) ? all[m.id] : []), [all, m.id])
@@ -164,16 +165,15 @@ export default function Modules() {
   const targets = [...m.targets, { label: ACHIEVEMENT.label, stat: 'q' as const, need: ACHIEVEMENT.need }]
   const leftOut = layout.left.reduce<Record<string, number>>((acc, l) => ({ ...acc, [l.piece.id]: (acc[l.piece.id] ?? 0) + 1 }), {})
 
+  const toggleTrait = (s: Owned, t: Trait) =>
+    edit(s.id, { traits: s.traits.includes(t) ? s.traits.filter((x) => x !== t) : [...s.traits, t].slice(0, 2) })
   const add = (kind: string) => {
-    if (!kind) return
     const node = NODES.find((n) => n.id === kind)
-    setOwned((s) => [...s, { id: Date.now(), kind, cells: node ? node.cells : FOOTPRINTS[1].cells, count: 1, shape: 'normal', traits: [] }])
-  }
-  const setTrait = (s: Owned, i: number, v: string) => {
-    const traits = [...s.traits]
-    if (v) traits[i] = v as Trait
-    else traits.splice(i, 1)
-    edit(s.id, { traits: [...new Set(traits.filter(Boolean))] })
+    const plain = owned.find((o) => o.kind === kind && o.traits.length === 0 && o.shape === 'normal')
+    if (plain) return edit(plain.id, { count: plain.count + 1 })
+    const id = Math.max(0, ...owned.map((o) => o.id)) + 1
+    setOwned((l) => [...l, { id, kind, cells: node ? node.cells : FOOTPRINTS[1].cells, count: 1, shape: 'normal', traits: [] }])
+    if (!node) setSelected(id)
   }
 
   return (
@@ -196,54 +196,56 @@ export default function Modules() {
             <span className="win-meta">{count} owned</span>
           </h3>
           <div className="win-body">
-            <div className="mod-toolbar">
-              <label>
-                <span>Add</span>
-                <select value="" onChange={(e) => add(e.target.value)}>
-                  <option value="">+ Module or node…</option>
-                  <optgroup label="Modules">
-                    {MODULES.map((x) => (
-                      <option key={x.id} value={x.id}>
-                        {x.name} ({KEYS.filter((k) => x.stats[k]).map((k) => `${signed(x.stats[k])} ${k.toUpperCase()}`).join(', ') || 'no stats'})
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="Nodes">
-                    {NODES.map((n) => <option key={n.id} value={n.id}>{n.name} ({n.cells.length} cell{n.cells.length > 1 ? 's' : ''})</option>)}
-                  </optgroup>
-                </select>
-              </label>
-              {!evaporator && (
-                <label>
-                  <span>Bay</span>
-                  <select value={stage} onChange={(e) => setStage(Number(e.target.value) as 1 | 2 | 3)}>
-                    <option value={1}>26 cells (new)</option>
-                    <option value={2}>31 cells (1 kit)</option>
-                    <option value={3}>35 cells (2 kits)</option>
-                  </select>
-                </label>
-              )}
-            </div>
+            <p className="mod-step">1. Tap what you own to add it</p>
+            <ul className="mod-tray" aria-label="Add a module or node">
+              {[...MODULES.map((x) => x.id), ...NODES.map((n) => n.id)].map((kind) => {
+                const mod = moduleById(kind)
+                const have = owned.filter((o) => o.kind === kind).reduce((n, o) => n + o.count, 0)
+                return (
+                  <li key={kind}>
+                    <button type="button" className="mod-tile" style={{ '--c': typeColor(kind) } as CSSProperties} onClick={() => add(kind)} aria-label={`Add ${KIND_NAME(kind)}`}>
+                      <span className="mod-tile-name">{KIND_NAME(kind).replace('Neural Core', 'Neural')}</span>
+                      <span className="mod-tile-stats">{mod ? KEYS.filter((k) => mod.stats[k]).map((k) => `${signed(mod.stats[k])}${k.toUpperCase()}`).join(' ') || '0' : `${NODES.find((n) => n.id === kind)!.cells.length} cell${kind === 'node-medium' ? 's' : ''}`}</span>
+                      {have > 0 && <b className="mod-tile-have">{have}</b>}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+            {!evaporator && (
+              <div className="mod-seg" role="group" aria-label="Bay size">
+                <span>Bay</span>
+                {([1, 2, 3] as const).map((st) => (
+                  <button key={st} type="button" aria-pressed={stage === st} onClick={() => setStage(st)}>
+                    {[26, 31, 35][st - 1]} cells
+                  </button>
+                ))}
+              </div>
+            )}
 
+            <p className="mod-step">2. Tap a module to set its shape and traits</p>
             {owned.length === 0 ? (
-              <p className="mod-empty">Add the modules and nodes you have. For each one, pick the shape you see in game.</p>
+              <p className="mod-empty">Nothing added yet.</p>
             ) : (
               <ul className="mod-slots">
                 {owned.map((s) => {
                   const node = isNode(s.kind)
                   const name = KIND_NAME(s.kind)
-                  const fp = FOOTPRINTS.find((f) => JSON.stringify(f.cells) === JSON.stringify(s.cells))?.id ?? '2'
+                  const open = selected === s.id
+                  const fp = FOOTPRINTS.find((f) => JSON.stringify(f.cells) === JSON.stringify(s.cells))?.id
+                  const traitNames = s.traits.map((t) => TRAITS.find((x) => x.id === t)?.name).join(', ')
                   return (
-                    <li key={s.id} className="mod-slot" style={{ '--c': typeColor(s.kind) } as CSSProperties}>
+                    <li key={s.id} className={`mod-slot ${open ? 'is-open' : ''}`} style={{ '--c': typeColor(s.kind) } as CSSProperties}>
                       <div className="mod-slot-head">
-                        <span className="mod-slot-name">
+                        <button type="button" className="mod-slot-pick" aria-expanded={open} onClick={() => setSelected(open ? null : s.id)}>
                           <Mini cells={s.cells} color={typeColor(s.kind)} />
-                          {name}
-                        </span>
-                        <span className="mod-chips">
-                          {!node && <StatChips s={baseStats(toPiece(s))} />}
-                          {leftOut[s.id] ? <span className="sticker tone-warn">{leftOut[s.id]} left out</span> : null}
-                        </span>
+                          <span className="mod-slot-name">{name}</span>
+                          <span className="mod-chips">
+                            {!node && <StatChips s={baseStats(toPiece(s))} />}
+                            {traitNames && <span className="mod-slot-traits">{traitNames}</span>}
+                            {leftOut[s.id] ? <span className="sticker tone-warn">{leftOut[s.id]} left out</span> : null}
+                          </span>
+                        </button>
                         <span className="mod-stepper">
                           <button type="button" aria-label={`One fewer ${name}`} onClick={() => (s.count > 1 ? edit(s.id, { count: s.count - 1 }) : setOwned((l) => l.filter((x) => x.id !== s.id)))}>−</button>
                           <span aria-live="polite">{s.count}</span>
@@ -253,33 +255,48 @@ export default function Modules() {
                           <X />
                         </button>
                       </div>
-                      <div className="mod-slot-fields">
-                        {!node && (
-                          <label>
-                            <span>Shape</span>
-                            <select value={fp} onChange={(e) => edit(s.id, { cells: FOOTPRINTS.find((f) => f.id === e.target.value)!.cells })}>
-                              {FOOTPRINTS.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-                            </select>
-                          </label>
-                        )}
-                        {!node && (
-                          <label>
-                            <span>Strength</span>
-                            <select value={s.shape} onChange={(e) => edit(s.id, { shape: e.target.value as Owned['shape'] })}>
-                              {SHAPES.map((x) => <option key={x.id} value={x.id}>{Math.round(x.mult * 100)}%</option>)}
-                            </select>
-                          </label>
-                        )}
-                        {[0, 1].map((i) => (
-                          <label key={i}>
-                            <span>Trait {i + 1}</span>
-                            <select value={s.traits[i] ?? ''} onChange={(e) => setTrait(s, i, e.target.value)} disabled={i === 1 && !s.traits[0]}>
-                              <option value="">None</option>
-                              {TRAITS.filter((t) => (t.id === 'support-node') === node).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                            </select>
-                          </label>
-                        ))}
-                      </div>
+                      {open && (
+                        <div className="mod-slot-edit">
+                          {!node && (
+                            <div className="mod-field">
+                              <span>Shape</span>
+                              <div className="mod-shapes" role="group" aria-label="Shape">
+                                {FOOTPRINTS.map((f) => (
+                                  <button key={f.id} type="button" aria-pressed={fp === f.id} aria-label={f.name} title={f.name} onClick={() => edit(s.id, { cells: f.cells })}>
+                                    <Mini cells={f.cells} color={fp === f.id ? 'var(--ink)' : typeColor(s.kind)} />
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                          {!node && (
+                            <div className="mod-field">
+                              <span>Strength</span>
+                              <div className="mod-seg" role="group" aria-label="Strength">
+                                {SHAPES.map((x) => (
+                                  <button key={x.id} type="button" aria-pressed={s.shape === x.id} title={x.text} onClick={() => edit(s.id, { shape: x.id })}>
+                                    {Math.round(x.mult * 100)}%
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                          <div className="mod-field">
+                            <span>Traits (up to 2)</span>
+                            <div className="mod-traits" role="group" aria-label="Traits">
+                              {TRAITS.filter((t) => (t.id === 'support-node') === node).map((t) => {
+                                const on = s.traits.includes(t.id)
+                                return (
+                                  <button key={t.id} type="button" aria-pressed={on} title={t.text} disabled={!on && s.traits.length >= 2} onClick={() => toggleTrait(s, t.id)}>
+                                    {t.name}
+                                  </button>
+                                )
+                              })}
+                            </div>
+                            {s.traits.map((t) => <p key={t} className="mod-fine">{TRAITS.find((x) => x.id === t)?.name}: {TRAITS.find((x) => x.id === t)?.text}</p>)}
+                          </div>
+                        </div>
+                      )}
                     </li>
                   )
                 })}

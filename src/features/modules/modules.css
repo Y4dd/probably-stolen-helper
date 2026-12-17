@@ -47,19 +47,7 @@
 
 .mod-goals { margin-top: 16px; }
 
-.mod-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  margin-bottom: 10px;
-}
 
-.mod-toolbar label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-}
 
 /* a module's footprint, drawn small in its type colour */
 .mod-mini {
@@ -199,21 +187,8 @@
   color: var(--muted);
 }
 
-.mod-add {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 10px;
-}
 
-.mod-add span {
-  font-weight: 600;
-}
 
-.mod-add select {
-  min-width: min(100%, 300px);
-}
 
 .mod-empty {
   margin: 8px 0 0;
@@ -238,7 +213,7 @@
 /* name, chips, then count and remove pinned right; chips drop to a second line when narrow */
 .mod-slot-head {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 6px 10px;
 }
@@ -298,21 +273,8 @@
 
 .mod-x:hover { color: var(--danger); }
 
-.mod-slot-fields {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  margin-top: 8px;
-}
 
-.mod-slot-fields label {
-  display: grid;
-  gap: 2px;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
 
-.mod-slot-fields input { width: 6ch; }
 
 .mod-clear { margin-top: 10px; }
 
@@ -458,8 +420,6 @@
 
 @media (max-width: 640px) {
   .mod-where { display: none; }
-  .mod-slot-head { grid-template-columns: minmax(0, 1fr) auto auto; }
-  .mod-chips { grid-row: 2; grid-column: 1 / -1; }
   .mod-machines {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -470,4 +430,150 @@
   .mod-machine { white-space: nowrap; }
   .mod-stepper button,
   .mod-x { width: 44px; height: 44px; }
+}
+
+/* ---- visual picker ---- */
+.mod-step {
+  margin: 4px 0 8px;
+  font-weight: 700;
+}
+
+.mod-tray {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 6px;
+}
+
+.mod-tile {
+  position: relative;
+  width: 100%;
+  min-height: 52px;
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  padding: 6px 8px;
+  text-align: left;
+  border-radius: var(--radius);
+  border: 1.5px solid color-mix(in srgb, var(--c) 50%, transparent);
+  background: color-mix(in srgb, var(--c) 10%, var(--surface-2));
+  color: var(--text);
+  cursor: pointer;
+}
+
+/* the coloured cap, like the module ends in game */
+.mod-tile-name::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--c);
+  vertical-align: 1px;
+}
+
+.mod-tile:hover { background: color-mix(in srgb, var(--c) 22%, var(--surface-2)); }
+.mod-tile:active { transform: translateY(1px); }
+.mod-tile-name { font-weight: 700; font-size: 0.9rem; line-height: 1.15; }
+.mod-tile-stats { font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.mod-tile-have {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--c);
+  color: var(--ink);
+  font-size: 0.75rem;
+  display: grid;
+  place-items: center;
+}
+
+.mod-seg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.mod-seg > span { font-weight: 600; margin-right: 6px; }
+
+.mod-seg button,
+.mod-traits button {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.mod-seg button[aria-pressed='true'],
+.mod-traits button[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.mod-traits { display: flex; flex-wrap: wrap; gap: 4px; }
+.mod-traits button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.mod-slot-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  padding: 4px;
+  margin: -4px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mod-slot-pick:hover .mod-slot-name { text-decoration: underline; }
+.mod-slot-traits { font-size: 0.8rem; color: var(--muted); }
+.mod-slot.is-open { border-color: var(--c); }
+
+.mod-slot-edit {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.mod-field > span { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+.mod-field .mod-seg { margin: 0; }
+.mod-field .mod-fine { margin: 4px 0 0; }
+
+.mod-shapes { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.mod-shapes button {
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius);
+  border: 1.5px solid var(--border);
+  background: var(--surface-2);
+}
+
+.mod-shapes button[aria-pressed='true'] { background: var(--c); border-color: var(--c); }
+.mod-shapes .mod-mini { margin: 0; }
+
+@media (max-width: 640px) {
+  .mod-slot-head { grid-template-columns: 1fr auto auto; }
+  .mod-slot-pick { grid-column: 1 / -1; }
+  .mod-slot-head .mod-stepper { grid-column: 2; }
 }
