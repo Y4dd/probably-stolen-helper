@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useLocalStorage } from '../../lib/useLocalStorage'
 import { CATEGORIES, ENTRIES, SOURCES, STAT_KEYS, STAT_LABELS } from './data'
-import type { Entry, Stat, StatKey } from './data'
+import type { Entry, SourceKey, Stat, StatKey } from './data'
 import { applyOverrides, filterEntries, overrideKey } from './search'
 import type { Overrides } from './search'
 import './reference.css'
@@ -29,7 +29,21 @@ function Row({
 }) {
   const [draft, setDraft] = useState<Record<StatKey, string> | null>(null)
   const hasEdits = STAT_KEYS.some((k) => overrideKey(entry.id, k) in overrides)
-  const srcKeys = [...new Set([entry.src, ...Object.values(entry.stats).map((s) => s!.src)])]
+  const notes = Object.values(entry.stats).map((s) => s?.note ?? '').join(' ')
+  // Also link sources cited inside conflict notes.
+  const srcKeys = [
+    ...new Set([
+      entry.src,
+      ...Object.values(entry.stats).map((s) => s!.src),
+      ...(Object.keys(SOURCES) as SourceKey[]).filter((k) => notes.includes(k)),
+    ]),
+  ]
+  // Return focus to the Edit button after closing the editor, so keyboard users keep their place.
+  const refocus = useRef(false)
+  const close = () => {
+    refocus.current = true
+    setDraft(null)
+  }
 
   const startEdit = () =>
     setDraft(Object.fromEntries(STAT_KEYS.map((k) => [k, entry.stats[k]?.value ?? ''])) as Record<StatKey, string>)
@@ -47,7 +61,7 @@ function Row({
       }
       return next
     })
-    setDraft(null)
+    close()
   }
 
   const reset = () =>
@@ -64,17 +78,18 @@ function Row({
         <small className="reference-note">{entry.description}</small>
       </th>
       <td>{entry.category}</td>
-      {STAT_KEYS.map((k) => (
+      {STAT_KEYS.map((k, i) => (
         <td key={k}>
           {draft ? (
             <input
+              autoFocus={i === 0}
               className="reference-input"
               aria-label={`${STAT_LABELS[k]} for ${entry.name}`}
               value={draft[k]}
               onChange={(e) => setDraft({ ...draft, [k]: e.target.value })}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') save()
-                if (e.key === 'Escape') setDraft(null)
+                if (e.key === 'Escape') close()
               }}
             />
           ) : (
@@ -95,12 +110,22 @@ function Row({
             <button type="button" onClick={save}>
               Save
             </button>
-            <button type="button" onClick={() => setDraft(null)}>
+            <button type="button" onClick={close}>
               Cancel
             </button>
           </>
         ) : (
-          <button type="button" onClick={startEdit} aria-label={`Edit ${entry.name}`}>
+          <button
+            type="button"
+            onClick={startEdit}
+            aria-label={`Edit ${entry.name}`}
+            ref={(el) => {
+              if (el && refocus.current) {
+                refocus.current = false
+                el.focus()
+              }
+            }}
+          >
             Edit
           </button>
         )}

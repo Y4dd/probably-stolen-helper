@@ -569,7 +569,7 @@ export const ENTRIES: Entry[] = [
     name: 'Joe Wild',
     category: 'Vendor',
     description:
-      'Network operator. Spend Favor on his network upgrades to unlock professions, suppliers, store perks and the vending machines.',
+      'Network operator whose upgrades unlock professions, suppliers, store perks and the vending machines. Guides price upgrades in Credits; his Favor also matters.',
     src: 'tposeJoe',
     stats: {
       obtain: { value: 'Appears day 4 (theft insurance); business card day 7', src: 'tposeJoe' },
