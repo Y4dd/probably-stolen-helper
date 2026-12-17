@@ -129,10 +129,15 @@ export const CATALOG: CatalogItem[] = [
   { catalogId: 'my-device', name: 'Device', w: 1, h: 2, kind: 'other', group: 'yours' },
   { catalogId: 'my-floppy', name: 'Floppy disk', w: 2, h: 1, kind: 'other', group: 'yours' },
   { catalogId: 'my-seed', name: 'Seed pack', w: 1, h: 1, kind: 'other', group: 'yours' },
-  // Power, storage, items, salvage and vendors are left out: not machines that hold a cell.
+  // Machines from the reference data; Power/Storage items are added below as not chargeable.
   ...ENTRIES.filter((e) => !['Power', 'Storage', 'Item', 'Salvage', 'Vendor'].includes(e.category)).flatMap((e) => {
     const f = refFootprint(e.id)
     return f ? [{ catalogId: e.id, name: e.name, ...f, kind: 'target' as const, group: 'machines' as const }] : []
+  }),
+  // Power and storage items with a footprint; not charged (converters per CLAUDE.md; the rest unverified).
+  ...['reactor', 'recharger', 'current-converter', 'storage-coordinator'].flatMap((id) => {
+    const e = ENTRIES.find((x) => x.id === id), f = refFootprint(id)
+    return e && f ? [{ catalogId: id, name: e.name, ...f, kind: 'other' as const, group: 'machines' as const }] : []
   }),
 ]
 
@@ -150,7 +155,7 @@ export const fromCatalog = (c: CatalogItem): BayItem => ({
 })
 
 // Grid presets. Sizes from https://wikily.gg/probably-stolen/storage-bays ("Machine Bay 6 x 8",
-// "Machine Bay (Expanded) 11 x 14"); columns x rows read the same way as the Expanded bay, which we checked in-game.
+// "Machine Bay (Expanded) 11 x 14"); single source; columns x rows assumed in the same order as the Expanded bay (11 x 14 matches one player's bay).
 export const PRESETS = [
   { name: 'Machine Bay (Expanded)', w: 11, h: 14 },
   { name: 'Machine Bay', w: 6, h: 8 },

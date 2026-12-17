@@ -27,7 +27,8 @@ function Shape({ item, className }: { item: BayItem; className: string }) {
 }
 
 export default function BayEditor() {
-  const [raw, setRaw] = useLocalStorage<unknown>(STORE_KEY, null)
+  const [first] = useState(() => defaultStore(oldSpares()))
+  const [raw, setRaw] = useLocalStorage<unknown>(STORE_KEY, first)
   const store = useMemo(() => normalizeStore(raw, () => defaultStore(oldSpares())), [raw])
   const bay = store.bays[store.active]
   const [undo, setUndo] = useState<BayStore | null>(null)
@@ -96,6 +97,7 @@ export default function BayEditor() {
     const at = locate(e.clientX, e.clientY, { ox: 0, oy: 0 })
     const ox = fromGrid ? at.x - item.x : Math.floor((d.w - 1) / 2)
     const oy = fromGrid ? at.y - item.y : Math.floor((d.h - 1) / 2)
+    if (fromGrid) (e.currentTarget as HTMLElement).focus() // not every browser focuses a button on click
     setDrag({ item, fromGrid, ox, oy, sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, moved: false })
   }
   useEffect(() => {
@@ -117,6 +119,7 @@ export default function BayEditor() {
       else if (drag.fromGrid) remove(drag.item)
       setTimeout(() => (justDragged.current = false))
     }
+    const cancel = () => setDrag(null)
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setDrag(null)
       else if (drag.moved && (e.key === 'r' || e.key === 'R')) rotate()
@@ -124,11 +127,13 @@ export default function BayEditor() {
     const menu = (e: MouseEvent) => { e.preventDefault(); rotate() }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', cancel)
     window.addEventListener('keydown', key)
     window.addEventListener('contextmenu', menu)
     return () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', cancel)
       window.removeEventListener('keydown', key)
       window.removeEventListener('contextmenu', menu)
     }
@@ -145,6 +150,7 @@ export default function BayEditor() {
 
   // ---- keyboard on a placed item ----
   const onItemKey = (e: ReactKeyboardEvent, it: BayItem) => {
+    if (drag) return // keys mid-drag belong to the dragged item
     const step: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
     if (step[e.key]) {
       e.preventDefault()
@@ -182,10 +188,18 @@ export default function BayEditor() {
 
   // ---- auto-arrange ----
   const canArrange = bay.items.some((i) => i.kind === 'bloc') && bay.items.some((i) => i.kind === 'target')
+  const best = useRef<Proposal | null>(null)
   const stop = () => {
     worker.current?.terminate()
     worker.current = null
     setProgress(null)
+  }
+  // Stop keeps the best layout found so far.
+  const finish = (msg: string) => {
+    stop()
+    const b = best.current
+    if (b && b.kj > b.from) setProposal(b)
+    else setHint(msg)
   }
   const arrange = () => {
     stop()
@@ -194,14 +208,14 @@ export default function BayEditor() {
     worker.current = w
     setProgress({ it: 0, total, kj })
     setHint('')
-    const from = kj
-    w.onmessage = (e: MessageEvent<{ type: string; it: number; kj: number; items?: BayItem[] }>) => {
+    best.current = null
+    w.onmessage = (e: MessageEvent<{ type: string; it: number; kj: number; items: BayItem[] }>) => {
       const m = e.data
+      if (!best.current || m.kj > best.current.kj) best.current = { items: m.items, kj: m.kj, from: kj }
       if (m.type === 'progress') return setProgress({ it: m.it, total, kj: m.kj })
-      stop()
-      if (m.items && m.kj > from) setProposal({ items: m.items, kj: m.kj, from })
-      else setHint(`Your layout is already the best one found (${from} kJ per night). Try again for another attempt.`)
+      finish(`Your layout is already the best one found (${kj} kJ per night). Try again for another attempt.`)
     }
+    w.onerror = () => { stop(); setHint('Auto-arrange failed to run in this browser.') }
     const s = seed.trim() === '' ? Math.floor(Math.random() * 2 ** 31) : Math.trunc(Number(seed)) || 0
     w.postMessage({ bay, seed: s, iterations: total })
   }
@@ -247,7 +261,7 @@ export default function BayEditor() {
         )}
         <p className="bay-kj" aria-live="polite"><strong>{kj}</strong> kJ per night</p>
         {progress ? (
-          <button type="button" className="bay-primary" onClick={stop}>Stop</button>
+          <button type="button" className="bay-primary" onClick={() => finish('Stopped before finding anything better.')}>Stop</button>
         ) : (
           <button type="button" className="bay-primary" onClick={arrange} disabled={locked || !canArrange} title={canArrange ? undefined : 'Add a PowerBloc and something to charge first'}>
             Auto-arrange
