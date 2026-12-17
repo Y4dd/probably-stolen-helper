@@ -8,19 +8,22 @@ import Reference from './features/reference'
 import Modules from './features/modules'
 import { SaveLoader } from './lib/save/SaveLoader'
 import { HeaderSearch } from './lib/HeaderSearch'
+import { Icon, type IconName } from './lib/Icon'
+import { navStatus } from './lib/navStatus'
 import { tabFromHash } from './lib/route'
+import { STORED_EVENT } from './lib/useLocalStorage'
 
-// One tab per feature, in the order of a play session. Each feature owns its folder under src/features/ (see PLAN.md).
-// `short` is the label in the phone's bottom tab bar.
+// One tool per feature, in the order of a play session. Each feature owns its folder under src/features/ (see PLAN.md).
+// `short` is the label under the icon in the rail and the phone's bottom bar.
 const tools = [
-  { id: 'tonight', name: 'Tonight', short: 'Tonight', Component: Tonight },
-  { id: 'inventory', name: 'Inventory', short: 'Items', Component: Inventory },
-  { id: 'chemicals', name: 'Chemicals', short: 'Recipes', Component: Chemicals },
-  { id: 'bay', name: 'Machine Bay', short: 'Bay', Component: Bay },
-  { id: 'modules', name: 'Modules', short: 'Modules', Component: Modules },
-  { id: 'energy', name: 'Energy', short: 'Energy', Component: Energy },
-  { id: 'reference', name: 'Reference', short: 'Wiki', Component: Reference },
-]
+  { id: 'tonight', name: 'Tonight', short: 'Tonight', icon: 'tonight', Component: Tonight },
+  { id: 'inventory', name: 'Inventory', short: 'Items', icon: 'inventory', Component: Inventory },
+  { id: 'chemicals', name: 'Chemicals', short: 'Recipes', icon: 'chemicals', Component: Chemicals },
+  { id: 'bay', name: 'Machine Bay', short: 'Bay', icon: 'bay', Component: Bay },
+  { id: 'modules', name: 'Modules', short: 'Modules', icon: 'modules', Component: Modules },
+  { id: 'energy', name: 'Energy', short: 'Energy', icon: 'energy', Component: Energy },
+  { id: 'reference', name: 'Reference', short: 'Wiki', icon: 'reference', Component: Reference },
+] satisfies { icon: IconName; [key: string]: unknown }[]
 
 const TAB_KEY = 'app:tab'
 const isTool = (id: string | null) => tools.some((t) => t.id === id)
@@ -31,12 +34,52 @@ const subscribe = (cb: () => void) => {
 }
 const getTab = () => tabFromHash(window.location.hash)
 
-function storedTab() {
+const stored = (key: string) => {
   try {
-    return localStorage.getItem(TAB_KEY)
+    return localStorage.getItem(key)
   } catch {
     return null
   }
+}
+
+// The tool list. Each tool shows a live figure from the player's own data (items, kJ, things to buy, warnings),
+// refreshed shortly after any tool saves. It keeps its own state so a refresh never re-renders the open page.
+function ToolNav({ active }: { active: string }) {
+  const [status, setStatus] = useState(() => navStatus(stored))
+  useEffect(() => {
+    let timer = 0
+    const refresh = () => {
+      clearTimeout(timer)
+      timer = window.setTimeout(() => setStatus(navStatus(stored)), 150)
+    }
+    window.addEventListener(STORED_EVENT, refresh)
+    return () => {
+      window.removeEventListener(STORED_EVENT, refresh)
+      clearTimeout(timer)
+    }
+  }, [])
+
+  return (
+    <nav aria-label="Tools" className="app-tabs">
+      {tools.map((t) => {
+        const badge = status[t.id]
+        const alert = badge?.tone === 'danger' || badge?.tone === 'warn'
+        return (
+          <a key={t.id} href={`#${t.id}`} className="app-tab" aria-current={t.id === active ? 'page' : undefined}>
+            <Icon name={t.icon} />
+            <span className="app-tab-long">{t.name}</span>
+            <span className="app-tab-short" aria-hidden="true">{t.short}</span>
+            {badge && (
+              <span className={`app-tab-badge${badge.tone ? ` tone-${badge.tone}` : ''}${alert ? ' is-alert' : ''}`} title={badge.label}>
+                <span aria-hidden="true">{badge.text}</span>
+                <span className="visually-hidden">, {badge.label}</span>
+              </span>
+            )}
+          </a>
+        )
+      })}
+    </nav>
+  )
 }
 
 export default function App() {
@@ -44,8 +87,8 @@ export default function App() {
   // Bumped after a save import or undo so the current tab remounts and re-reads storage.
   const [rev, setRev] = useState(0)
   // Valid hash first (links, reload), then the last tab used, then Tonight.
-  const stored = storedTab()
-  const active = isTool(hash) ? hash : isTool(stored) ? stored! : tools[0].id
+  const last = stored(TAB_KEY)
+  const active = isTool(hash) ? hash : isTool(last) ? last! : tools[0].id
   const tool = tools.find((t) => t.id === active)!
 
   useEffect(() => {
@@ -65,24 +108,21 @@ export default function App() {
 
   return (
     <>
-      <header className="app-header">
-        <h1 className="app-title">Probably Stolen Helper</h1>
-        <div className="app-actions">
-          <HeaderSearch tabs={tools} />
-          {/* Tonight's hero already offers loading a save, so the header copy steps back there */}
-          <SaveLoader quiet={active === 'tonight'} onChange={() => setRev((r) => r + 1)} />
-        </div>
-      </header>
-      <nav aria-label="Tools" className="app-tabs">
-        {tools.map((t) => (
-          <a key={t.id} href={`#${t.id}`} className="app-tab" aria-current={t.id === active ? 'page' : undefined}>
-            <span className="app-tab-long">{t.name}</span>
-            <span className="app-tab-short" aria-hidden="true">{t.short}</span>
-          </a>
-        ))}
-      </nav>
+      {/* Side panel on wide screens, icon rail on narrower ones, a top row plus bottom bar on phones (see index.css). */}
+      <div className="app-side">
+        <h1 className="app-title">
+          <span className="app-title-full">Probably Stolen <span className="app-title-sub">Helper</span></span>
+          <span className="app-title-mono" aria-hidden="true">PS</span>
+        </h1>
+        <HeaderSearch tabs={tools} />
+        <ToolNav active={active} />
+        <SaveLoader onChange={() => setRev((r) => r + 1)} />
+      </div>
       <main className="app-main">
-        <tool.Component key={`${tool.id}:${rev}`} />
+        {/* keyed so a tab switch or a save import remounts the page (and replays its short fade) */}
+        <div className="app-page" key={`${tool.id}:${rev}`}>
+          <tool.Component />
+        </div>
       </main>
     </>
   )

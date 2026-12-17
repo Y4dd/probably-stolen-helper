@@ -3,6 +3,7 @@ name: Probably Stolen Helper
 description: Lit slate. The Machine Bay window, lit up, as a dark companion app for planning nights.
 colors:
   backdrop: "#1d2023"
+  side-panel: "#17191c"
   slate-panel: "#2a2e32"
   slate-raised: "#353a3f"
   title-bar-grey: "#41474d"
@@ -23,7 +24,7 @@ colors:
 typography:
   brand:
     fontFamily: "Pixelify Sans, Barlow, system-ui, sans-serif"
-    fontSize: "1.5rem"
+    fontSize: "1.25rem"
     fontWeight: 700
     lineHeight: 1.1
   headline:
@@ -39,9 +40,9 @@ typography:
     letterSpacing: "0.03em"
   verdict:
     fontFamily: "Barlow, system-ui, sans-serif"
-    fontSize: "clamp(1.75rem, 1.2rem + 2.2vw, 2.9rem)"
+    fontSize: "1.75rem"
     fontWeight: 700
-    lineHeight: 1.05
+    lineHeight: 1.1
     letterSpacing: "-0.01em"
   big-number:
     fontFamily: "Barlow, system-ui, sans-serif"
@@ -78,11 +79,18 @@ rounded:
   window: "10px"
   pill: "999px"
 spacing:
-  cell: "8px"
-  cell-2: "16px"
-  cell-3: "24px"
-  cell-6: "48px"
-  page: "1040px"
+  s-1: "4px"
+  s-2: "8px"
+  s-3: "12px"
+  s-4: "16px"
+  s-5: "24px"
+  s-6: "32px"
+  s-7: "48px"
+  gutter: "24px"
+  side-panel: "224px"
+  rail: "72px"
+  tab-bar: "56px"
+  page: "1120px"
 components:
   button:
     backgroundColor: "{colors.slate-panel}"
@@ -126,7 +134,7 @@ components:
   tab:
     textColor: "{colors.text}"
     rounded: "{rounded.control}"
-    padding: "6px 14px"
+    padding: "6px 10px"
   tab-current:
     backgroundColor: "{colors.selection-grey}"
     textColor: "{colors.text}"
@@ -138,7 +146,7 @@ components:
 
 **Creative North Star: "The Machine Bay, Lit Up"**
 
-The app is the game's Machine Bay window with the lights on: slate panels floating on a near-black backdrop, each tool a rounded window with a grey title bar, bevelled buttons, and one lit teal control that says "do this next". It is a dark, dense, operational tool for a player with the game on the main screen and this on a second monitor or a phone in a dim room. Answers come first, explanation second, power options last and folded away.
+The app is the game's Machine Bay window with the lights on, run from a control desk: a fixed side panel lists the tools with live figures from the player's own save, and the page beside it is a workbench of slate windows with grey title bars, bevelled buttons, and one lit teal control that says "do this next". It is a dark, dense, operational tool for a player with the game on the main screen and this on a second monitor or a phone in a dim room. Answers come first, explanation second, power options last and folded away.
 
 Character comes from three places only: the pixel face on the app name and window title bars, the state colours borrowed from batteries and the close button, and the bright part colours on the bay grid. Everything else is plain Barlow on slate, tabular figures, 8px rhythm. Game-inspired, never copied: no game art, logos or branding. Dark only. The earlier "pharmacy label" look (Archivo, yellow stickers) is retired and is an anti-reference.
 
@@ -147,7 +155,8 @@ Character comes from three places only: the pixel face on the app name and windo
 - Teal is the primary action and focus, and nothing else.
 - State is always colour plus words (stickers say "RUNS DRY", not just red).
 - Numbers are Barlow, tabular, and big when they are the answer.
-- Phone: tabs become a fixed bottom bar in the thumb zone.
+- A side panel names the tools and shows each one's live figure; it folds to an icon rail, then to a bottom bar on phones.
+- The answer and the working surface fit one screen at 1280 x 900; lists are dense rows, not cards.
 
 ## Colors
 
@@ -165,15 +174,16 @@ A cool slate neutral ramp, one teal accent, four battery-and-warning state colou
 
 ### Neutral
 - **Backdrop** (backdrop): page background behind windows.
-- **Slate Panel** (slate-panel): window bodies, inputs, default buttons, the phone tab bar.
+- **Side Panel** (side-panel): the side panel, the rail and the phone tab bar; one step darker than the backdrop.
+- **Slate Panel** (slate-panel): window bodies, inputs, default buttons, the save status block, tool-list hover.
 - **Slate Raised** (slate-raised): hover fill, dropdowns, nested rows.
 - **Title-Bar Grey** (title-bar-grey): window title bars.
 - **Hairline** (hairline): dividers and table rules inside panels.
-- **Control Outline** (control-outline): input and button borders (3.5:1 on a panel), the phone tab bar's top edge.
+- **Control Outline** (control-outline): input and button borders (3.5:1 on a panel).
 - **Selection Grey** (selection-grey): current tab, selected search hit, pressed "all" chips; text on it is white.
 - **Text** (text) and **Muted** (muted): primary and secondary text; muted passes 4.5:1 on slate.
 - **Ink** (ink): text on any bright fill (teal buttons, filled stickers, bay parts, state title bars).
-- **Bay Floor / Gridline** (bay-floor, bay-gridline): the bay grid's own darker floor and 1px cell lines.
+- **Bay Floor / Gridline** (bay-floor, bay-gridline; `--floor`, `--gridline`): the bay grid's own darker floor and 1px cell lines; the gridline also edges the side panel.
 
 ### Bay part colours
 Bright hues in `src/features/bay/parts.ts` (PART_HUES: blue, mustard, pink, lavender, periwinkle, coral, sky, orchid, tan, steel, amber, plus fixed PowerBloc and energy-cell colours). A test keeps each at 4.5:1 against Ink. They appear only on bay parts and as small swatches naming a machine elsewhere (energy rows, tables).
@@ -191,13 +201,16 @@ Bright hues in `src/features/bay/parts.ts` (PART_HUES: blue, mustard, pink, lave
 **Body Font:** Barlow 400/600/700 (with system-ui), self-hosted woff2
 **Label Font:** Barlow, uppercase, tracked
 
+**Scale:** fixed rem steps, never fluid: `--text-xs` 0.75, `--text-sm` 0.85, `--text-md` 1, `--text-lg` 1.125, `--text-xl` 1.375, `--text-2xl` 1.75, `--text-3xl` 2.25. Kept exceptions: 0.95rem for window title bars and tool-list rows, 0.8rem for stickers and labels, 0.7rem for rail and phone tab labels.
+
 **Character:** a pixel accent worn like a nameplate over a clean, slightly condensed grotesque that reads well small and dim. Tabular figures are on globally (`font-variant-numeric: tabular-nums` on :root).
 
 ### Hierarchy
-- **Brand** (700, 1.5rem, 1.1; 1.15rem on phones): the app name in the header. Pixelify.
+- **Brand** (700, 1.25rem, 1.1; 1.1rem on phones): the app name at the top of the side panel, two lines with "Helper" muted; "PS" in the rail. Pixelify.
 - **Headline** (700, 1.6rem h2 / 1.1rem h3, 1.15, -0.01em, balanced wrap): page and section headings. Barlow, never Pixelify.
 - **Title bar** (700, 0.95rem, uppercase, 0.03em): window title bars. Pixelify.
-- **Verdict** (700, fluid 1.75 to 2.9rem, 1.05): Tonight's one-line verdict. Barlow, coloured by state.
+- **Verdict** (700, 1.75rem, 1.1; 1.375rem on phones): a tool's one-line verdict (`.verdict-say`). Barlow.
+- **Figure** (700, 1.375rem, 1.1): a figure in a row or a `.stat`, coloured by meaning.
 - **Big number** (700, 2.25rem, 1): headline figures (kJ, nights, totals), coloured by meaning. Title-bar figures are Barlow 700 1.25rem.
 - **Body** (400, 1rem, 1.5): prose capped at 60ch inside main (not inside window lists).
 - **Fine** (400, 0.85rem, 1.35, muted): hints, sources, footnotes.
@@ -211,24 +224,45 @@ Bright hues in `src/features/bay/parts.ts` (PART_HUES: blue, mustard, pink, lave
 
 ## Layout
 
-A single centred column, max 1040px, 16px side padding. Spacing is multiples of the 8px cell (8, 12, 16, 24, 48); window body padding is 10px 12px. The header is one wrapping row: app name pushed left, search (up to 16rem) and "Load my save" right; the save panel drops onto its own full-width row beneath. Tabs sit under the header on a hairline.
+**The frame.** Three states, set in `src/index.css` and `src/App.tsx`:
 
-Tools lay out as grids of windows: one column by default, two at 900px+ where a tool has input and result sides (Chemicals, Inventory work area). The Machine Bay is a workbench: controls and a sideways-scrolling parts tray on top, the grid as large as fits (cells 22 to 52px, sized from the container width and 72vh), results beside it on wide screens and under it on narrow ones.
+| Viewport | Frame | Content width |
+|---|---|---|
+| Wide, 1180px and up | Fixed side panel, 224px, on Side Panel grey: nameplate, search, tools (icon, name, live figure), save status at the foot | `min(viewport - 272px, 1120px)`; 1008px at 1280 |
+| Compact, 641 to 1179px | The panel folds to a 72px rail: icon over short label; search and save are 44px icon buttons | viewport - 120px |
+| Phone, 640px and below | One top row (name, search, save); tools in a fixed bottom bar, 56px plus the safe-area inset, all seven visible | viewport - 32px |
 
-At 640px and below: compact header (name on its own line, search flexes), tabs become a fixed bottom bar with every tab visible using short labels, 10px vertical tap padding, safe-area inset, and main gets 72px bottom padding so nothing hides under it. Nothing may overflow horizontally at 375px; wide tables scroll inside their own wrapper.
+There is no top bar and no visible page heading: the panel names the page, and the page starts with its tool. Pages render inside `.app-page` (max-width `--page`, centred) and never set outer margins.
+
+**Spacing.** Steps of 4: `--s-1` 4, `--s-2` 8, `--s-3` 12, `--s-4` 16, `--s-5` 24, `--s-6` 32, `--s-7` 48. 16px between a page's blocks, 8 to 12px inside a group, 24px page gutter (16px on phones). Window body padding is 10px 12px (`--win-pad` overrides it).
+
+**Pages are workbenches.** The answer and the working surface fit one screen at 1280 x 900. Inputs sit beside their result (`.split`: work area plus a sticky side column from 960px). The Machine Bay and Modules use three regions from 1180px (list or palette, work surface, result). Long content is dense rows in one window, not a grid of cards. Anything a page makes sticky uses `top: var(--sticky-top)`; anything it fixes on a phone sits above `var(--tabbar-h)` (use `.action-bar`).
+
+Nothing may overflow horizontally at 375px; wide tables scroll inside `.table-wrap`. Per-page layouts are in `.impeccable/redesign-plan.md`.
 
 ## Elevation & Depth
 
 Hybrid: tonal layering does most of the work (backdrop, slate, raised slate, title-bar grey), and windows get one soft drop shadow plus a 1px top highlight that reads as a bevel. Buttons get an inset bottom shade. State cards add a tone ring instead of more shadow.
 
 ### Shadow Vocabulary
-- **Window** (`box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 6px 18px rgb(0 0 0 / 0.35)`): every window.
-- **Verdict ring** (`box-shadow: inset 0 0 0 2px var(--tone), 0 8px 24px rgb(0 0 0 / 0.4)`): the Tonight verdict and Energy verdict (1.5px, 55% tone).
-- **Popover** (`box-shadow: 0 8px 24px rgb(0 0 0 / 0.45)`): search results and other dropdowns.
+- **Window** (`--shadow-win`: `inset 0 1px 0 rgb(255 255 255 / 0.05), 0 6px 18px rgb(0 0 0 / 0.35)`): every window.
+- **Verdict ring** (`inset 0 0 0 1.5px` in 60% of the tone, plus `0 8px 24px rgb(0 0 0 / 0.4)`): `.win.verdict`.
+- **Side panel**: no shadow. It is one step darker than the backdrop with a 1px gridline edge.
+- **Popover** (`--shadow-pop`: `0 12px 32px rgb(0 0 0 / 0.5)`): search results, dropdowns, the save dialog (over a 65% dark backdrop), the phone action bar.
 - **Bevel** (`box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.25)`): primary buttons.
 
 ### Named Rules
 **The One Shadow Rule.** Windows share one shadow. Depth beyond that is tone and rings, not bigger shadows.
+
+## Motion
+
+State changes only; nothing plays on page load beyond the 200ms page fade on a tab switch.
+
+- **Tokens:** `--dur-fast` 120ms (colour, opacity), `--dur` 200ms and `--dur-slow` 320ms (size, position), `--ease` `cubic-bezier(0.16, 1, 0.3, 1)`.
+- **Built in:** controls ease their colours; the lit button presses in 1px; footer disclosures grow open; the save dialog and search results arrive with a short fade (the dialog also rises 8px); `.meter` fills ease to their value.
+- **Pages may add** feedback for a changed value (a row tint, a part settling in the bay). No entrance animation per section, no stagger, no hover lift.
+- **Reduced motion:** colour and opacity stay; movement and size changes are dropped.
+- Never animate `transform` or `filter` on `.app-main`, `.app-page` or a page root: it re-anchors fixed and sticky children.
 
 ## Shapes
 
@@ -250,6 +284,9 @@ The one container. Markup: `section.win > .win-title (span title, span.win-meta)
 - **Hover:** default buttons go to raised slate with a text-coloured border.
 - **Disabled:** 55% opacity, struck through, not-allowed cursor (strike = "not available now").
 - **Destructive:** red outline and red text, never filled.
+- **Quiet:** `button.quiet`: no border or fill, muted text; hover fills raised slate. For secondary actions next to a primary.
+- **Icon:** `button.icon`: a 32px square (44px on phones) holding one `<Icon>`; always with an `aria-label`.
+- **Pressed:** the lit button moves down 1px and its bevel thins.
 - **Focus:** 2px glass-link outline, 2px offset, on every focusable element.
 
 ### Inputs / Fields
@@ -263,7 +300,7 @@ Small uppercase tags: 1.5px border in the tone, 5px radius, Barlow 700 0.75rem. 
 
 ### Chips and segmented toggles
 - **Filter chips** (Inventory categories): pills, 1.5px border in the category colour, 14% tint, count in bold; `aria-pressed="true"` fills with the colour and Ink text ("all"/"none" use selection grey and white).
-- **Segmented toggles** (Modules modes, traits): pills on raised slate with a hairline border; the pressed one is filled.
+- **Segmented control** (`.seg`: Modules modes and goals, pick-one settings): buttons in one hairline-bordered tray on the backdrop colour; the pressed one is filled.
 - **Selected state:** one for all of them, a solid fill (`--chip` colour + `--chip-ink`, else selection grey + white). Shared `.chip` class and global `:where(button[aria-pressed="true"])`; see Consistency rule 11.
 
 ### Footer disclosure
@@ -273,23 +310,43 @@ Small uppercase tags: 1.5px border in the tone, 5px radius, Barlow 700 0.75rem. 
 Collapsed borders, 6px 8px cells, hairline under each row. Column heads use the Label style in muted. Expandable rows open a details row on a darker 45% backdrop tint with a small definition grid. Wide tables scroll inside a wrapper.
 
 ### Navigation
-- **Desktop tabs:** text links, 8px radius, 6px 14px, Barlow 600 0.95rem; hover shows a control-outline border; the current tab (`aria-current="page"`) fills selection grey with white text.
-- **Phone bottom bar:** fixed, slate, control-outline top edge, equal-width tabs with short whole-word labels at 0.75rem (Tonight, Items, Recipes, Bay, Modules, Energy, Wiki; checked at 375px). Never clipped abbreviations like "Chem" or "Ref".
-- **Header search:** combobox; results float in a raised-slate popover, selected hit in selection grey.
+- **Tool list** (`nav.app-tabs` of `a.app-tab`): icon, name, live figure. Rows are 36px, 8px radius, Barlow 600 0.95rem; hover fills slate; the current tool (`aria-current="page"`) fills selection grey with white text and icon.
+- **Live figures** (`.app-tab-badge`, from `src/lib/navStatus.ts`): warnings on Tonight, item count, things to buy, bay kJ, spare modules, power state. Muted by default, a state tone when it is a warning or an all-clear; white on the current row. The full words ride in a tooltip and for screen readers.
+- **Rail and phone bar:** icon over a short whole-word label at 0.7rem (Tonight, Items, Recipes, Bay, Modules, Energy, Wiki; checked at 375px). Figures hide; a warning becomes a 9px dot in its tone on the icon, with the words kept for screen readers. Phone tabs are 48px tall in a 56px bar.
+- **Search** (`src/lib/HeaderSearch.tsx`): combobox, `/` or Ctrl/Cmd + K. Full field in the panel with a `.kbd` hint; a 44px icon in the rail and on phones that opens over the page when focused. Results float in a raised-slate popover, the kind in small caps at the right, selected hit in selection grey.
+- **Save status** (`src/lib/save/SaveLoader.tsx`): at the foot of the panel, the loaded file and how long ago, and the "Load my save" / "Load a newer save" button (icon only in the rail and on phones). It opens the loader as a modal `<dialog>` styled as a window.
+- **Icons:** `<Icon name>` from `src/lib/Icon.tsx`: one set, 20px grid, 1.75 stroke, round joins. No emoji or Unicode glyphs as icons.
+
+### Primitives (shared classes in `src/index.css`)
+Pages build from these and do not redefine them.
+- **`.split`** (+ `.split-aside`, `.is-left`, `--aside`): work area plus a sticky side column from 960px.
+- **`.stack`** (+ `.is-tight`): 16px / 8px vertical rhythm.
+- **`.toolbar`** (+ `.toolbar-end`): a wrapping row of controls above a tool.
+- **`.seg`**: segmented control, pick one; buttons carry `aria-pressed`. Filter chips stay `.chip`.
+- **`.rows` / `.row`** (+ `.row-main`, `.row-end`): dense list rows, 44px minimum, hairline between; `a.row` or `button.row` when the whole row acts. Use inside `.win-body.is-flush`.
+- **`.stats` / `.stat`**: a Label over a Figure.
+- **`.meter`**: an 8px bar; `--value` sets the fill, a tone class its colour; the numbers are always said in text beside it.
+- **`.callout`** + tone: a note that must be read: full 1.5px border and 10% tint. Never a side stripe.
+- **`.empty`** (+ `.is-dashed`): the empty state of rule 7.
+- **`.field`**: a label over a control.
+- **`.win.verdict`** (+ `.verdict-say`, `.verdict-tags`, `.verdict-actions`): the one verdict per tool.
+- **Buttons:** `.primary` (lit), `.quiet` (text button), `.danger` (red outline), `.icon` (32px square, 44px on phones, needs an `aria-label`).
+- **`.action-bar`** (+ `.has-action-bar`): phones only, the page's primary action pinned above the tab bar.
+- **Small parts:** `.sticker`, `.chip`, `.swatch`, `.kbd`, `.label`, `.fine`, `.muted`, `.big-num`, `.price`, `.table-wrap`, `.scroll-row`, `details.disclosure`.
 
 ### Machine Bay grid (signature)
 A darker floor with 1px gridlines at the cell size, cells 22 to 52px. Parts fill with their PART_HUES colour, a 2px top highlight, and Ink labels; the selected part gets a white ring. The parts tray scrolls sideways under tiny uppercase group labels. Results list where each kJ comes from, with the total in the title bar in green.
 
 ### Status rows and verdicts
-- **Verdict card:** one per tool at most, tinted and ringed in its state tone (red tonight, orange soon, green ok, teal unknown), with a big Barlow statement.
+- **Verdict card** (`.win.verdict`): one per tool at most; the title bar fills with the state tone (red tonight, orange soon, green ok, steel unknown), the body is tinted and ringed, with a big Barlow statement.
 - **Status rows** (Energy machines): 1.5px tone border at 70%, 8% tone tint on raised slate, a big coloured figure left, name and gauge centre.
 
 ## Consistency rules
 
 Every page designer follows these, so seven tools read as one app.
 
-1. **One primary action per tool.** Exactly one teal button visible per tool view (Bay: arrange, then Apply on a proposal; Energy: Use my bay; Modules shop: run; Tonight: the verdict's next-step link). Everything else is a default slate button or a link. The header's "Load my save" is app chrome and does not count. Caution: every `type="submit"` button is teal by default, so a secondary add/save form shown beside the tool's primary action (for example "Add to bay") must be styled as a default button or kept inside a collapsed section.
-2. **Intro, then tool. No visible page heading.** Every tab opens with `<h2 className="visually-hidden">Tab name</h2>` (the tab bar already names the page, highlighted), then at most one lead sentence as `<p className="page-lead">` (muted body text, 16px below) saying what the tool answers. No paragraphs above the controls. Tabs whose first window already says it (Tonight's verdict, Energy's verdict) skip the lead. Any h2/h3 that is shown is Barlow 700 from the global style; never set Pixelify on a heading.
+1. **One primary action per tool.** Exactly one teal button visible per tool view (Bay: arrange, then Apply on a proposal; Energy: Use my bay; Modules shop: run; Tonight: the verdict's next-step link). Everything else is a default slate button or a link. The side panel's "Load my save" is app chrome and does not count. Caution: every `type="submit"` button is teal by default, so a secondary add/save form shown beside the tool's primary action (for example "Add to bay") must be styled as a default button or kept inside a collapsed section.
+2. **Intro, then tool. No visible page heading.** Every tab opens with `<h2 className="visually-hidden">Tab name</h2>` (the side panel already names the page, highlighted), then at most one lead sentence as `<p className="page-lead">` (muted body text, 16px below) saying what the tool answers. No paragraphs above the controls. Tabs whose first window already says it (Tonight's verdict, Energy's verdict) skip the lead. Any h2/h3 that is shown is Barlow 700 from the global style; never set Pixelify on a heading.
 3. **Help is fine print or folded.** Hints and sources use the Fine style (0.85rem, muted) next to the thing they explain. Longer "how this works" goes in the footer disclosure (rule 10).
 4. **Advanced options are collapsed.** Settings beyond the defaults live in a `<details>` ("More options", "Advanced") below the main controls, closed by default.
 5. **Status is a sticker or a tinted row.** Use the six sticker tones for inline state; use the verdict card or tone-bordered rows for whole-item state. Never colour alone, never a new state colour.
@@ -301,7 +358,11 @@ Every page designer follows these, so seven tools read as one app.
 11. **One selected state for toggles.** Every `aria-pressed` chip, pill or segmented button shows "on" as a solid fill. Neutral toggles fill selection grey with white text; coloured chips (category, stat, machine) set `--chip: <their colour>; --chip-ink: var(--ink)` and fill with that colour. The global `:where(button[aria-pressed='true'])` rule does it: delete the page's own `[aria-pressed='true']` rule (and any outline-only or inset-ring variant) to adopt it. New chips use `class="chip"` (pill, 1.5px border in `--chip`, 14% tint, 30% on hover). Unpressed never looks filled.
 12. **One verb pair for power.** A link that takes the player to Energy says **"Check power"**. The Energy button that reads the Machine Bay says **"Use my bay"**, and its refresh says **"Use my bay again"**. A machine without a known draw: **"Set power use"**. Don't coin new phrasings for these.
 13. **Money.** Item worth and profit stay plain numbers until a source confirms they share the in-game price unit; Reference prices keep their sourced wording ("200 Credits"). Don't add a currency word on a guess.
-14. **Save loading.** The header "Load my save" / "Load a newer save" is the app's one loader; on Tonight it renders quiet (`.save-loader-toggle.is-quiet`, muted text button) because the hero offers it. Pages open it with `openSaveLoader()` and never add a second loader panel.
+14. **Save loading.** The side panel's save status is the app's one loader and the only place the loaded file is named. Pages open it with `openSaveLoader()` (an empty state may offer "Load my save" as a default button) and never add a second loader, a save file line, or "Load a newer save".
+15. **Primitives first.** Layout and components come from the shared classes (see Primitives). A page that needs something new builds it under its own prefix and reports it, so it can be promoted; it never forks a shared class or edits `src/index.css`.
+16. **Read the frame's sizes from tokens.** `--sticky-top` for sticky offsets, `--tabbar-h` for anything fixed on a phone, `--gutter` for page padding. No hard-coded copies of the shell's numbers.
+17. **One icon set.** `<Icon name>`; a missing icon is drawn in the same 20px grid and 1.75 stroke.
+18. **One screen first.** At 1280 x 900 each tool shows its answer and its working surface without scrolling; rows over cards for anything listed.
 
 ## Do's and Don'ts
 
@@ -311,7 +372,8 @@ Every page designer follows these, so seven tools read as one app.
 - **Do** put Ink (#13161a) text on any bright fill and check 4.5:1 for all text.
 - **Do** keep the 2px teal focus ring visible on everything keyboard-reachable, with a keyboard path for every drag.
 - **Do** set numbers in Barlow with tabular figures, including inside title bars.
-- **Do** test at 375px: bottom tab bar, no horizontal overflow, wide tables scroll in their own box.
+- **Do** test at 1280 x 900 (side panel), 1000 x 800 (rail) and 375 x 812 (bottom bar): no horizontal overflow, wide tables scroll in their own box.
+- **Do** keep motion to state changes, with a reduced-motion path.
 
 ### Don't:
 - **Don't** use Pixelify Sans for body, buttons, inputs, tables or numbers.
@@ -321,3 +383,5 @@ Every page designer follows these, so seven tools read as one app.
 - **Don't** use part hues outside the bay and machine swatches.
 - **Don't** show state by colour alone.
 - **Don't** fill destructive buttons red; outline them.
+- **Don't** lay a list out as a grid of same-size cards, or mark a box with a stripe down one side.
+- **Don't** put `transform`, `filter` or `contain` on a page root.

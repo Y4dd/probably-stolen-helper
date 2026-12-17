@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { searchAll, type TabInfo } from './search'
 import { SEED_RECIPES, type Recipe } from '../features/chemicals/recipes'
+import { Icon } from './Icon'
 
 function storedRecipes(): Recipe[] {
   try {
@@ -14,7 +15,7 @@ function storedRecipes(): Recipe[] {
 const typing = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))
 
-// Combobox over tabs, recipes and Reference entries. "/" focuses it from anywhere outside a field.
+// Combobox over tabs, recipes and Reference entries. "/" focuses it from anywhere outside a field; Ctrl or Cmd + K from anywhere.
 export function HeaderSearch({ tabs }: { tabs: TabInfo[] }) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
@@ -26,7 +27,9 @@ export function HeaderSearch({ tabs }: { tabs: TabInfo[] }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return
+      const slash = e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(e.target)
+      const palette = e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey) && !e.altKey
+      if (!slash && !palette) return
       e.preventDefault()
       inputRef.current?.focus()
     }
@@ -56,7 +59,7 @@ export function HeaderSearch({ tabs }: { tabs: TabInfo[] }) {
   }
 
   return (
-    <div className="app-search">
+    <div className="app-search" role="search">
       <label className="visually-hidden" htmlFor={`${listId}-input`}>Search</label>
       <input
         ref={inputRef}
@@ -67,8 +70,8 @@ export function HeaderSearch({ tabs }: { tabs: TabInfo[] }) {
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={shown && hits[active] ? `${listId}-${active}` : undefined}
-        aria-keyshortcuts="/"
-        placeholder="Search  /"
+        aria-keyshortcuts="/ Control+K Meta+K"
+        placeholder="Search"
         autoComplete="off"
         value={query}
         onChange={(e) => { setQuery(e.target.value); setActive(0); setOpen(true) }}
@@ -76,6 +79,8 @@ export function HeaderSearch({ tabs }: { tabs: TabInfo[] }) {
         onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
       />
+      <span className="app-search-icon"><Icon name="search" /></span>
+      <kbd className="kbd" aria-hidden="true">/</kbd>
       <ul id={listId} role="listbox" aria-label="Search results" className="app-search-results" hidden={!shown}>
         {hits.map((h, i) => (
           <li
@@ -87,7 +92,7 @@ export function HeaderSearch({ tabs }: { tabs: TabInfo[] }) {
             onMouseDown={(e) => { e.preventDefault(); go(h.href) }}
             onMouseEnter={() => setActive(i)}
           >
-            {h.label} <span className="muted">{h.kind}</span>
+            <span>{h.label}</span> <span className="app-search-kind">{h.kind}</span>
           </li>
         ))}
         {hits.length === 0 && <li className="app-search-none muted" role="option" aria-selected="false" aria-disabled="true">Nothing matches.</li>}

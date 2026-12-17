@@ -1,7 +1,11 @@
 // Bay drawings shared by the one-machine planner and the whole-shop planner.
 import { type CSSProperties } from 'react'
 import { nameOf, typeColor } from './helpers'
-import { type Layout } from './layout'
+import { type Layout, type Placed } from './layout'
+
+const pieceName = (p: Placed) => (p.piece.kind === 'node' ? 'Node' : nameOf(p.piece))
+const pieceColor = (p: Placed) => typeColor(p.piece.kind === 'node' ? 'node-small' : p.piece.kind, p.piece.stats)
+const mark = (name: string) => (name === 'Node' ? 'N' : name.slice(0, 2))
 
 export function Mini({ cells, color }: { cells: [number, number][]; color: string }) {
   const w = Math.max(...cells.map((c) => c[0])) + 1, h = Math.max(...cells.map((c) => c[1])) + 1
@@ -17,7 +21,7 @@ export function BayGrid({ mask, layout }: { mask: boolean[][]; layout: Layout })
   layout.placed.forEach((p, i) => p.cells.forEach(([x, y]) => owner.set(`${x},${y}`, i)))
   const W = mask[0].length
   return (
-    <div className="mod-bay" style={{ gridTemplateColumns: `repeat(${W}, 1fr)`, '--bw': W } as CSSProperties} role="img" aria-label={`Bay layout: ${layout.placed.map((p) => (p.piece.kind === 'node' ? 'Node' : nameOf(p.piece))).join(', ') || 'empty'}`}>
+    <div className="mod-bay" style={{ gridTemplateColumns: `repeat(${W}, 1fr)`, '--bw': W } as CSSProperties} role="img" aria-label={`Bay layout: ${layout.placed.map(pieceName).join(', ') || 'empty'}`}>
       {mask.flatMap((row, y) =>
         row.map((ok, x) => {
           const i = owner.get(`${x},${y}`)
@@ -26,20 +30,20 @@ export function BayGrid({ mask, layout }: { mask: boolean[][]; layout: Layout })
           const p = layout.placed[i]
           const same = (dx: number, dy: number) => owner.get(`${x + dx},${y + dy}`) === i
           const first = p.cells[0][0] === x && p.cells[0][1] === y
-          const kind = p.piece.kind === 'node' ? 'node-small' : p.piece.kind
           return (
             <span
               key={`${x},${y}`}
+              title={pieceName(p)}
               className={`mod-cell is-piece ${p.piece.kind === 'node' ? 'is-node' : ''} ${same(1, 0) ? 'join-r' : ''} ${same(0, 1) ? 'join-b' : ''} ${same(1, 0) && same(0, 1) && same(1, 1) ? 'join-rb' : ''}`}
               style={{
-                '--c': typeColor(kind, p.piece.stats),
+                '--c': pieceColor(p),
                 borderTopLeftRadius: same(0, -1) || same(-1, 0) ? 0 : undefined,
                 borderTopRightRadius: same(0, -1) || same(1, 0) ? 0 : undefined,
                 borderBottomLeftRadius: same(0, 1) || same(-1, 0) ? 0 : undefined,
                 borderBottomRightRadius: same(0, 1) || same(1, 0) ? 0 : undefined,
               } as CSSProperties}
             >
-              {first && <b>{p.piece.kind === 'node' ? 'N' : nameOf(p.piece).slice(0, 2)}</b>}
+              {first && <b>{mark(pieceName(p))}</b>}
             </span>
           )
         }),
@@ -48,3 +52,18 @@ export function BayGrid({ mask, layout }: { mask: boolean[][]; layout: Layout })
   )
 }
 
+/** Names the two-letter marks on the grid: one entry per kind of piece placed. */
+export function BayKey({ layout }: { layout: Layout }) {
+  const seen = new Map(layout.placed.map((p) => [pieceName(p), pieceColor(p)]))
+  if (seen.size === 0) return null
+  return (
+    <ul className="mod-key fine" aria-label="Key to the layout">
+      {[...seen].map(([name, color]) => (
+        <li key={name}>
+          <i className="mod-dot" style={{ '--chip': color } as CSSProperties} aria-hidden="true" />
+          <b>{mark(name)}</b> {name}
+        </li>
+      ))}
+    </ul>
+  )
+}

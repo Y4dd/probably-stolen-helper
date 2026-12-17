@@ -1,38 +1,44 @@
 // Whole-shop view: every machine from the save, ranked, each with a goal; then one plan that shares all modules out.
-import { useState, type CSSProperties } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { useLocalStorage } from '../../lib/useLocalStorage'
+import { Icon } from '../../lib/Icon'
+import { openSaveLoader } from '../../lib/save/open'
 import { SHOP_KEY, type Shop } from '../../lib/save/apply'
 import { TRAITS, TYPE_COLOR } from './data'
 import { BayGrid } from './parts'
 import { KEYS, nameOf, signed, STAT, typeColor } from './helpers'
 import { defaultGoal, machineInfo, modeOf, ordered, planShop, type Mode, type ShopPrefs, type ShopResult } from './shopPlan'
 
-function Chevron({ up }: { up?: boolean }) {
-  return (
-    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-      <path d={up ? 'M2.5 7.5 6 4l3.5 3.5' : 'M2.5 4.5 6 8l3.5-3.5'} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}
-
 const MODES: { id: Mode; label: string; help: string }[] = [
   { id: 'plan', label: 'Plan', help: 'Gives and takes modules' },
-  { id: 'keep', label: 'Keep as is', help: 'Not touched' },
-  { id: 'empty', label: 'Empty it', help: 'Its modules go to the others' },
+  { id: 'keep', label: 'Keep as is', help: 'Not touched: its modules stay put.' },
+  { id: 'empty', label: 'Empty it', help: 'Its modules go to the other machines.' },
 ]
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-export default function ShopView() {
+/** `switcher` is the page's One machine / Whole shop control: it shares a toolbar with this view's one action. */
+export default function ShopView({ switcher }: { switcher: ReactNode }) {
   const [shop] = useLocalStorage<Shop | null>(SHOP_KEY, null)
   const [prefs, setPrefs] = useLocalStorage<ShopPrefs>('modules:shopPrefs', { order: [], mode: {}, goal: {} })
   const [result, setResult] = useState<ShopResult | null>(null)
   const [busy, setBusy] = useState(false)
+  const [how, setHow] = useState(false)
 
   if (!shop?.machines?.length)
     return (
-      <p className="mod-empty">
-        Open Load my save at the top and press "Load every machine's modules". This view then shares all your modules,
-        spares included, across your machines.
-      </p>
+      <>
+        <div className="toolbar mod-bar">{switcher}</div>
+        <section className="win" aria-labelledby="shop-h">
+          <h3 className="win-title" id="shop-h">Whole shop</h3>
+          <div className="win-body">
+            <div className="empty">
+              <p>No machines loaded yet</p>
+              <p className="muted">Load your save and press "Load every machine's modules". One plan then shares all your modules, spares included, across your machines.</p>
+              <button type="button" onClick={openSaveLoader}>Load my save</button>
+            </div>
+          </div>
+        </section>
+      </>
     )
 
   const list = ordered(shop, prefs)
@@ -55,119 +61,187 @@ export default function ShopView() {
   }
   const plan = (key: string) => result?.plans.find((p) => p.machine.key === key)
   const spares = shop.spares?.length ?? 0
+  const moves = result?.plans.reduce((n, p) => n + p.moveIn.length, 0) ?? 0
+  const touched = result?.plans.filter((p) => p.moveIn.length + p.takeOut.length > 0).length ?? 0
+  const scope = `${plural(list.length, 'machine')}, ${plural(spares, 'spare')}`
+  const go = (
+    <button type="button" className="primary" onClick={run} disabled={busy}>
+      {busy ? 'Planning…' : result ? 'Plan again' : 'Plan my shop'}
+    </button>
+  )
 
   return (
-    <div className="shop">
-      <p className="mod-fine">
-        Free to move: modules in machines set to Plan or Empty it, plus your {spares} spare{spares === 1 ? '' : 's'}. Machines set
-        to Max it or Up to pick first, in rank order; the rest take turns. Machine-only modules stay where they are.
-      </p>
-      <p>
-        <button type="button" className="primary" onClick={run} disabled={busy}>
-          {busy ? 'Planning…' : result ? 'Plan again' : 'Plan my shop'}
-        </button>
-      </p>
-      {result && result.unused.length > 0 && (
-        <p className="mod-note">
-          Not used anywhere: {result.unused.map((u) => `${nameOf(u.piece)} (now in ${u.from})`).join(', ')}. They don't fit or would lower a goal.
-        </p>
+    <>
+      <div className="toolbar mod-bar">
+        {switcher}
+        <div className="toolbar-end">
+          <button type="button" className="quiet" aria-expanded={how} aria-controls="shop-how" onClick={() => setHow(!how)}>How sharing works</button>
+          <span className="shop-go">{go}</span>
+        </div>
+      </div>
+      {how && (
+        <div className="callout shop-how" id="shop-how">
+          <p>Free to move: modules in machines set to Plan or Empty it, plus your {plural(spares, 'spare')}.</p>
+          <p>Machines set to Max it or Up to pick first, in rank order; the rest take turns.</p>
+          <p>Machine-only modules stay where they are.</p>
+        </div>
       )}
-      <ol className="shop-list">
-        {list.map((m, i) => {
-          const info = machineInfo(m)
-          const mode = modeOf(m, prefs)
-          const goal = prefs.goal[m.key] ?? defaultGoal(info)
-          const amount = prefs.amount?.[m.key] ?? 'share'
-          const pl = plan(m.key)
-          return (
-            <li key={m.key} className={`shop-machine is-${mode}`}>
-              <div className="shop-head">
-                <span className="shop-rank">{i + 1}</span>
-                <span className="shop-title">
-                  <b className="shop-name">{m.name}</b> <span className="shop-count">{m.pieces.length} module{m.pieces.length === 1 ? '' : 's'}</span>
-                </span>
-                <span className="shop-order">
-                  <button type="button" aria-label={`Move ${m.name} up`} disabled={i === 0} onClick={() => move(i, -1)}><Chevron up /></button>
-                  <button type="button" aria-label={`Move ${m.name} down`} disabled={i === list.length - 1} onClick={() => move(i, 1)}><Chevron /></button>
-                </span>
-              </div>
-              {info ? (
-                <div className="shop-controls">
-                  <div className="mod-seg" role="group" aria-label={`What to do with ${m.name}`}>
-                    {MODES.map((x) => (
-                      <button key={x.id} type="button" className="chip" aria-pressed={mode === x.id} title={x.help} onClick={() => change({ mode: { ...prefs.mode, [m.key]: x.id } })}>
-                        {x.label}
-                      </button>
-                    ))}
+      <div role="status">
+        {result && (
+          <div className={`callout shop-done ${moves ? 'tone-ok' : ''}`}>
+            <p>
+              <b>{moves ? `Plan ready: bring in ${plural(moves, 'module')} across ${plural(touched, 'machine')}.` : 'Nothing to move: these goals are already met as well as your modules allow.'}</b>{' '}
+              {moves > 0 && 'The steps are under each machine.'}
+            </p>
+            {result.unused.length > 0 && (
+              <p className="fine">
+                Not used anywhere: {result.unused.map((u) => `${nameOf(u.piece)} (now in ${u.from})`).join(', ')}. They don't fit or would lower a goal.
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+      <section className="win" aria-labelledby="shop-h">
+        <h3 className="win-title" id="shop-h">
+          Whole shop
+          <span className="win-meta">{scope}</span>
+        </h3>
+        <div className="win-body is-flush shop">
+          <div className="shop-row shop-cols label" aria-hidden="true">
+            <span className="shop-rank">#</span>
+            <span className="shop-name">Machine</span>
+            <span className="shop-mode">What to do</span>
+            <span className="shop-goal">Goal</span>
+            <span className="shop-share">Share</span>
+            <span className="shop-order">Rank</span>
+          </div>
+          <ol className="rows">
+            {list.map((m, i) => {
+              const info = machineInfo(m)
+              const mode = modeOf(m, prefs)
+              const goal = prefs.goal[m.key] ?? defaultGoal(info)
+              const amount = prefs.amount?.[m.key] ?? 'share'
+              const pl = plan(m.key)
+              return (
+                <li key={m.key} className={`shop-machine is-${mode}`}>
+                  <div className="shop-row">
+                    <span className="shop-rank">{i + 1}</span>
+                    <span className="shop-name">
+                      <b>{m.name}</b> <span className="fine">{plural(m.pieces.length, 'module')}</span>
+                    </span>
+                    {info && (
+                      <div className="shop-mode">
+                        <span className="label">What to do</span>
+                        <div className="seg" role="group" aria-label={`What to do with ${m.name}`}>
+                          {MODES.map((x) => (
+                            <button key={x.id} type="button" aria-pressed={mode === x.id} title={x.help} onClick={() => change({ mode: { ...prefs.mode, [m.key]: x.id } })}>
+                              {x.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {mode === 'plan' ? (
+                      <>
+                        <div className="shop-goal">
+                          <span className="label">Goal</span>
+                          <div className="seg" role="group" aria-label={`Goal for ${m.name}`}>
+                            {KEYS.filter((k) => info!.weight[k] > 0).map((k) => (
+                              <button key={k} type="button" aria-pressed={goal === k} style={{ '--chip': TYPE_COLOR[k], '--chip-ink': 'var(--ink)' } as CSSProperties} onClick={() => change({ goal: { ...prefs.goal, [m.key]: k } })}>
+                                <i className="mod-dot" aria-hidden="true" />
+                                {STAT[k]}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="shop-share">
+                          <span className="label">Share</span>
+                          <div className="seg" role="group" aria-label={`How much ${m.name} gets`}>
+                            <button type="button" aria-pressed={amount === 'share'} title="Takes turns with the other machines" onClick={() => change({ amount: { ...prefs.amount, [m.key]: 'share' } })}>Share</button>
+                            <button type="button" aria-pressed={amount === 'max'} title="Picks before the sharing machines, as much as helps" onClick={() => change({ amount: { ...prefs.amount, [m.key]: 'max' } })}>Max it</button>
+                            <label className={`shop-upto ${typeof amount === 'number' ? 'is-on' : ''}`} title="Picks first, but stops at this figure">
+                              Up to
+                              <input
+                                type="number" min={1} max={999} inputMode="numeric" placeholder="100"
+                                value={typeof amount === 'number' ? amount : ''}
+                                aria-label={`Target ${STAT[goal]} for ${m.name}`}
+                                onChange={(e) => change({ amount: { ...prefs.amount, [m.key]: e.target.value ? Math.max(1, Number(e.target.value)) : 'share' } })}
+                              />
+                              %
+                            </label>
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <p className="fine shop-note">{info ? MODES.find((x) => x.id === mode)!.help : 'This helper has no data for this machine yet, so it is kept as it is.'}</p>
+                    )}
+                    <span className="shop-order">
+                      <button type="button" className="icon quiet is-up" aria-label={`Move ${m.name} up`} disabled={i === 0} onClick={() => move(i, -1)}><Icon name="chevron" size={18} /></button>
+                      <button type="button" className="icon quiet" aria-label={`Move ${m.name} down`} disabled={i === list.length - 1} onClick={() => move(i, 1)}><Icon name="chevron" size={18} /></button>
+                    </span>
                   </div>
-                  {mode === 'plan' && (
-                    <div className="mod-goal" role="group" aria-label={`Goal for ${m.name}`}>
-                      {KEYS.filter((k) => info.weight[k] > 0).map((k) => (
-                        <button key={k} type="button" className="chip" aria-pressed={goal === k} style={{ '--chip': TYPE_COLOR[k], '--chip-ink': 'var(--ink)' } as CSSProperties} onClick={() => change({ goal: { ...prefs.goal, [m.key]: k } })}>
-                          {STAT[k]}
-                        </button>
-                      ))}
+                  {pl && pl.mode !== 'keep' && (
+                    <div className="shop-result">
+                      {pl.mode === 'plan' && <BayGrid mask={pl.mask} layout={pl.layout} />}
+                      <div className="shop-result-main">
+                        <dl className="shop-totals">
+                          {KEYS.filter((k) => !info || info.weight[k] > 0).map((k) => (
+                            <div key={k}>
+                              <dt className="label">{STAT[k]}</dt>
+                              <dd>
+                                <b className={pl.layout.total[k] > pl.before[k] ? 'mod-up' : pl.layout.total[k] < pl.before[k] ? 'mod-down' : ''}>{signed(pl.layout.total[k])}%</b>{' '}
+                                <span className="fine">now {signed(pl.before[k])}%</span>
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+                        {typeof amount === 'number' && pl.mode === 'plan' && pl.layout.total[pl.goal] < amount && (
+                          <p className="callout tone-warn">Can't reach {amount}% {STAT[pl.goal]} with the modules left over: this gets {signed(pl.layout.total[pl.goal])}%. Rank it higher or set machines above it to Share.</p>
+                        )}
+                        {pl.moveIn.length > 0 && (
+                          <div className="shop-moves">
+                            <span className="label">Bring in</span>
+                            <ul>
+                              {pl.moveIn.map((mv, j) => (
+                                <li key={j}>
+                                  <i className="mod-dot" style={{ '--chip': typeColor(mv.piece.kind, mv.piece.stats) } as CSSProperties} aria-hidden="true" />
+                                  <span>
+                                    {nameOf(mv.piece)}
+                                    {mv.piece.traits.length > 0 && ` (${mv.piece.traits.map((t) => TRAITS.find((x) => x.id === t)?.name ?? t).join(', ')})`}{' '}
+                                    <span className="fine">from {mv.from}</span>
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        {pl.takeOut.length > 0 && (
+                          <div className="shop-moves">
+                            <span className="label">Take out</span>
+                            <ul>
+                              {pl.takeOut.map((p, j) => (
+                                <li key={j}>
+                                  <i className="mod-dot" style={{ '--chip': typeColor(p.kind, p.stats) } as CSSProperties} aria-hidden="true" />
+                                  <span>{nameOf(p)}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        {pl.mode === 'plan' && !pl.moveIn.length && !pl.takeOut.length && <p className="fine">No changes: keep it as it is.</p>}
+                      </div>
                     </div>
                   )}
-                  {mode === 'plan' && (
-                    <div className="mod-seg" role="group" aria-label={`How much ${m.name} gets`}>
-                      <button type="button" className="chip" aria-pressed={amount === 'share'} title="Takes turns with the other machines" onClick={() => change({ amount: { ...prefs.amount, [m.key]: 'share' } })}>Share</button>
-                      <button type="button" className="chip" aria-pressed={amount === 'max'} title="Picks before the sharing machines, as much as helps" onClick={() => change({ amount: { ...prefs.amount, [m.key]: 'max' } })}>Max it</button>
-                      <label className={`shop-target ${typeof amount === 'number' ? 'is-on' : ''}`}>
-                        Up to
-                        <input
-                          type="number" min={1} max={999} inputMode="numeric" placeholder="100"
-                          value={typeof amount === 'number' ? amount : ''}
-                          aria-label={`Target ${STAT[goal]} for ${m.name}`}
-                          onChange={(e) => change({ amount: { ...prefs.amount, [m.key]: e.target.value ? Math.max(1, Number(e.target.value)) : 'share' } })}
-                        />
-                        %
-                      </label>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <p className="mod-fine">This helper has no data for this machine yet, so it is kept as it is.</p>
-              )}
-              {pl && pl.mode !== 'keep' && (
-                <div className="shop-result">
-                  {pl.mode === 'plan' && <BayGrid mask={pl.mask} layout={pl.layout} />}
-                  <p className="shop-totals">
-                    {KEYS.filter((k) => !info || info.weight[k] > 0).map((k, j) => (
-                      <span key={k}>
-                        {j > 0 && ' · '}
-                        {STAT[k]} <b>{signed(pl.layout.total[k])}%</b> <small>(now {signed(pl.before[k])}%)</small>
-                      </span>
-                    ))}
-                  </p>
-                  {typeof amount === 'number' && pl.mode === 'plan' && pl.layout.total[pl.goal] < amount && (
-                    <p className="mod-note">Can't reach {amount}% {STAT[pl.goal]} with the modules left over: this gets {signed(pl.layout.total[pl.goal])}%. Rank it higher or set machines above it to Share.</p>
-                  )}
-                  {pl.moveIn.length > 0 && (
-                    <p className="shop-moves">
-                      <b>Bring in:</b>{' '}
-                      {pl.moveIn.map((mv, j) => (
-                        <span key={j}>
-                          {j > 0 && ', '}
-                          <i className="shop-dot" style={{ background: typeColor(mv.piece.kind, mv.piece.stats) }} />
-                          {nameOf(mv.piece)}
-                          {mv.piece.traits.length > 0 && ` (${mv.piece.traits.map((t) => TRAITS.find((x) => x.id === t)?.name ?? t).join(', ')})`} from {mv.from}
-                        </span>
-                      ))}
-                    </p>
-                  )}
-                  {pl.takeOut.length > 0 && (
-                    <p className="shop-moves">
-                      <b>Take out:</b> {pl.takeOut.map((p) => nameOf(p)).join(', ')}
-                    </p>
-                  )}
-                  {pl.mode === 'plan' && !pl.moveIn.length && !pl.takeOut.length && <p className="mod-fine">No changes: keep it as it is.</p>}
-                </div>
-              )}
-            </li>
-          )
-        })}
-      </ol>
-    </div>
+                </li>
+              )
+            })}
+          </ol>
+        </div>
+      </section>
+      <div className="action-bar">
+        <span className="fine">{scope}</span>
+        {go}
+      </div>
+    </>
   )
 }

@@ -1,141 +1,136 @@
-/* Machine Bay: Workbench layout. Controls and a parts tray on top, the bay as large as it fits, and a results
-   panel (where the kJ comes from) beside it on wide screens and under it on narrow ones. */
+/* Machine Bay: the control desk. From 1180px: parts | the bay | where the kJ comes from, in one screen.
+   Below that the parts fold to a tray over the bay; on phones the bay leads and Auto-arrange sits in the action bar.
+   Built from the shared .win, .toolbar, .rows, .meter, .callout and .action-bar (src/index.css). */
 .bay {
   --bay-cell: 30px; /* fallback; the grid sizes its own cells to fit */
   --bay-sel: #ffffff; /* selection: white ring, brighter than any part */
-  --bay-edge: #15171a;
+  --bay-room: 270px; /* what a 100dvh screen needs besides the board: gutter, title bar, toolbar, selection strip */
+  --bay-above: 0px; /* height of anything above the desk, so the side columns still end on the first screen */
 }
 
-.bay button {
-  padding: 5px 12px;
+.bay.has-example {
+  --bay-above: 72px;
+  --bay-room: 342px;
 }
 
 .bay button:disabled {
   cursor: default;
 }
 
-.bay .bay-primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--ink);
-  font-weight: 700;
-  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.25);
+/* ---------- the desk ---------- */
+.bay-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-4);
+  align-items: start;
 }
 
-/* game-style windows: slate panel with a grey title bar */
-.bay-win {
-  background: var(--surface);
-  border-radius: calc(var(--radius) + 2px);
-  overflow: hidden;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 6px 18px rgb(0 0 0 / 0.35);
+.bay-desk > * {
   min-width: 0;
-}
-
-.bay-wt {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--cell);
-  padding: 6px 12px;
-  background: var(--titlebar);
-  font: 700 0.95rem/1.2 var(--font-head);
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-}
-
-.bay-wt-kj {
-  white-space: nowrap;
-  font: 600 0.85rem/1 var(--font);
-  letter-spacing: 0.02em;
-  color: var(--text);
-}
-
-/* numbers in Barlow: Pixelify's 2 reads as an 8 at small sizes */
-.bay-wt-kj b {
-  font: 700 1.25rem/1 var(--font);
-  color: var(--ok);
-  margin-right: 2px;
-}
-
-.bay-wb {
-  padding: 10px 12px;
 }
 
 .bay-example {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  margin: 0 0 12px;
-  padding: 8px 12px;
-  border: 1px solid var(--info);
-  background: color-mix(in srgb, var(--info) 8%, var(--surface));
+  gap: var(--s-2) var(--s-3);
+  margin-bottom: var(--s-4);
 }
 
 .bay-example p {
-  margin: 0;
   flex: 1 1 30ch;
 }
 
-.bay-top {
+.bay-example-btns {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
+  gap: var(--s-2);
 }
 
-.bay-top-end {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  margin-left: auto;
+/* phones: the bay leads, parts follow it */
+@media (max-width: 640px) {
+  .bay-window {
+    order: -1;
+  }
 }
 
-.bay-top input[type='number'],
-.bay .disclosure input[type='number'] {
-  width: 4.5em;
+@media (min-width: 960px) {
+  .bay-desk {
+    grid-template-columns: minmax(0, 1fr) 288px;
+  }
+
+  .bay-parts {
+    grid-column: 1 / -1;
+  }
+
+  .bay-results {
+    position: sticky;
+    top: var(--sticky-top);
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 2 * var(--sticky-top) - var(--bay-above));
+  }
+
+  .bay-res-body {
+    min-height: 0;
+    overflow-y: auto;
+  }
 }
 
-.bay-search {
-  flex: 0 1 14rem;
+@media (min-width: 1180px) {
+  .bay-desk {
+    grid-template-columns: 208px minmax(0, 1fr) 288px;
+  }
+
+  .bay-parts {
+    grid-column: auto;
+    position: sticky;
+    top: var(--sticky-top);
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 2 * var(--sticky-top) - var(--bay-above));
+  }
 }
 
-.bay-search input {
-  width: 100%;
-  box-sizing: border-box;
+.bay-res-body,
+.bay-tray {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
 }
 
-.bay-longer {
-  white-space: nowrap;
+/* ---------- parts ---------- */
+.bay-find {
+  position: relative;
+  display: block;
+  flex: none;
+  margin: var(--s-2);
   color: var(--muted);
 }
 
-/* checkbox labels: the whole label is the tap target, never just the box */
-.bay-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  cursor: pointer;
+.bay-find .icon {
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  translate: 0 -50%;
+  pointer-events: none;
 }
 
-.bay-check input {
-  width: 18px;
-  height: 18px;
-  margin: 0;
+.bay-find input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 32px;
+  padding-left: 30px;
+  color: var(--text);
 }
 
-/* parts tray: groups side by side in one strip that scrolls sideways */
+/* a tray that scrolls sideways (compact and phones); a list that scrolls down in the side column (wide) */
 .bay-tray {
   display: flex;
-  gap: 14px;
+  gap: var(--s-3);
   overflow-x: auto;
   /* right padding matches the fade, so the last tile is clear once scrolled to the end */
-  padding: 0 40px 10px 12px;
+  padding: 0 40px var(--s-2) var(--s-2);
   mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
-  scrollbar-width: thin;
-  scrollbar-color: var(--control) transparent;
   user-select: none;
 }
 
@@ -144,38 +139,46 @@
 }
 
 .bay .bay-tray-label {
-  margin: 0 0 4px;
-  font: 700 0.7rem/1.2 var(--font);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
+  margin: 0 0 var(--s-1);
+  font-size: 0.7rem;
   white-space: nowrap;
 }
 
 .bay-tray ul {
   display: flex;
-  gap: 4px;
+  gap: var(--s-1);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.bay-tray-none {
+  margin: var(--s-1) 0 var(--s-2);
+  max-width: 34ch;
+}
+
 .bay .bay-chip {
+  position: relative;
   display: grid;
   grid-template-rows: 40px auto auto;
   justify-items: center;
   align-items: center;
   gap: 3px;
-  width: 84px;
+  width: 88px;
+  height: 100%;
   padding: 6px 4px 5px;
+  border: 1px solid transparent;
   background: var(--surface-2);
-  border: 1px solid var(--border);
   cursor: grab;
 }
 
 .bay .bay-chip:hover:not(:disabled) {
   border-color: var(--control);
-  background: color-mix(in srgb, var(--text) 6%, var(--surface-2));
+  background: color-mix(in srgb, var(--text) 8%, var(--surface-2));
+}
+
+.bay .bay-chip:active:not(:disabled) {
+  cursor: grabbing;
 }
 
 .bay-chip-shape {
@@ -192,7 +195,7 @@
 .bay-chip-name {
   align-self: start;
   min-height: 2lh;
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   line-height: 1.15;
   text-align: center;
@@ -204,248 +207,291 @@
 
 .bay-chip .bay-dim {
   font-size: 0.7rem;
+  font-weight: 400;
   line-height: 1;
-  font-variant-numeric: tabular-nums;
 }
 
-.bay-progress {
-  margin: 12px 0 0;
+/* how many of this part are in the bay */
+.bay-chip-n {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 18px;
+  box-sizing: border-box;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--select);
+  color: #fff;
+  font: 700 0.7rem/18px var(--font);
 }
 
-.bay-proposal {
+@media (min-width: 1180px) {
+  .bay-tray {
+    display: block;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden auto;
+    padding: 0 var(--s-2) var(--s-2);
+    mask-image: none;
+  }
+
+  .bay-tray-group + .bay-tray-group {
+    margin-top: var(--s-3);
+  }
+
+  .bay .bay-tray-label {
+    white-space: normal;
+  }
+
+  .bay-tray ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bay .bay-chip {
+    width: 100%;
+  }
+}
+
+/* custom item: a small fold at the foot of the parts window */
+.bay-custom {
+  flex: none;
+  border-top: 1px solid var(--border);
+}
+
+.bay-custom > summary .icon {
+  rotate: -90deg;
+  transition: rotate var(--dur) var(--ease);
+}
+
+.bay-custom[open] > summary .icon {
+  rotate: 0deg;
+}
+
+.bay-custom > summary {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  margin: 12px 0 0;
-  padding: 8px 12px;
-  border: 1px solid var(--ok);
-  background: var(--surface);
+  gap: 6px;
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: var(--s-1) var(--s-3);
+  font-weight: 600;
+  font-size: var(--text-sm);
+  cursor: pointer;
 }
 
-.bay-proposal p {
+.bay-custom fieldset {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-2);
+  margin: 0;
+  padding: var(--s-1) var(--s-3) var(--s-3);
+  border: 0;
+  max-width: 22rem;
+}
+
+.bay-custom-name,
+.bay-custom .bay-check,
+.bay-custom button {
+  grid-column: 1 / -1;
+}
+
+.bay-custom input:not([type='checkbox']) {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* a submit that is not the tool's lit button */
+.bay .bay-plain {
+  border-color: var(--control);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.bay .bay-plain:hover:not(:disabled) {
+  border-color: var(--text);
+  background: var(--surface-2);
+}
+
+/* ---------- the bay window ---------- */
+/* One bar, three states: the controls, the search in progress, the proposal to accept or drop. */
+.bay-bar {
+  min-height: 52px;
+  box-sizing: border-box;
+  padding: var(--s-2) var(--s-3);
+  border-bottom: 1px solid var(--border);
+  transition: background-color var(--dur) ease-out;
+}
+
+.bay-bar.is-proposal {
+  border-bottom-color: color-mix(in srgb, var(--ok) 55%, transparent);
+  background: color-mix(in srgb, var(--ok) 11%, var(--surface));
+}
+
+.bay-bar-say {
+  flex: 1 1 14rem;
+  min-width: 0;
   margin: 0;
 }
 
-/* work area: bay window, then results beside it when there is room */
-.bay-work {
-  display: grid;
-  gap: 16px;
-  margin-top: 16px;
-  align-items: start;
+.bay-bar.is-proposal .bay-bar-say {
+  flex-basis: 100%;
 }
 
-@media (min-width: 960px) {
-  .bay-work {
-    grid-template-columns: minmax(0, 1fr) 290px;
+.bay-bar-say p {
+  margin: 0;
+}
+
+p.bay-bar-say {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-3);
+}
+
+.bay-bar progress {
+  flex: 1 1 6rem;
+  max-width: 12rem;
+  height: 8px;
+  appearance: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.bay-bar progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+.bay-bar progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--info);
+}
+
+.bay-bar progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--info);
+}
+
+.bay-bar input[type='number'] {
+  width: 4.5em;
+}
+
+/* bay size: a compact face over the native select (the title bar already carries the bay's name) */
+.bay-size {
+  position: relative;
+  display: inline-flex;
+}
+
+.bay-size-face {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  box-sizing: border-box;
+  padding: 4px 6px 4px 10px;
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) ease-out, border-color var(--dur-fast) ease-out;
+}
+
+.bay-size select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.bay-size:hover .bay-size-face {
+  border-color: var(--text);
+  background: var(--surface-2);
+}
+
+.bay-size:has(select:focus-visible) .bay-size-face {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.bay-longer {
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* checkbox labels: the whole label is the tap target, never just the box */
+.bay-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  cursor: pointer;
+}
+
+.bay-check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.bay-note {
+  margin: 0;
+  padding: var(--s-2) var(--s-3);
+  border-bottom: 1px solid var(--border);
+  max-width: none;
+}
+
+.bay-note:empty {
+  display: none;
+}
+
+/* the title-bar figure nods when it changes */
+.bay-tick {
+  display: inline-block;
+  animation: bay-tick var(--dur-slow) var(--ease);
+}
+
+@keyframes bay-tick {
+  from {
+    opacity: 0.35;
+    transform: translateY(-3px);
   }
 }
 
 .bay-board {
   container-type: inline-size;
-  padding: 12px;
-}
-
-.bay-grid {
-  margin-inline: auto;
-}
-
-.bay-strip {
-  border-top: 1px solid var(--border);
-  padding: 8px 12px;
-}
-
-.bay-selpanel {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
-}
-
-.bay-key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 2px 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-
-.bay-key li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.bay-key-charged,
-.bay-key-never,
-.bay-key-sel {
-  width: 14px;
-  height: 14px;
-  background: var(--surface-2);
-}
-
-.bay-key-charged { box-shadow: inset 0 0 0 2px var(--ok); border-radius: 3px; }
-.bay-key-never { border: 1px dashed var(--muted); }
-.bay-key-sel { outline: 2px solid var(--bay-sel); outline-offset: -2px; }
-
-.bay .bay-link {
-  padding: 0 2px;
-  border: 0;
-  background: none;
-  color: var(--link);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.bay-strip-actions {
-  display: flex;
-  gap: 8px;
-  margin-left: auto;
-}
-
-/* results panel */
-.bay-res-total {
-  margin: 0 0 8px;
-}
-
-.bay-res-total strong {
-  font: 700 2.25rem/1 var(--font);
-  color: var(--ok);
-  margin-right: 4px;
-}
-
-.bay-res-bar {
-  display: flex;
-  gap: 2px;
-  height: 14px;
-  margin: 0 0 10px;
-  border-radius: 99px;
-  overflow: hidden;
-}
-
-.bay-res-bar span {
-  flex-basis: 0;
-  background: var(--part);
-}
-
-.bay-res-bar span.on {
-  background: var(--bay-sel);
-}
-
-.bay-res-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.bay .bay-res-list button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 5px 4px;
-  border: 0;
-  border-top: 1px solid var(--border);
-  border-radius: 0;
-  background: none;
-  text-align: left;
-  font-weight: 400;
-}
-
-.bay .bay-res-list button:hover:not(:disabled),
-.bay .bay-res-list button.on {
-  background: var(--surface-2);
-}
-
-.bay .bay-res-list button.on .bay-res-name {
-  font-weight: 700;
-}
-
-.bay-res-swatch {
-  width: 12px;
-  height: 12px;
-  flex: none;
-  border-radius: 3px;
-  background: var(--part);
-}
-
-.bay .bay-res-list button.on {
-  box-shadow: inset 2px 0 0 var(--bay-sel), inset -2px 0 0 var(--bay-sel);
-}
-
-.bay-res-name {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.bay-res-kj {
-  font-weight: 700;
-  color: var(--ok);
-  white-space: nowrap;
-}
-
-/* battery pips: one per PowerBloc touching the item, like the game's battery icons */
-.bay-pips {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--control);
+  padding: var(--s-2);
   background: var(--bg);
-  flex: none;
-}
-
-.bay-pips i {
-  width: 6px;
-  height: 10px;
-  background: var(--border);
-}
-
-.bay-pips i.on {
-  background: var(--ok);
-}
-
-.bay-res-h {
-  margin: 16px 0 4px;
-}
-
-/* machine draw: short = orange with a sticker, all fed = green; the sentence keeps the numbers */
-.bay-fed {
-  margin: 0 0 10px;
-  font-size: 0.9rem;
-}
-
-.bay-fed .bay-dim {
-  font-size: inherit;
-}
-
-.bay-fed b {
-  color: var(--tone);
-}
-
-.bay-res-idle .sticker {
-  flex: none;
-}
-
-.bay-dim {
-  color: var(--muted);
-  font-size: 0.85em;
 }
 
 .bay-grid {
   position: relative;
   box-sizing: content-box;
-  --bay-cell: max(22px, min(52px, calc((100cqw - 4px) / var(--bw)), calc(72vh / var(--bh))));
-  border-radius: 6px;
-  background-color: #16181b;
+  margin-inline: auto;
+  /* the largest cell that fits the column and leaves the whole bay on one screen, 22 to 52px */
+  --bay-cell: max(22px, min(52px, calc((100cqw - 1px) / var(--bw)), calc((100vh - var(--bay-room)) / var(--bh))));
+  border-radius: 4px;
+  outline: 1px solid var(--gridline);
+  background-color: var(--floor);
   background-image:
-    linear-gradient(to right, #2b3035 1px, transparent 1px),
-    linear-gradient(to bottom, #2b3035 1px, transparent 1px);
+    linear-gradient(to right, var(--gridline) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--gridline) 1px, transparent 1px);
   background-size: var(--bay-cell) var(--bay-cell);
   user-select: none;
+}
+
+/* whole pixels keep the gridlines crisp */
+@supports (width: round(down, 1px, 1px)) {
+  .bay-grid {
+    --bay-cell: round(down, max(22px, min(52px, calc((100cqw - 1px) / var(--bw)), calc((100dvh - var(--bay-room)) / var(--bh)))), 1px);
+  }
 }
 
 .bay .bay-item {
@@ -461,6 +507,12 @@
   font-weight: 700;
   line-height: 1.1;
   cursor: grab;
+  /* a moved part settles into its new place; a proposal slides every part to where it would go */
+  transition: left var(--dur) var(--ease), top var(--dur) var(--ease), width var(--dur) var(--ease), height var(--dur) var(--ease), opacity var(--dur-fast) ease-out;
+}
+
+.bay-locked .bay-item {
+  transition-duration: var(--dur-slow), var(--dur-slow), var(--dur-slow), var(--dur-slow), var(--dur-fast);
 }
 
 /* Only an item that is picked up blocks page scrolling; elsewhere touches scroll the page. */
@@ -469,8 +521,10 @@
   touch-action: none;
 }
 
+/* placed parts stay readable while a search runs: locked, not "unavailable" */
 .bay .bay-item:disabled {
   opacity: 1;
+  text-decoration: none;
   cursor: default;
 }
 
@@ -523,12 +577,12 @@
   hyphens: none;
 }
 
-
 /* Fill = which part it is (see parts.ts). Charge is shown by the green outline and the +N badge, never by the fill. */
-.bay-item { --bay-fill: var(--part, #4a5560); }
+.bay-item {
+  --bay-fill: var(--part, #4a5560);
+}
 
-.bay .bay-item,
-.bay-swatch {
+.bay .bay-item {
   background: var(--bay-fill);
 }
 
@@ -560,6 +614,7 @@
   pointer-events: none;
 }
 
+/* pointed at from the results list */
 .bay .bay-item.bay-hint {
   outline: 2px dashed var(--bay-sel);
   outline-offset: -1px;
@@ -592,47 +647,6 @@
   background: repeating-linear-gradient(45deg, var(--danger) 0 4px, color-mix(in srgb, var(--danger) 30%, var(--bg)) 4px 8px);
 }
 
-.bay-status {
-  min-height: 1.5em;
-  margin: 6px 0;
-}
-
-.bay-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-  list-style: none;
-  padding: 0;
-  font-size: 0.9rem;
-}
-
-.bay-legend li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.bay-swatch {
-  display: inline-block;
-  width: 14px;
-  height: 14px;
-  border: 1px solid var(--text);
-  vertical-align: middle;
-  flex: none;
-}
-
-.bay .disclosure fieldset {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  margin: 8px 0 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-
-
-
 /* thin tiles: the badge follows the label instead of covering it */
 .bay .bay-item.bay-small .bay-gain {
   position: static;
@@ -650,8 +664,6 @@
 .bay-item.bay-small.bay-charged {
   white-space: nowrap;
 }
-.bay-res-kj small { font-weight: 400; opacity: 0.8; }
-.bay-short { color: var(--warn); }
 
 /* empty bay: say what to do inside the grid, where the eye already is; taps pass through to the grid */
 .bay-empty {
@@ -659,9 +671,9 @@
   inset: 0;
   display: grid;
   place-content: center;
-  gap: 4px;
+  gap: var(--s-1);
   margin: 0;
-  padding: 16px;
+  padding: var(--s-4);
   text-align: center;
   pointer-events: none;
 }
@@ -670,58 +682,353 @@
   max-width: 28ch;
   margin-inline: auto;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
 }
 
-.bay-example,
-.bay-proposal {
-  border-radius: var(--radius);
+/* under the board: the selected part and what can be done to it, then the status line and the key */
+.bay-strip {
+  border-top: 1px solid var(--border);
 }
 
-/* phones: search takes its own row and the one primary action spans the width, right above the parts */
-@media (max-width: 640px) {
-  .bay-search {
-    flex: 1 1 100%;
-  }
-
-  .bay-top-end {
-    flex: 1 1 100%;
-  }
-
-  .bay-check {
-    min-height: 44px;
-  }
-
-  .bay-top-end > button:last-child {
-    flex: 1 1 100%;
-  }
-}
-
-.bay-progress {
+.bay-selpanel {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
+  gap: var(--s-1) var(--s-3);
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: var(--s-1) var(--s-3);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
 }
 
-.bay-progress progress {
-  flex: 1 1 10rem;
-  max-width: 16rem;
+.bay-sel-name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  min-width: 0;
 }
 
-.bay-note {
-  margin: 12px 0 0;
+.bay-sel-name .swatch {
+  align-self: center;
+  box-shadow: 0 0 0 2px var(--bay-sel);
 }
 
-.bay-note:empty {
+.bay-strip-actions {
+  display: flex;
+  gap: var(--s-2);
+  margin-left: auto;
+}
+
+.bay-strip-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface);
+}
+
+.bay-strip-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-1) var(--s-4);
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: var(--s-1) var(--s-3);
+}
+
+.bay-status {
+  flex: 1 1 16rem;
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.35;
+}
+
+.bay-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.bay-key li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bay-key-charged,
+.bay-key-never {
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border-radius: 3px;
+  background: var(--surface-2);
+}
+
+.bay-key-charged {
+  box-shadow: inset 0 0 0 2px var(--ok);
+}
+
+.bay-key-never {
+  border: 1px dashed var(--muted);
+}
+
+.bay .bay-link {
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ---------- results ---------- */
+.bay-res-head {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.bay-res-head p {
   margin: 0;
 }
 
-/* placed parts stay readable while a search runs: locked, not "unavailable" */
-.bay .bay-item:disabled {
+.bay-res-total .big-num {
+  color: var(--ok);
+}
+
+/* the total, split by part: the same colours as on the bay */
+.bay-res-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.bay-res-bar span {
+  flex-basis: 0;
+  background: var(--part);
+  transition: background-color var(--dur-fast) ease-out;
+}
+
+.bay-res-bar span.on {
+  background: var(--bay-sel);
+}
+
+/* machine draw: short = orange with a sticker, all fed = green; the sentence keeps the numbers */
+.bay-fed {
+  display: grid;
+  gap: 6px;
+  padding-top: var(--s-2);
+  border-top: 1px solid var(--border);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.bay-fed b {
+  color: var(--tone);
+}
+
+.bay-res-list .row {
+  gap: 6px;
+  padding-inline: 10px;
+  font-size: 0.875rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.bay-res-list .row:disabled {
+  opacity: 1;
   text-decoration: none;
 }
 
-.bay-idea-hint {
-  margin: 4px 0 0;
+.bay-res-list .row.on {
+  background: var(--surface-2);
+}
+
+.bay-res-list .row.on .bay-res-name {
+  font-weight: 700;
+}
+
+.bay-res-list .row.on .swatch {
+  box-shadow: 0 0 0 2px var(--bay-sel);
+}
+
+.bay-res-name {
+  overflow-wrap: anywhere;
+}
+
+.bay-res-kj {
+  font-weight: 700;
+  color: var(--ok);
+}
+
+.bay-res-kj small {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.bay-res-kj .bay-short,
+.bay-short {
+  color: var(--warn);
+}
+
+.bay-res-idle .sticker {
+  flex: none;
+}
+
+.bay-res-ideas .row {
+  flex-wrap: wrap;
+}
+
+.bay-res-none {
+  margin: 0;
+  padding: var(--s-3);
+}
+
+/* battery pips: one per PowerBloc touching the item, like the game's battery icons */
+.bay-pips {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--control);
+  border-radius: 3px;
+  background: var(--bg);
+  flex: none;
+}
+
+.bay-pips i {
+  width: 5px;
+  height: 10px;
+  border-radius: 1px;
+  background: var(--border);
+}
+
+.bay-pips i.on {
+  background: var(--ok);
+}
+
+.bay-res-sec {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+  padding: var(--s-3);
+  border-top: 1px solid var(--border);
+}
+
+.bay-res-sec > * {
+  margin: 0;
+}
+
+.bay-res-sec > .rows {
+  justify-self: stretch;
+  margin-inline: calc(-1 * var(--s-3));
+  border-block: 1px solid var(--border);
+}
+
+.bay-dim {
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+.bay-reset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  margin: var(--s-2) 0 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+/* ---------- phone action bar ---------- */
+.bay-ab-say b {
+  color: var(--ok);
+  font-size: var(--text-xl);
+  line-height: 1;
+}
+
+.bay-ab-btns {
+  display: flex;
+  gap: var(--s-2);
+}
+
+.bay-ab-btns button {
+  min-height: 44px;
+  padding-inline: var(--s-4);
+}
+
+/* fine pointers get denser rows; touch keeps 44px */
+@media (min-width: 641px) and (pointer: fine) {
+  .bay-res-list .row {
+    min-height: 36px;
+    padding-block: 6px;
+  }
+}
+
+@media (pointer: coarse) {
+  .bay .kbd {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  /* the lit button lives in the action bar */
+  .bay-bar-end > button {
+    display: none;
+  }
+
+  .bay-bar.is-proposal .bay-bar-end {
+    display: none;
+  }
+
+  .bay-per {
+    display: none;
+  }
+
+  .bay-size-face,
+  .bay-check,
+  .bay-find input,
+  .bay-custom > summary,
+  .bay-strip-actions button,
+  .bay-example-btns button,
+  .bay-reset button,
+  .bay-res-sec > button,
+  .bay-custom button,
+  .bay-bar .seg > button {
+    min-height: 44px;
+  }
+
+  .bay-strip-actions {
+    flex: 1 1 100%;
+  }
+
+  .bay-strip-actions button {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bay .bay-item {
+    transition: opacity var(--dur-fast) ease-out;
+  }
+
+  .bay-tick {
+    animation: none;
+  }
+
+  .bay-custom > summary .icon {
+    transition: none;
+  }
 }

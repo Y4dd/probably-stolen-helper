@@ -1,26 +1,22 @@
-/* Header "Load my save" panel: a .win that drops onto its own full-width row under the header controls. */
-.save-loader {
-  flex-basis: 100%;
-  margin-top: 8px;
-}
-
-/* open: the toggle reads as pressed */
-.save-loader-toggle[aria-expanded='true'] {
-  background: var(--select);
-  border-color: var(--select);
-}
-
-/* Tonight: the hero already offers loading, so the header copy is a quiet text button */
-.save-loader-toggle.is-quiet:not([aria-expanded='true']) {
-  background: transparent;
-  border-color: transparent;
-  color: var(--muted);
-  font-weight: 600;
-}
-
-.save-loader-toggle.is-quiet:not([aria-expanded='true']):hover {
+/* The "Load my save" dialog: a window, centred over a dimmed page. Its status block and button live in the side panel (index.css). */
+dialog.save-loader {
+  width: min(34rem, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 0;
+  overflow-y: auto;
   color: var(--text);
-  border-color: var(--control);
+  box-shadow: var(--shadow-win), 0 24px 64px rgb(0 0 0 / 0.55);
+}
+
+dialog.save-loader::backdrop {
+  background: rgb(10 12 14 / 0.65);
+}
+
+.save-loader > .win-title {
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 
 .save-loader-title {

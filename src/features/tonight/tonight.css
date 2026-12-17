@@ -1,317 +1,255 @@
-/* Tonight: one loud verdict window (title bar filled in the verdict's colour), then summary windows in a fixed
-   order (power, buying, bay, inventory, modules). Each window's title bar is tinted by its tone and its key number is a big Barlow figure in that tone:
-   green good, orange soon, red tonight, teal neutral or unknown. The global .tone-* classes set --tone. */
-.tonight {
-  display: grid;
-  gap: calc(var(--cell) * 2);
-}
+/* Tonight: the night's verdict, four link rows in a fixed order (power, buying, inventory, modules) and a small
+   picture of the player's own bay beside them. Layout, verdict, rows, meter and empty state are the shared
+   primitives (src/index.css); this file only styles what sits inside them. The global .tone-* classes set --tone. */
 
-/* verdict: the loudest thing on screen */
-.tonight-verdict {
-  box-shadow: inset 0 0 0 2px var(--tone), 0 8px 24px rgb(0 0 0 / 0.4);
-}
-
-.tonight-verdict .win-title {
-  background: var(--tone);
-  color: var(--ink);
-}
-
-.tonight-verdict .win-body {
-  padding: calc(var(--cell) * 2.5) calc(var(--cell) * 3) calc(var(--cell) * 3);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--tone) 14%, var(--surface)), var(--surface));
-}
-
-.tonight-verdict h3 {
+/* a title bar that holds a real heading plus its figure */
+.tonight .win-title h3 {
   margin: 0;
-  max-width: 28ch;
-  color: var(--tone);
-  /* Barlow, not Pixelify: the verdict carries nights and machine names, and Pixelify's 2 reads as an 8 */
-  font: 700 clamp(1.75rem, 1.2rem + 2.2vw, 2.9rem)/1.05 var(--font);
-  letter-spacing: -0.01em;
-  text-wrap: balance;
+  font: inherit;
+  letter-spacing: inherit;
 }
 
-/* teal is kept for the title bar and the button, so the call to action stands out */
-.tonight-verdict.tone-info h3 {
-  color: var(--text);
-}
-
-.tonight-stickers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--cell);
-  margin: calc(var(--cell) * 1.75) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tonight-stickers .sticker {
-  font-size: 0.85rem;
-  padding: 2px 9px;
-}
-
-.tonight-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--cell) calc(var(--cell) * 2);
-  margin-top: calc(var(--cell) * 2.5);
-}
-
-.tonight-actions p {
-  margin: 0;
-  flex: 1 1 30ch;
-}
-
+/* verdict actions: the lit link and, with no save, the loader button */
 .tonight .tonight-go {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 18px;
-  font-size: 1rem;
-  text-decoration: none;
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: 6px 16px;
 }
 
-/* global :where(a) colour wins over a.primary, so set the ink here */
-.tonight a.primary {
-  color: var(--ink);
+.tonight .verdict-actions .fine {
+  flex: 1 1 28ch;
 }
 
-/* save strip along the bottom of the verdict window */
-.tonight-save {
+/* ---------- Your night: one link per row ---------- */
+.tonight-row {
+  min-height: 60px;
+  padding: var(--s-2) var(--s-3) var(--s-2) var(--s-4);
+  outline-offset: -2px; /* the window clips anything outside it */
+}
+
+.rows > :last-child > .tonight-row {
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+/* the tool's own icon (the same one as in the side panel), on a small plate that takes the row's tone */
+.tonight-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--tone, var(--muted)) 14%, var(--surface-2));
+  color: var(--tone, var(--muted));
+  transition: background-color var(--dur-fast) ease-out;
+}
+
+.tonight-row:hover .tonight-icon {
+  background: color-mix(in srgb, var(--tone, var(--muted)) 24%, var(--surface-2));
+}
+
+.tonight-row .row-main {
+  display: grid;
+  gap: 1px;
+}
+
+.tonight-name {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--cell) calc(var(--cell) * 2);
-  padding: var(--cell) calc(var(--cell) * 3);
-  border-top: 1px solid var(--border);
-  background: color-mix(in srgb, var(--tone) 8%, var(--surface));
+  gap: 2px var(--s-2);
+  font-weight: 600;
+  line-height: 1.3;
 }
 
-.tonight-save p {
-  margin: 0;
-  min-width: 0;
+.tonight-facts {
+  display: grid;
   overflow-wrap: anywhere;
-  color: var(--muted);
 }
 
-.tonight-save strong {
+/* names inside the fine print step up to the text colour; a generator answer takes its own tone */
+.tonight-facts b {
+  color: var(--tone, var(--text));
+  font-weight: 600;
+}
+
+.tonight-facts b:not([class]) {
   color: var(--text);
 }
 
-/* summary windows share one row height; each card's step sits on its bottom edge */
-.tonight-cards {
+.tonight-row .row-end {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: calc(var(--cell) * 2);
-}
-
-.tonight-cards > div {
-  display: grid;
-}
-
-.tonight-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-}
-
-.tonight-card .win-title {
-  background: color-mix(in srgb, var(--tone) 22%, var(--titlebar));
-}
-
-.tonight-card .win-title a {
-  color: var(--text);
-  text-decoration: none;
-}
-
-/* the whole card is the link, a big thumb target; the step inside stays its own link to the same tab */
-.tonight-card .win-title a::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-
-.tonight-card:has(.win-title a:hover) .win-title {
-  background: color-mix(in srgb, var(--tone) 34%, var(--titlebar));
-}
-
-.tonight-card .win-title a:focus-visible {
-  outline: none;
-}
-
-.tonight-card:has(.win-title a:focus-visible) {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.tonight-card .win-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  padding: 10px 12px 12px;
+  justify-items: end;
 }
 
 .tonight-fig {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 2px 8px;
-  margin: 0 0 10px;
+  display: block;
+  color: var(--tone, var(--text));
+  font: 700 var(--text-xl) / 1.1 var(--font);
 }
 
-.tonight-fig .big-num {
-  color: var(--tone);
-  margin: 0;
-}
-
-.tonight-unit {
-  flex: 1 1 14ch;
-  line-height: 1.25;
-  color: var(--muted);
-}
-
-.tonight-unit b {
-  color: var(--text);
-}
-
-.tonight-card p {
-  margin: 0;
-}
-
-/* the bay's name under its figure */
-.tonight-card .tonight-fine {
-  margin: -4px 0 6px;
-  font-size: 0.85rem;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
-/* a plain status where there is nothing to count yet */
-.tonight-status {
-  color: var(--muted);
-}
-
+/* no figure yet: the row shows its next step instead */
 .tonight-step {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 32px;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.tonight-step:hover {
-  text-decoration: underline;
-}
-
-.tonight-card .tonight-step {
-  position: relative;
-  z-index: 1;
-  align-self: flex-start;
-  margin-top: auto;
-  padding-top: 6px;
+  color: var(--link);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .tonight-arrow {
   flex: none;
+  color: var(--muted);
+  transition: transform var(--dur) var(--ease), color var(--dur-fast) ease-out;
+}
+
+/* the arrow leans toward where the row goes */
+.tonight-row:hover .tonight-arrow,
+.tonight-row:focus-visible .tonight-arrow {
+  color: var(--text);
+  transform: translateX(3px);
+}
+
+/* ---------- Machine Bay picture ---------- */
+.tonight-bay-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  outline-offset: -2px;
+}
+
+.tonight-bay-svg {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: auto;
+  padding: var(--s-3);
+  background: var(--floor);
+}
+
+.tonight-bay-lines {
+  stroke: var(--gridline);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+  fill: none;
+}
+
+.tonight-bay-lines path {
+  vector-effect: non-scaling-stroke;
+}
+
+/* parts that never take a charge step back, so the PowerBlocs and what they feed read first */
+.tonight-part.is-other {
+  opacity: 0.5;
+}
+
+/* the lit top edge every bay part has */
+.tonight-part-lit {
+  fill: rgb(255 255 255 / 0.22);
+}
+
+/* charged: the Bay's green edge, with a dark hairline inside so it holds on bright parts */
+.tonight-part-ring {
+  fill: none;
+  stroke: var(--ok);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.tonight-bay-cap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: var(--s-2) var(--s-3);
+  border-top: 1px solid var(--gridline);
+  border-bottom: 1px solid var(--border);
+  transition: background-color var(--dur-fast) ease-out;
+}
+
+.tonight-bay-link:hover .tonight-bay-cap {
+  background: var(--surface-2);
+}
+
+.tonight-bay-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.tonight-bay-cap .icon {
+  transition: transform var(--dur) var(--ease);
+}
+
+.tonight-bay-link:hover .tonight-bay-cap .icon,
+.tonight-bay-link:focus-visible .tonight-bay-cap .icon {
+  transform: translateX(3px);
+}
+
+.tonight-bay-info {
+  display: grid;
+  gap: var(--s-2);
+  padding: 10px var(--s-3) var(--s-3);
+}
+
+.tonight-bay-info:empty {
+  display: none;
+}
+
+.tonight-bay-info p {
+  margin: 0;
+}
+
+.tonight-bay-info .sticker {
+  margin-right: 4px;
+  vertical-align: 1px;
+}
+
+@media (max-width: 959px) {
+  /* one column: the picture stays a glance, not a second page */
+  .tonight-bay-svg {
+    max-height: 320px;
+  }
+}
+
+@media (max-width: 640px) {
+  .tonight-row {
+    padding-left: var(--s-3);
+  }
+
+  .tonight-bay-svg {
+    max-height: 280px;
+  }
+
+  .tonight-row .row-end {
+    max-width: 42%;
+    white-space: normal;
+  }
 }
 
 /* thumbs need 44px targets */
 @media (pointer: coarse) {
-  .tonight-step,
-  .tonight .tonight-go,
-  .tonight-save button {
+  .tonight .tonight-go {
     min-height: 44px;
   }
 }
 
-/* bay kJ against the machines' draw */
-.tonight-scale p {
-  margin: 0;
-  color: var(--muted);
-}
-
-.tonight-scale b {
-  color: var(--tone);
-}
-
-.tonight-bar {
-  height: 8px;
-  margin: 0 0 6px;
-  border-radius: 99px;
-  background: var(--bg);
-  overflow: hidden;
-}
-
-.tonight-bar span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--tone);
-}
-
-/* shopping rows: name, then the amount short in orange */
-.tonight-rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tonight-rows li {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--cell);
-  padding: 4px 0;
-  border-top: 1px solid var(--border);
-}
-
-.tonight-rows span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.tonight-rows b {
-  color: var(--warn);
-  white-space: nowrap;
-}
-
-/* fact rows: name left, value right, red when it is tonight */
-.tonight-facts {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  margin: 0;
-}
-
-.tonight-facts dt,
-.tonight-facts dd {
-  padding: 4px 0;
-  border-top: 1px solid var(--border);
-}
-
-.tonight-facts dt {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: var(--muted);
-}
-
-.tonight-facts dd {
-  margin: 0;
-  padding-left: calc(var(--cell) * 1.5);
-  font-weight: 700;
-  text-align: right;
-  white-space: nowrap;
-}
-
-.tonight-facts dd.danger { color: var(--danger); }
-.tonight-facts dd.ok { color: var(--ok); }
-
-@media (max-width: 640px) {
-  .tonight-verdict .win-body {
-    padding: calc(var(--cell) * 2);
+@media (prefers-reduced-motion: reduce) {
+  .tonight-arrow,
+  .tonight-bay-cap .icon {
+    transition: none;
   }
-  .tonight-save {
-    padding: var(--cell) calc(var(--cell) * 2);
+
+  .tonight-row:hover .tonight-arrow,
+  .tonight-row:focus-visible .tonight-arrow,
+  .tonight-bay-link:hover .tonight-bay-cap .icon,
+  .tonight-bay-link:focus-visible .tonight-bay-cap .icon {
+    transform: none;
   }
 }

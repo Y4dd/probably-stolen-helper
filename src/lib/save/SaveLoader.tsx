@@ -3,15 +3,16 @@ import { STORE_KEY } from '../../features/bay/model'
 import { parseSave, SaveError, type ParsedSave } from './parse'
 import { INVENTORY_KEY, MODULES_KEY, SAVE_FOLDER, SHOP_KEY, SPARES_KEY, toShop, nextBayStore, nextInventory, nextModules, readSaveRecord, SAVE_KEY, toPieces, undo, write, type SaveRecord, type Snapshot } from './apply'
 import { OPEN_EVENT } from './open'
+import { ago } from '../../features/tonight/summary'
+import { Icon } from '../Icon'
 import './save.css'
 
 
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
 
-// One "Load my save" control for the whole app. Parses once, then writes to the tabs' own keys;
-// onChange lets the shell remount the current tab so it reads the new values.
-export function SaveLoader({ onChange, quiet = false }: { onChange: () => void; quiet?: boolean }) {
-  const [open, setOpen] = useState(false)
+// One "Load my save" control for the whole app: the save status at the foot of the side panel, and the dialog it opens.
+// Parses once, then writes to the tabs' own keys; onChange lets the shell remount the current tab so it reads the new values.
+export function SaveLoader({ onChange }: { onChange: () => void }) {
   const [save, setSave] = useState<{ file: string; data: ParsedSave } | null>(null)
   const [error, setError] = useState('')
   const [bayIndex, setBayIndex] = useState(0)
@@ -20,24 +21,22 @@ export function SaveLoader({ onChange, quiet = false }: { onChange: () => void; 
   const [copied, setCopied] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const chooseRef = useRef<HTMLButtonElement>(null)
-  const toggleRef = useRef<HTMLButtonElement>(null)
-  const panelId = useId()
+  const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const pathId = useId()
 
-  const [focusAsk, setFocusAsk] = useState(0)
+  // A modal dialog: loading a save rewrites several tools at once, so it gets the player's whole attention.
+  // The browser handles Escape, the focus trap, and returning focus to whatever opened it (panel button or a page's own).
+  const show = () => {
+    const d = dialogRef.current
+    if (!d || d.open) return
+    d.showModal()
+    chooseRef.current?.focus()
+  }
   useEffect(() => {
-    const show = () => {
-      setOpen(true)
-      setFocusAsk((n) => n + 1)
-    }
     window.addEventListener(OPEN_EVENT, show)
     return () => window.removeEventListener(OPEN_EVENT, show)
   }, [])
-  // after the panel is shown, so the button is focusable
-  useEffect(() => {
-    if (focusAsk) chooseRef.current?.focus()
-  }, [focusAsk])
 
   async function pick(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -132,23 +131,24 @@ export function SaveLoader({ onChange, quiet = false }: { onChange: () => void; 
   const machines = (data?.machines ?? []).filter((m): m is typeof m & { machineId: string } => !!m.machineId)
   const bay = data?.bays[bayIndex]
   const bayLabel = (b: NonNullable<typeof bay>) => `${b.name} (${b.w} x ${b.h}, ${plural(b.items.length, 'item')})`
-  // focus goes back to the header button, not to the now-hidden panel
-  const close = () => {
-    setOpen(false)
-    toggleRef.current?.focus()
-  }
+  const close = () => dialogRef.current?.close()
   return (
     <>
       {/* app chrome, not the page's primary action: slate, so each tool keeps its one teal button */}
-      <button ref={toggleRef} type="button" className={quiet ? 'save-loader-toggle is-quiet' : 'save-loader-toggle'} aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
-        {label}
-      </button>
-      <section
-        id={panelId}
+      <div className="save-status">
+        <p className="save-status-file">
+          {loaded ? <><b>{loaded.fileName}</b> loaded {ago(loaded.at, Date.now())}</> : 'No save loaded'}
+        </p>
+        <button type="button" className="save-loader-toggle" aria-haspopup="dialog" title={label} onClick={show}>
+          <Icon name="save" />
+          <span className="save-loader-label">{label}</span>
+        </button>
+      </div>
+      <dialog
+        ref={dialogRef}
         className="save-loader win"
-        hidden={!open}
         aria-labelledby={titleId}
-        onKeyDown={(e) => { if (e.key === 'Escape' && !(e.target instanceof HTMLSelectElement)) close() }}
+        onClick={(e) => { if (e.target === e.currentTarget) close() /* a click on the backdrop */ }}
       >
         <div className="win-title">
           <span id={titleId} className="save-loader-title">{label}</span>
@@ -220,7 +220,7 @@ export function SaveLoader({ onChange, quiet = false }: { onChange: () => void; 
           </>}
         </p>
         </div>
-      </section>
+      </dialog>
     </>
   )
 }

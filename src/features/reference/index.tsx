@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import type { CSSProperties, KeyboardEvent } from 'react'
+import { Icon } from '../../lib/Icon'
 import { useLocalStorage } from '../../lib/useLocalStorage'
 import { CATEGORIES, ENTRIES, SOURCES, STAT_KEYS, STAT_LABELS } from './data'
-import type { Category, Entry, SourceKey, Stat, StatKey } from './data'
+import type { Entry, SourceKey, Stat, StatKey } from './data'
 import {
   applyOverrides,
   CATEGORY_COLOR,
@@ -15,19 +16,54 @@ import {
   queryFromHash,
   searchGuides,
   TYPES,
+  typeOfFilter,
 } from './search'
-import type { Overrides } from './search'
+import type { Overrides, TypeName } from './search'
 import './reference.css'
 
-// The inline stat row on the card face; only energy given is coloured (green), prices stay in text colour.
-const ROW_STATS: StatKey[] = ['footprint', 'cost', 'power']
-const FIGURE_TONE: Partial<Record<StatKey, string>> = { power: 'tone-ok' }
-const SHAPE_PX = 7
+// The table's columns. Only energy is coloured (green); prices stay in text colour.
+const COLS: StatKey[] = ['footprint', 'cost', 'power']
+// The detail card says "Does" where the editor and the data say "Produces / does".
+const PROP_LABELS: Record<StatKey, string> = { ...STAT_LABELS, output: 'Does' }
 
-const colorStyle = (color: string) => ({ '--cat': color }) as CSSProperties
+const colorStyle = (color: string) => ({ '--cat': color, '--swatch': color }) as CSSProperties
 // "Bloxodes wiki: Machines (...)" reads as "Bloxodes wiki" on the card; the full title is the link's tooltip.
 const sourceName = (k: SourceKey) => SOURCES[k].title.split(':')[0]
 const sourcedValue = (id: string, k: StatKey) => ENTRIES.find((e) => e.id === id)?.stats[k]?.value
+
+// The detail card sits beside the list from 960px (the shared .split breakpoint); below that it opens under its row.
+const WIDE = '(min-width: 960px)'
+const onWide = (cb: () => void) => {
+  const m = window.matchMedia(WIDE)
+  m.addEventListener('change', cb)
+  return () => m.removeEventListener('change', cb)
+}
+const useWide = () => useSyncExternalStore(onWide, () => window.matchMedia(WIDE).matches)
+
+/** A value's leading figure and the rest: "8 kJ per smelt" -> ["8 kJ", " per smelt"], "2 x 2 each" -> ["2 × 2", " each"]. */
+function figure(k: StatKey, value: string): [string, string] | null {
+  if (k !== 'footprint') return leadFigure(value)
+  const m = /^(\d+)\s*x\s*(\d+)(.*)$/i.exec(value)
+  return m ? [`${m[1]} × ${m[2]}`, m[3]] : null
+}
+
+const CLOSED = '-' // the player shut the open card (lists under 960px only)
+
+/**
+ * Which entry shows its card. The player's pick if it is still listed, else the entry the search names
+ * (the app search links here by name). Beside the list there is always one: the top hit.
+ * Under its row a card opens by itself only when the search leaves a single hit.
+ */
+function pickEntry(shown: Entry[], sel: string, query: string, wide: boolean): Entry | null {
+  if (sel === CLOSED && !wide) return null
+  const q = query.trim().toLowerCase()
+  return (
+    shown.find((e) => e.id === sel) ??
+    (q ? shown.find((e) => e.name.toLowerCase() === q) : undefined) ??
+    (wide || (q && shown.length === 1) ? shown[0] : undefined) ??
+    null
+  )
+}
 
 function Tags({ stat, was }: { stat: Stat; was?: string }) {
   if (stat.edited)
@@ -53,48 +89,37 @@ function Tags({ stat, was }: { stat: Stat; was?: string }) {
 }
 
 // A tiny drawing of the footprint in inventory cells, like the Bay's part chips.
-function Shape({ value }: { value: string }) {
+function Shape({ value, px }: { value: string; px: number }) {
   const fp = parseFootprint(value)
   if (!fp) return null
   return (
     <span
       className="ref-shape"
-      style={{ width: fp.w * SHAPE_PX + 1, height: fp.h * SHAPE_PX + 1, '--px': `${SHAPE_PX}px` } as CSSProperties}
+      style={{ width: fp.w * px + 1, height: fp.h * px + 1, '--px': `${px}px` } as CSSProperties}
       aria-hidden="true"
     />
   )
 }
 
-function StatValue({ k, stat }: { k: StatKey; stat: Stat }) {
-  const value = k === 'footprint' ? stat.value.replace(/^(\d+)\s*x\s*(\d+)/i, '$1 × $2') : stat.value
-  const lead = k === 'footprint' ? null : leadFigure(value)
+function Value({ k, stat }: { k: StatKey; stat: Stat }) {
+  const f = figure(k, stat.value)
+  if (!f) return <span className="ref-text">{stat.value}</span>
   return (
     <>
-      {k === 'footprint' && <Shape value={stat.value} />}
-      <span>
-        {lead ? (
-          <>
-            <b className={`ref-fig ${FIGURE_TONE[k] ?? ''}`}>{lead[0]}</b>
-            {lead[1]}
-          </>
-        ) : (
-          <span className={k === 'footprint' ? 'ref-fig' : undefined}>{value}</span>
-        )}
-      </span>
+      <b className={`ref-fig${k === 'power' && f[0].includes('kJ') ? ' tone-ok' : ''}`}>{f[0]}</b>
+      {f[1] && <span className="ref-rest">{f[1]}</span>}
     </>
   )
 }
 
-function Card({
+function Detail({
   entry,
-  showCategory,
   overrides,
   setOverrides,
   onReset,
   undo,
 }: {
   entry: Entry
-  showCategory: boolean
   overrides: Overrides
   setOverrides: (fn: (o: Overrides) => Overrides) => void
   onReset: (entry: Entry) => void
@@ -137,190 +162,166 @@ function Card({
     close()
   }
 
-  const row = ROW_STATS.filter((k) => entry.stats[k])
-  const { output, obtain } = entry.stats
-  const noted = STAT_KEYS.filter((k) => entry.stats[k]?.note && !entry.stats[k]!.edited)
-  const tags = (k: StatKey) => <Tags stat={entry.stats[k]!} was={sourcedValue(entry.id, k)} />
+  const listed = STAT_KEYS.filter((k) => entry.stats[k])
+  const noted = listed.some((k) => entry.stats[k]!.note && !entry.stats[k]!.edited)
 
   return (
-    <li className="win ref-card" style={colorStyle(entryColor(entry))}>
-      <div className="win-title ref-card-title">
-        <span className="ref-swatch" aria-hidden="true" />
-        <h4>{entry.name}</h4>
-        {showCategory && <span className="ref-card-cat">{entry.category}</span>}
-      </div>
-      <div className="win-body ref-card-body">
-        <p className="ref-desc">{entry.description}</p>
-        {row.length > 0 && (
-          <dl className="ref-stats">
-            {row.map((k) => (
-              <div key={k} className={`ref-stat ref-stat-${k}`}>
-                <dt>{STAT_LABELS[k]}</dt>
-                <dd>
-                  <StatValue k={k} stat={entry.stats[k]!} />
-                  {tags(k)}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        )}
-        {output && (
-          <p className="ref-does">
-            <span className="ref-label">Does</span> {output.value}
-            {tags('output')}
-          </p>
-        )}
-        <details className="ref-more">
-          <summary>Notes and corrections</summary>
-          {draft ? (
-            <form
-              className="ref-edit"
-              onSubmit={(e) => {
-                e.preventDefault()
-                save()
-              }}
-              onKeyDown={(e) => e.key === 'Escape' && close()}
-            >
-              {STAT_KEYS.map((k, i) => (
-                <label key={k}>
-                  {STAT_LABELS[k]}
-                  <input autoFocus={i === 0} value={draft[k]} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} />
-                </label>
-              ))}
-              <p className="ref-muted">Leave a field blank to use the sourced value. Saved in this browser only.</p>
-              <div className="ref-actions">
-                <button type="submit">Save</button>
-                <button type="button" onClick={close}>
-                  Cancel
-                </button>
-              </div>
-            </form>
-          ) : (
-            <>
-              {noted.length > 0 ? (
-                <ul className="ref-notes">
-                  {noted.map((k) => (
-                    <li key={k}>
-                      <b>{STAT_LABELS[k]}:</b> {entry.stats[k]!.note}
-                    </li>
+    <div className="ref-d">
+      <p className="ref-desc">{entry.description}</p>
+      {draft ? (
+        <form
+          className="ref-edit"
+          onSubmit={(e) => {
+            e.preventDefault()
+            save()
+          }}
+          onKeyDown={(e) => e.key === 'Escape' && close()}
+        >
+          {STAT_KEYS.map((k, i) => (
+            <label key={k} className="field">
+              <span>{STAT_LABELS[k]}</span>
+              <input autoFocus={i === 0} value={draft[k]} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} />
+            </label>
+          ))}
+          <p className="fine">Leave a field blank to use the sourced value. Saved in this browser only.</p>
+          <div className="ref-actions">
+            <button type="submit">Save</button>
+            <button type="button" onClick={close}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <dl className="ref-props">
+            {listed.map((k) => {
+              const stat = entry.stats[k]!
+              return (
+                <div key={k} className="ref-prop">
+                  <dt>{PROP_LABELS[k]}</dt>
+                  <dd>
+                    <div className={`ref-val ref-val-${k}`}>
+                      {k === 'footprint' && <Shape value={stat.value} px={10} />}
+                      <span>
+                        <Value k={k} stat={stat} />
+                        <Tags stat={stat} was={sourcedValue(entry.id, k)} />
+                      </span>
+                    </div>
+                    {stat.note && !stat.edited && <p className="fine">{stat.note}</p>}
+                  </dd>
+                </div>
+              )
+            })}
+            <div className="ref-prop">
+              <dt>Sources</dt>
+              <dd>
+                <div className="ref-srcs">
+                  {srcKeys.map((s) => (
+                    <a key={s} href={SOURCES[s].url} target="_blank" rel="noreferrer" title={SOURCES[s].title}>
+                      {sourceName(s)}
+                    </a>
                   ))}
-                </ul>
-              ) : (
-                <p className="ref-muted ref-nonotes">Sources agree on every value here.</p>
-              )}
-              <div className="ref-actions">
-                <button
-                  type="button"
-                  onClick={startEdit}
-                  aria-label={`Correct values for ${entry.name}`}
-                  ref={(el) => {
-                    if (el && refocus.current) {
-                      refocus.current = false
-                      el.focus()
-                    }
-                  }}
-                >
-                  Correct a value
-                </button>
-                {hasEdits && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      refocus.current = true
-                      onReset(entry)
-                    }}
-                    aria-label={`Undo my edits to ${entry.name}`}
-                  >
-                    Use sourced values
-                  </button>
-                )}
-              </div>
-            </>
-          )}
-        </details>
-        {undo && (
-          <p className="ref-undo" role="status">
-            Sourced values restored.{' '}
+                </div>
+                {!noted && <p className="fine">Sources agree on every value here.</p>}
+              </dd>
+            </div>
+          </dl>
+          <div className="ref-actions">
             <button
               type="button"
-              className="ref-link"
-              onClick={() => {
-                refocus.current = true
-                undo()
+              onClick={startEdit}
+              aria-label={`Correct values for ${entry.name}`}
+              ref={(el) => {
+                if (el && refocus.current) {
+                  refocus.current = false
+                  el.focus()
+                }
               }}
             >
-              Undo
+              Correct a value
             </button>
-          </p>
-        )}
-        <p className="ref-foot">
-          {obtain && (
-            <>
-              <span className="ref-obtain" title="Where to get">
-                {obtain.value}
-                {tags('obtain')}
-              </span>
-              {' · '}
-            </>
-          )}
-          {srcKeys.map((s, i) => (
-            <span key={s}>
-              {i > 0 && ', '}
-              <a href={SOURCES[s].url} target="_blank" rel="noreferrer" title={SOURCES[s].title}>
-                {sourceName(s)}
-              </a>
-            </span>
-          ))}
+            {hasEdits && (
+              <button
+                type="button"
+                className="quiet"
+                onClick={() => {
+                  refocus.current = true
+                  onReset(entry)
+                }}
+                aria-label={`Undo my edits to ${entry.name}`}
+              >
+                Use sourced values
+              </button>
+            )}
+          </div>
+        </>
+      )}
+      {undo && (
+        <p className="ref-undo fine" role="status">
+          Sourced values restored.{' '}
+          <button
+            type="button"
+            className="ref-link"
+            onClick={() => {
+              refocus.current = true
+              undo()
+            }}
+          >
+            Undo
+          </button>
         </p>
-      </div>
-    </li>
+      )}
+    </div>
   )
 }
 
-// Item, vendor and salvage chips stand for a one-category Type; older saves may hold the Type name instead.
-const ONE_CAT_TYPE: Partial<Record<string, Category>> = { Items: 'Item', Vendors: 'Vendor', Salvage: 'Salvage' }
-const OTHER_CATS = CATEGORIES.filter((c) => !(MACHINE_CATEGORIES as readonly string[]).includes(c))
-const chipLabel = (v: string) => (v === 'Machines' ? 'machines' : v)
-
-function Chip({
-  value,
-  text,
-  n,
-  pressed,
-  cat,
-  onChange,
-}: {
-  value: string
-  text: string
-  n: number
-  pressed: boolean
-  cat?: Category
-  onChange: (v: string) => void
-}) {
+// One table cell; the label is read out, since the column heads are only drawn.
+function Cell({ k, stat }: { k: StatKey; stat?: Stat }) {
   return (
-    <button
-      type="button"
-      className={`chip ref-chip${n ? '' : ' is-empty'}`}
-      style={cat ? ({ '--chip': CATEGORY_COLOR[cat], '--chip-ink': 'var(--ink)' } as CSSProperties) : undefined}
-      aria-pressed={pressed}
-      onClick={() => onChange(value)}
-    >
-      {text} <span className="ref-chip-n">{n}</span>
-    </button>
+    <span className={`ref-c ref-c-${k}`} title={stat?.value}>
+      <span className="visually-hidden">{`${STAT_LABELS[k]}: ${stat ? '' : 'not listed'}`}</span>
+      {stat ? (
+        <>
+          {k === 'footprint' && (
+            <span className="ref-shape-box">
+              <Shape value={stat.value} px={4} />
+            </span>
+          )}
+          <span className="ref-c-v">
+            <Value k={k} stat={stat} />
+          </span>
+        </>
+      ) : (
+        <span className="ref-dash" aria-hidden="true">
+          –
+        </span>
+      )}
+    </span>
   )
 }
+
+const TYPE_OPTIONS: [TypeName | '', string][] = [
+  ['', ''],
+  ['Machines', 'Machines'],
+  ['Items', 'Item'],
+  ['Vendors', 'Vendor'],
+  ['Salvage', 'Salvage'],
+]
 
 const hashFor = (q: string) => (q ? `#reference?q=${encodeURIComponent(q)}` : '#reference')
 
 export default function Reference() {
   const [query, setQueryRaw] = useLocalStorage('reference:query', '')
-  // '' (all), a Type name, or one machine category; older saves hold a single category and still work.
+  // '' (all), a Type name, or one category; older saves hold either and still work.
   const [filter, setFilterRaw] = useLocalStorage('reference:category', '')
   const [overrides, setOverrides] = useLocalStorage<Overrides>('reference:overrides', {})
   // One-step undo for "Use sourced values", shown in that card and dropped on the next action.
   const [undo, setUndo] = useState<{ id: string; prev: Overrides } | null>(null)
+  const [sel, setSel] = useState('')
+  const wide = useWide()
   const setQuery = (q: string) => {
     setUndo(null)
+    setSel('')
     setQueryRaw(q)
   }
   const setFilter = (f: string) => {
@@ -328,8 +329,8 @@ export default function Reference() {
     setFilterRaw(f)
   }
 
-  // A deep link (#reference?q=...) beats whatever was stored, on mount and when the header search changes it later.
-  // The chip resets only for a new query, so a reload of our own synced hash keeps it.
+  // A deep link (#reference?q=...) beats whatever was stored, on mount and when the app search changes it later.
+  // The filter resets only for a new query, so a reload of our own synced hash keeps it.
   const queryRef = useRef(query)
   useEffect(() => {
     queryRef.current = query
@@ -340,6 +341,7 @@ export default function Reference() {
       if (q === null || q === queryRef.current) return
       setQueryRaw(q)
       setFilterRaw('')
+      setSel('')
     }
     apply()
     window.addEventListener('hashchange', apply)
@@ -360,14 +362,24 @@ export default function Reference() {
   const searching = query.trim() !== ''
   const groups = CATEGORIES.map((c) => [c, shown.filter((e) => e.category === c)] as const).filter(([, es]) => es.length)
   const guides = useMemo(() => searchGuides(query), [query])
-  const chipValue = ONE_CAT_TYPE[filter] ?? filter
-  // On phones the chips are one sideways-scrolling row: keep the pressed one in view, e.g. after a reload.
-  const chipsRef = useRef<HTMLDivElement>(null)
+  const type = typeOfFilter(filter)
+  const current = pickEntry(shown, sel, query, wide)
+
+  // The sticky head's height, for rows scrolled into view beneath it.
+  const rootRef = useRef<HTMLDivElement>(null)
+  const headRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const row = chipsRef.current
-    const on = row?.querySelector<HTMLElement>('[aria-pressed=true]')
-    if (row && on) row.scrollLeft = on.offsetLeft - row.clientWidth / 2 + on.offsetWidth / 2
-  }, [chipValue])
+    const head = headRef.current!
+    const ro = new ResizeObserver(() => rootRef.current?.style.setProperty('--ref-head', `${head.offsetHeight}px`))
+    ro.observe(head)
+    return () => ro.disconnect()
+  }, [])
+
+  // Keep the chosen row in view: after a search or a link here, and when another card closing moves it.
+  const currentId = current?.id
+  useEffect(() => {
+    if (currentId) rootRef.current?.querySelector(`[data-id="${currentId}"]`)?.scrollIntoView({ block: 'nearest' })
+  }, [currentId, query, wide])
 
   const reset = (entry: Entry) => {
     setUndo({ id: entry.id, prev: overrides })
@@ -387,11 +399,24 @@ export default function Reference() {
     setFilter('')
   }
 
-  const card = (e: Entry) => (
-    <Card
+  // Up, Down, Home and End walk the rows; beside the list the card follows.
+  const onKeys = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
+    if (!(e.target as HTMLElement).matches('.ref-row')) return
+    const rows = [...e.currentTarget.querySelectorAll<HTMLElement>('.ref-row')]
+    const i = rows.indexOf(e.target as HTMLElement)
+    const next = { ArrowDown: rows[i + 1], ArrowUp: rows[i - 1], Home: rows[0], End: rows[rows.length - 1] }[e.key]
+    if (!next) return
+    e.preventDefault()
+    next.focus()
+    if (wide) setSel(next.dataset.id!)
+  }
+
+  // key: the card holds a half-typed correction, which must never carry over to the next entry
+  const detail = (e: Entry) => (
+    <Detail
       key={e.id}
       entry={e}
-      showCategory={searching}
       overrides={overrides}
       setOverrides={saveOverrides}
       onReset={reset}
@@ -406,123 +431,214 @@ export default function Reference() {
     />
   )
 
+  const row = (e: Entry) => {
+    const on = current?.id === e.id
+    const stats = Object.values(e.stats)
+    return (
+      <li key={e.id} className={on && !wide ? 'is-open' : undefined} style={colorStyle(entryColor(e))}>
+        <button
+          type="button"
+          className="ref-row"
+          data-id={e.id}
+          aria-current={wide && on ? 'true' : undefined}
+          aria-expanded={wide ? undefined : on}
+          onClick={() => {
+            setUndo(null)
+            setSel(on && !wide ? CLOSED : e.id)
+          }}
+        >
+          <span className="ref-c ref-c-name">
+            <span className="swatch" aria-hidden="true" />
+            <span className="ref-name">{e.name}</span>
+            {stats.some((s) => s?.edited) ? (
+              <span className="sticker tone-info">your edit</span>
+            ) : (
+              stats.some((s) => s?.unverified) && <span className="sticker tone-unverified">unverified</span>
+            )}
+          </span>
+          <Cell k="footprint" stat={e.stats.footprint} />
+          <span className="ref-c-figs">
+            <Cell k="cost" stat={e.stats.cost} />
+            <Cell k="power" stat={e.stats.power} />
+          </span>
+          {!wide && (
+            <span className="ref-chev">
+              <Icon name="chevron" size={16} />
+            </span>
+          )}
+        </button>
+        {on && !wide && <div className="ref-inline">{detail(e)}</div>}
+      </li>
+    )
+  }
+
   const guideText = `${guides.length} recipe${guides.length === 1 ? '' : 's'} and how-tos in Chemicals`
+  const filterName = type === 'Machines' && filter !== 'Machines' ? filter : type.toLowerCase()
 
   return (
-    <div className="ref">
+    <div className="ref" ref={rootRef}>
       <h2 className="visually-hidden">Reference</h2>
-      <p className="page-lead">Machines, items, vendors and salvage from community guides, every value with its source.</p>
 
-      <section className="win ref-finder" aria-label="Search and filter">
-        <div className="win-body">
-          <input
-            type="search"
-            className="ref-search"
-            aria-label="Search the reference"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Try PowerBloc, dream cap, 3 x 3"
-          />
-          <div className="ref-chips" role="group" aria-label="Category" ref={chipsRef}>
-            <Chip value="" text="All" n={matching.length} pressed={!filter} onChange={setFilter} />
-            <Chip
-              value="Machines"
-              text="All machines"
-              n={count(TYPES.Machines)}
-              pressed={filter === 'Machines'}
-              onChange={setFilter}
-            />
-            {[...MACHINE_CATEGORIES, ...OTHER_CATS].map((c) => (
-              <Chip key={c} value={c} text={c} n={count([c])} cat={c} pressed={chipValue === c} onChange={setFilter} />
-            ))}
+      <div className={wide && current ? 'split ref-split' : undefined}>
+        <section className={`win is-open ref-list${wide ? '' : ' is-inline'}`} aria-label="Entries">
+          <div className="ref-head" ref={headRef}>
+            <div className="win-title">
+              <span>Entries</span>
+              <span className="win-meta ref-count">
+                <span role="status">
+                  {shown.length === 0 && guides.length > 0 ? (
+                    guideText
+                  ) : (
+                    <>
+                      <b>{shown.length}</b>
+                      {shown.length === ENTRIES.length ? 'in all' : `of ${ENTRIES.length}`}
+                      {guides.length > 0 && <span className="ref-count-guides">{` · ${guideText}`}</span>}
+                    </>
+                  )}
+                </span>
+                {(query || filter) && (
+                  <button type="button" className="ref-link" onClick={clear}>
+                    Clear
+                  </button>
+                )}
+              </span>
+            </div>
+            <div className="ref-finder">
+              <div className="ref-finder-row">
+                <label className="ref-search">
+                  <Icon name="search" />
+                  <input
+                    type="search"
+                    aria-label="Search the reference"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Try PowerBloc or 3 x 3"
+                  />
+                </label>
+                <div className="seg ref-types" role="group" aria-label="Type">
+                  {TYPE_OPTIONS.map(([t, value]) => {
+                    const n = t ? count(TYPES[t]) : matching.length
+                    return (
+                      <button
+                        key={t}
+                        type="button"
+                        className={n ? undefined : 'is-empty'}
+                        aria-pressed={type === t}
+                        title={`${n} ${n === 1 ? 'entry' : 'entries'}`}
+                        onClick={() => setFilter(value)}
+                      >
+                        {t || 'All'}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+              {type === 'Machines' && (
+                <div className="ref-cats" role="group" aria-label="Machine category">
+                  {MACHINE_CATEGORIES.map((c) => {
+                    const n = count([c])
+                    return (
+                      <button
+                        key={c}
+                        type="button"
+                        className={`chip${n ? '' : ' is-empty'}`}
+                        style={{ '--chip': CATEGORY_COLOR[c], '--chip-ink': 'var(--ink)' } as CSSProperties}
+                        aria-pressed={filter === c}
+                        onClick={() => setFilter(filter === c ? 'Machines' : c)}
+                      >
+                        {c} <span className="ref-chip-n">{n}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+            <div className="ref-row ref-cols" aria-hidden="true">
+              <span>Name</span>
+              <span>Footprint</span>
+              <span>Cost</span>
+              <span>Power / night</span>
+            </div>
           </div>
-          <p role="status" className="ref-count">
-            {shown.length === 0 && guides.length > 0 ? (
-              <>
-                <b>{guideText}</b> · no catalogue entries
-              </>
-            ) : (
-              <>
-                <b>{shown.length}</b> {shown.length === ENTRIES.length ? 'entries' : `of ${ENTRIES.length} entries`}
-                {guides.length > 0 && ` · ${guideText}`}
-              </>
-            )}
-            {(query || filter) && (
-              <>
-                {' '}
-                <button type="button" className="ref-link" onClick={clear}>
-                  Clear
-                </button>
-              </>
-            )}
-          </p>
-        </div>
-      </section>
 
-      {guides.length > 0 && (
-        <section className="win ref-guides" aria-labelledby="ref-guides-h">
-          <h3 className="win-title" id="ref-guides-h">
-            <span>Recipes and how-tos</span>
-            <span className="win-meta">on the Chemicals tab</span>
-          </h3>
-          <ul className="win-body">
-            {guides.map((g) => (
-              <li key={g.id}>
-                <a href={g.href}>{g.title}</a>
-                <p className="ref-desc">{g.summary}</p>
-              </li>
+          <div className="win-body is-flush ref-body" onKeyDown={onKeys}>
+            {guides.length > 0 && (
+              <section aria-labelledby="ref-guides-h">
+                <h3 className="ref-group-h" id="ref-guides-h">
+                  <span className="label">Recipes and how-tos</span>
+                  <span className="ref-group-n">on the Chemicals tab</span>
+                </h3>
+                <ul className="rows">
+                  {guides.map((g) => (
+                    <li key={g.id}>
+                      <a className="row ref-guide" href={g.href}>
+                        <span className="row-main">
+                          <b>{g.title}</b>
+                          <span className="fine">{g.summary}</span>
+                        </span>
+                        <span className="row-end">
+                          <Icon name="arrow" size={16} />
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {groups.map(([c, es]) => (
+              <section key={c} aria-labelledby={`ref-g-${CATEGORIES.indexOf(c)}`}>
+                <h3 className="ref-group-h" id={`ref-g-${CATEGORIES.indexOf(c)}`} style={colorStyle(CATEGORY_COLOR[c])}>
+                  <span className="swatch" aria-hidden="true" />
+                  <span className="label">{c}</span>
+                  <span className="ref-group-n">{es.length}</span>
+                </h3>
+                <ul className="rows">{es.map(row)}</ul>
+              </section>
             ))}
-          </ul>
-        </section>
-      )}
-
-      {shown.length === 0 ? (
-        guides.length === 0 && (
-          <p className="ref-empty">
-            Nothing {filter ? `in ${chipLabel(chipValue)} ` : ''}matches{searching ? ` “${query.trim()}”` : ''}.{' '}
-            {filter && searching && (
-              <>
-                <button type="button" className="ref-link" onClick={() => setFilter('')}>
-                  Search all
-                </button>{' '}
-                ·{' '}
-              </>
+            {shown.length === 0 && guides.length === 0 && (
+              <div className="empty">
+                <p>
+                  Nothing {filter ? `in ${filterName} ` : ''}matches{searching ? ` “${query.trim()}”` : ''}.
+                </p>
+                <p className="muted">
+                  Try a name, a size like 3 x 3, or a vendor. Recipes live in <a href="#chemicals">Chemicals</a>.
+                </p>
+                <div className="ref-actions">
+                  {filter && searching && (
+                    <button type="button" onClick={() => setFilter('')}>
+                      Search all types
+                    </button>
+                  )}
+                  <button type="button" onClick={clear}>
+                    Clear
+                  </button>
+                </div>
+              </div>
             )}
-            <button type="button" className="ref-link" onClick={clear}>
-              Clear
-            </button>{' '}
-            · recipes live in <a href="#chemicals">Chemicals</a>.
-          </p>
-        )
-      ) : searching ? (
-        <ul className="ref-list ref-flat" aria-label="Matching entries">
-          {shown.map(card)}
-        </ul>
-      ) : (
-        groups.map(([c, es]) => (
-          <section
-            key={c}
-            className="ref-group"
-            style={colorStyle(CATEGORY_COLOR[c])}
-            aria-labelledby={`ref-g-${CATEGORIES.indexOf(c)}`}
-          >
-            <h3 className="ref-group-h" id={`ref-g-${CATEGORIES.indexOf(c)}`}>
-              <span className="ref-swatch" aria-hidden="true" />
-              {c}
-              <span className="ref-group-n">{es.length}</span>
-            </h3>
-            <ul className="ref-list">{es.map(card)}</ul>
-          </section>
-        ))
-      )}
+          </div>
+        </section>
+
+        {wide && current && (
+          <aside className="split-aside" aria-label="Selected entry">
+            <section className="win ref-detail" style={colorStyle(entryColor(current))}>
+              <div className="win-title">
+                <span className="swatch" aria-hidden="true" />
+                <h3>{current.name}</h3>
+                <span className="win-meta">{current.category}</span>
+              </div>
+              <div className="win-body ref-detail-body">{detail(current)}</div>
+            </section>
+          </aside>
+        )}
+      </div>
 
       <details className="disclosure">
         <summary>How this works / sources</summary>
         <p className="ref-muted">
           Collected from community guides. Footprints are inventory cells (width × height); power is kJ per night unless
-          stated; prices are in Credits, as the guides give them. Machines you can place in the Machine Bay keep their Bay colour here. Values change between patches:
-          anything marked unverified has sources that disagree. Open an entry's notes to see why, or correct a value for
-          yourself (saved in this browser).
+          stated; prices are in Credits, as the guides give them. Machines you can place in the Machine Bay keep their Bay
+          colour here. Values change between patches: anything marked unverified has sources that disagree; the entry
+          says why, and you can correct a value for yourself (saved in this browser). Up and Down move through the list.
         </p>
         <ul>
           {Object.entries(SOURCES).map(([k, s]) => (
