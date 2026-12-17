@@ -7,6 +7,7 @@ import {
 import { EFFORT } from './solver'
 import { MY_ITEMS, paletteGroups, shortLabel } from './palette'
 import { results } from './results'
+import { partColor } from './parts'
 import './bay.css'
 
 type Drag = { item: BayItem; fromGrid: boolean; ox: number; oy: number; sx: number; sy: number; px: number; py: number; moved: boolean; at?: { inside: boolean; x: number; y: number } }
@@ -40,6 +41,7 @@ export default function BayEditor() {
   const [effort, setEffort] = useLocalStorage<keyof typeof EFFORT>('bay:effort', 'normal')
   const [kept, setKept] = useLocalStorage('bay:exampleKept', false)
   const [query, setQuery] = useState('')
+  const [hover, setHover] = useState<string | null>(null)
   const [progress, setProgress] = useState<{ it: number; total: number; kj: number } | null>(null)
   const [proposal, setProposal] = useState<Proposal | null>(null)
   const [custom, setCustom] = useState({ name: '', w: 2, h: 2, chargeable: true })
@@ -235,11 +237,11 @@ export default function BayEditor() {
   const { pinned, groups } = paletteGroups(CATALOG, query)
   const chip = (c: CatalogItem) => {
     const shape = fromCatalog(c)
-    const px = Math.max(3, Math.min(8, Math.floor(36 / Math.max(c.w, c.h)))) // preview fits a 36px box
+    const px = Math.max(4, Math.min(10, Math.floor(40 / Math.max(c.w, c.h)))) // preview fits a 40px box
     return (
       <li key={c.catalogId}>
         <button type="button" className="bay-chip" disabled={locked} onClick={() => addFromPalette(c)} onPointerDown={(e) => startDrag(e, shape, false)} title={`${c.name}, ${c.w} x ${c.h}. Tap to add, or drag onto the bay.`}>
-          <span className={`bay-chip-shape bay-k-${c.kind}`} style={{ width: c.w * px, height: c.h * px }} aria-hidden="true">
+          <span className="bay-chip-shape" style={{ width: c.w * px, height: c.h * px, '--part': partColor(c.catalogId) } as CSSProperties} aria-hidden="true">
             {shapeCells(shape).map(([x, y]) => <i key={`${x},${y}`} style={{ left: x * px, top: y * px, width: px - 1, height: px - 1 }} />)}
           </span>
           <span className="bay-chip-name">{c.name}</span>
@@ -253,6 +255,12 @@ export default function BayEditor() {
     <span className="bay-pips" aria-hidden="true">{[0, 1, 2, 3].map((i) => <i key={i} className={i < n ? 'on' : ''} />)}</span>
   )
 
+  // number repeated names in reading order, so "Energy Cell 2" in the list matches one tile
+  const dupNo = (it: BayItem) => {
+    const same = shown.filter((o) => o.name === it.name).sort((p, q) => p.y - q.y || p.x - q.x)
+    return same.length > 1 ? ` ${same.indexOf(it) + 1}` : ''
+  }
+
   const example = isExample(bay) && !kept
 
   return (
@@ -261,7 +269,7 @@ export default function BayEditor() {
 
       {example && (
         <div className="bay-example" role="group" aria-label="Example bay">
-          <p>This is an example bay. Use <strong>Load my save</strong> at the top to bring in yours.</p>
+          <p><span className="sticker tone-info">Example</span> This is an example bay. Use <strong>Load my save</strong> at the top to bring in yours.</p>
           <button type="button" disabled={locked} onClick={() => save({ ...bay, items: [] }, 'Emptied. Undo brings the example back.')}>Start empty</button>
           <button type="button" onClick={() => setKept(true)}>Keep it</button>
         </div>
@@ -312,13 +320,16 @@ export default function BayEditor() {
           </span>
         </div>
         <div className="bay-tray" role="group" aria-label="Parts: tap to add, or drag onto the bay">
-          {pinned.length > 0 && <ul aria-label="Power basics">{pinned.map(chip)}</ul>}
-          {groups.map((g) => (g.name === MY_ITEMS && !query.trim() ? null : (
-            <ul key={g.name} aria-label={g.name}><li className="bay-tray-label" aria-hidden="true">{g.name}</li>{g.items.map(chip)}</ul>
-          )))}
-          {groups.some((g) => g.name === MY_ITEMS) && !query.trim() && (
-            <ul aria-label={MY_ITEMS}><li className="bay-tray-label" aria-hidden="true">{MY_ITEMS}</li>{groups.find((g) => g.name === MY_ITEMS)!.items.map(chip)}</ul>
-          )}
+          {[
+            ...(pinned.length ? [{ name: 'Basics', items: pinned }] : []),
+            ...groups.filter((g) => g.name !== MY_ITEMS),
+            ...groups.filter((g) => g.name === MY_ITEMS),
+          ].map((g) => (
+            <div key={g.name} className="bay-tray-group">
+              <h3 className="bay-tray-label">{g.name}</h3>
+              <ul aria-label={g.name}>{g.items.map(chip)}</ul>
+            </div>
+          ))}
           {!pinned.length && !groups.length && <p className="bay-dim">Nothing matches. Add it under Custom item below.</p>}
         </div>
       </section>
@@ -338,7 +349,7 @@ export default function BayEditor() {
         <section className="bay-win bay-window" aria-label={bay.name}>
           <div className="bay-wt">
             <span>{bay.name}</span>
-            <span className="bay-wt-kj" aria-live="polite">{proposal ? `${proposal.kj} kJ (proposed)` : `${kj} kJ per night`}</span>
+            <span className="bay-wt-kj" aria-live="polite"><b>{proposal ? proposal.kj : kj}</b> {proposal ? 'kJ proposed' : 'kJ per night'}</span>
           </div>
           <div className="bay-board">
             <div
@@ -356,15 +367,16 @@ export default function BayEditor() {
                 return (
                   <button
                     key={it.uid} type="button" data-uid={it.uid} aria-label={label} title={label} disabled={locked} tabIndex={locked ? -1 : 0}
-                    className={`bay-item bay-k-${it.kind}${n ? ' bay-charged' : ''}${it.cells ? ' bay-masked' : ''}${drag?.item.uid === it.uid ? ' bay-dragging' : ''}${drag?.moved && drag.item.uid === it.uid ? ' bay-lifted' : ''}${selected === it.uid && !locked ? ' bay-selected' : ''}`}
-                    style={{ left: `calc(${it.x} * var(--bay-cell))`, top: `calc(${it.y} * var(--bay-cell))`, width: `calc(${d.w} * var(--bay-cell))`, height: `calc(${d.h} * var(--bay-cell))` }}
+                    className={`bay-item bay-k-${it.kind}${n ? ' bay-charged' : ''}${hover === it.uid ? ' bay-hint' : ''}${d.w < 2 || d.h < 2 ? ' bay-small' : ''}${it.cells ? ' bay-masked' : ''}${drag?.item.uid === it.uid ? ' bay-dragging' : ''}${drag?.moved && drag.item.uid === it.uid ? ' bay-lifted' : ''}${selected === it.uid && !locked ? ' bay-selected' : ''}`}
+                    style={{ '--part': partColor(it.catalogId), left: `calc(${it.x} * var(--bay-cell))`, top: `calc(${it.y} * var(--bay-cell))`, width: `calc(${d.w} * var(--bay-cell))`, height: `calc(${d.h} * var(--bay-cell))` } as CSSProperties}
                     onFocus={() => setSelected(it.uid)}
                     onPointerDown={(e) => startDrag(e, it, true)}
                     onKeyDown={(e) => onItemKey(e, it)}
                     onContextMenu={(e) => { e.preventDefault(); if (!drag && !locked) tryPut(turn(it)) }}
                   >
                     {it.cells && <Shape item={{ ...it, x: 0, y: 0 }} className="bay-mask" />}
-                    <span className="bay-label">{shortLabel(it.name, d.w)}{n > 0 && <b> +{n * 2}</b>}</span>
+                    <span className="bay-label">{shortLabel(it.name, n > 0 && (d.w < 2 || d.h < 2) ? Math.max(1, d.w - 1) : d.w)}</span>
+                    {n > 0 && <b className="bay-gain">+{n * 2}</b>}
                   </button>
                 )
               })}
@@ -387,7 +399,16 @@ export default function BayEditor() {
                 </span>
               </div>
             ) : null}
-            <p className="bay-status" aria-live="polite">{status || (sel && !locked ? `Tap an empty spot to move ${sel.name} there.` : 'Tap a part above to add it, or drag it onto the bay.')}</p>
+            <p className="bay-status" aria-live="polite">
+              {status || (sel && !locked ? `Tap an empty spot to move ${sel.name} there.` : 'Tap a part above to add it, or drag it onto the bay.')}
+              {!ghost && hint.startsWith('Removed') && undo && !locked && <> <button type="button" className="bay-link" onClick={() => { setRaw(undo); setUndo(null); setHint('Undone.') }}>Undo</button></>}
+            </p>
+            <ul className="bay-key" aria-label="Key">
+              <li><span className="bay-key-charged" aria-hidden="true" /> Charged</li>
+              <li><b className="bay-gain">+2</b> kJ it gets</li>
+              <li><span className="bay-key-never" aria-hidden="true" /> Never charged</li>
+              <li><span className="bay-key-sel" aria-hidden="true" /> Selected</li>
+            </ul>
           </div>
         </section>
 
@@ -397,16 +418,17 @@ export default function BayEditor() {
             <p className="bay-res-total"><strong>{res.kj}</strong> kJ per night{res.charged.length > 0 && <> from {res.charged.length} charged item{res.charged.length > 1 ? 's' : ''}</>}</p>
             {res.charged.length > 0 && (
               <div className="bay-res-bar" aria-hidden="true">
-                {res.charged.map((r) => <span key={r.item.uid} style={{ flexGrow: r.kj }} className={selected === r.item.uid ? 'on' : ''} />)}
+                {res.charged.map((r) => <span key={r.item.uid} style={{ flexGrow: r.kj, '--part': partColor(r.item.catalogId) } as CSSProperties} className={selected === r.item.uid || hover === r.item.uid ? 'on' : ''} />)}
               </div>
             )}
             {res.charged.length > 0 ? (
               <ul className="bay-res-list">
                 {res.charged.map((r) => (
                   <li key={r.item.uid}>
-                    <button type="button" className={selected === r.item.uid ? 'on' : ''} onClick={() => pick(r.item.uid)} disabled={locked}>
+                    <button type="button" className={selected === r.item.uid ? 'on' : ''} onClick={() => pick(r.item.uid)} disabled={locked} onPointerEnter={() => setHover(r.item.uid)} onPointerLeave={() => setHover(null)} onFocus={() => setHover(r.item.uid)} onBlur={() => setHover(null)}>
                       {pips(r.blocs)}
-                      <span className="bay-res-name">{r.item.name}</span>
+                      <span className="bay-res-swatch" style={{ '--part': partColor(r.item.catalogId) } as CSSProperties} aria-hidden="true" />
+                      <span className="bay-res-name">{r.item.name}{dupNo(r.item)}</span>
                       <span className="bay-res-kj">+{r.kj} kJ</span>
                       <span className="visually-hidden">, touching {r.blocs} PowerBloc{r.blocs > 1 ? 's' : ''}</span>
                     </button>
@@ -422,7 +444,7 @@ export default function BayEditor() {
                 <ul className="bay-res-list bay-res-idle">
                   {res.uncharged.map((it) => (
                     <li key={it.uid}><button type="button" onClick={() => pick(it.uid)} disabled={locked}>
-                      <span className="sticker tone-warn">Not charged</span><span className="bay-res-name">{it.name}</span>
+                      <span className="sticker tone-warn">Not charged</span><span className="bay-res-name">{it.name}{dupNo(it)}</span>
                     </button></li>
                   ))}
                   {res.idleBlocs.map((it) => (
@@ -483,12 +505,7 @@ export default function BayEditor() {
           Right-click also turns.
         </p>
         <p>Auto-arrange shows the best layout it finds, not a proven maximum. Search longer takes about three times as long.</p>
-        <ul className="bay-legend" aria-label="Legend">
-          <li><span className="bay-swatch bay-k-bloc" aria-hidden="true" /> PowerBloc</li>
-          <li><span className="bay-swatch bay-k-target bay-charged" aria-hidden="true" /> Charged (number = kJ it gets)</li>
-          <li><span className="bay-swatch bay-k-target" aria-hidden="true" /> Chargeable, not touching a PowerBloc</li>
-          <li><span className="bay-swatch bay-k-other" aria-hidden="true" /> Never charged</li>
-        </ul>
+        <p>Each kind of part has its own colour, the same in the parts tray, on the bay and in the results. A green outline means the part is charged; a dashed border means it never takes a charge.</p>
         <p>
           Item sizes come from the Reference tab and from one player&apos;s Machine Bay; the items under My items are
           that player&apos;s own labels, not confirmed game names. Machines are assumed to have a cell installed; untick

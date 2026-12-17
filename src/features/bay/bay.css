@@ -2,6 +2,8 @@
    panel (where the kJ comes from) beside it on wide screens and under it on narrow ones. */
 .bay {
   --bay-cell: 30px; /* fallback; the grid sizes its own cells to fit */
+  --bay-sel: #ffd84a; /* selection: the one warm highlight on the page */
+  --bay-edge: #15171a;
 }
 
 .bay button {
@@ -42,6 +44,16 @@
 
 .bay-wt-kj {
   white-space: nowrap;
+  font: 600 0.85rem/1 var(--font);
+  letter-spacing: 0.02em;
+  color: var(--text);
+}
+
+/* numbers in Barlow: Pixelify's 2 reads as an 8 at small sizes */
+.bay-wt-kj b {
+  font: 700 1.25rem/1 var(--font);
+  color: var(--ok);
+  margin-right: 2px;
 }
 
 .bay-wb {
@@ -55,8 +67,8 @@
   gap: 8px 12px;
   margin: 0 0 12px;
   padding: 8px 12px;
-  border: 1px solid var(--control);
-  background: var(--surface);
+  border: 1px solid var(--info);
+  background: color-mix(in srgb, var(--info) 8%, var(--surface));
 }
 
 .bay-example p {
@@ -98,73 +110,72 @@
   color: var(--muted);
 }
 
-/* parts tray: one row of shape chips that scrolls sideways */
+/* parts tray: groups side by side in one strip that scrolls sideways */
 .bay-tray {
   display: flex;
-  gap: 6px;
+  gap: 14px;
   overflow-x: auto;
   padding: 0 12px 10px;
   scrollbar-width: thin;
+  scrollbar-color: var(--control) transparent;
   user-select: none;
+}
+
+.bay-tray-group {
+  flex: none;
+}
+
+.bay .bay-tray-label {
+  margin: 0 0 4px;
+  font: 700 0.7rem/1.2 var(--font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
 }
 
 .bay-tray ul {
   display: flex;
-  gap: 6px;
+  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
-  flex: none;
-}
-
-.bay-tray-label {
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  align-self: stretch;
-  text-align: center;
-  padding: 0 2px;
-  border-left: 1px solid var(--border);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--muted);
 }
 
 .bay .bay-chip {
   display: grid;
+  grid-template-rows: 40px auto auto;
   justify-items: center;
-  grid-template-rows: 36px auto auto;
   align-items: center;
-  gap: 4px;
-  height: 100%;
-  min-width: 76px;
-  max-width: 112px;
-  padding: 6px 8px;
+  gap: 3px;
+  width: 84px;
+  padding: 6px 4px 5px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   cursor: grab;
-  font-weight: 600;
 }
 
 .bay .bay-chip:hover:not(:disabled) {
   border-color: var(--control);
+  background: color-mix(in srgb, var(--text) 6%, var(--surface-2));
 }
 
 .bay-chip-shape {
   position: relative;
   display: block;
-  background: none;
 }
 
 .bay-chip-shape i {
   position: absolute;
-  background: var(--bay-fill);
-  outline: 1px solid #15171a;
+  background: var(--part);
+  outline: 1px solid var(--bay-edge);
 }
 
 .bay-chip-name {
-  font-size: 0.8rem;
+  align-self: start;
+  min-height: 2lh;
+  font-size: 0.78rem;
+  font-weight: 600;
   line-height: 1.15;
   text-align: center;
   overflow: hidden;
@@ -174,7 +185,9 @@
 }
 
 .bay-chip .bay-dim {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .bay-progress {
@@ -215,6 +228,10 @@
   padding: 12px;
 }
 
+.bay-grid {
+  margin-inline: auto;
+}
+
 .bay-strip {
   border-top: 1px solid var(--border);
   padding: 8px 12px;
@@ -225,6 +242,44 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 14px;
+}
+
+.bay-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.bay-key li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bay-key-charged,
+.bay-key-never,
+.bay-key-sel {
+  width: 14px;
+  height: 14px;
+  background: var(--surface-2);
+}
+
+.bay-key-charged { box-shadow: inset 0 0 0 2px var(--ok); }
+.bay-key-never { border: 1px dashed var(--control); }
+.bay-key-sel { outline: 2px solid var(--bay-sel); outline-offset: -2px; }
+
+.bay .bay-link {
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .bay-strip-actions {
@@ -239,14 +294,15 @@
 }
 
 .bay-res-total strong {
-  font: 700 2rem/1 var(--font-head);
+  font: 700 2.25rem/1 var(--font);
+  color: var(--ok);
   margin-right: 4px;
 }
 
 .bay-res-bar {
   display: flex;
   gap: 2px;
-  height: 12px;
+  height: 16px;
   margin: 0 0 10px;
   padding: 2px;
   background: var(--bg);
@@ -255,11 +311,12 @@
 
 .bay-res-bar span {
   flex-basis: 0;
-  background: var(--ok);
+  background: var(--part);
+  box-shadow: inset 0 -2px 0 var(--ok);
 }
 
 .bay-res-bar span.on {
-  background: var(--accent);
+  background: var(--bay-sel);
 }
 
 .bay-res-list {
@@ -289,6 +346,18 @@
 
 .bay .bay-res-list button.on .bay-res-name {
   font-weight: 700;
+}
+
+.bay-res-swatch {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  background: var(--part);
+  outline: 1px solid var(--bay-edge);
+}
+
+.bay .bay-res-list button.on {
+  box-shadow: inset 2px 0 0 var(--bay-sel), inset -2px 0 0 var(--bay-sel);
 }
 
 .bay-res-name {
@@ -405,8 +474,14 @@
 
 .bay-masked .bay-mask .bay-cellpart {
   background: var(--bay-fill);
-  outline: 1px solid var(--text);
-  outline-offset: -1px;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.12);
+}
+
+.bay-masked.bay-charged .bay-mask .bay-cellpart {
+  background-image: linear-gradient(var(--ok), var(--ok));
+  background-size: 100% 2px;
+  background-repeat: no-repeat;
+  background-position: bottom;
 }
 
 .bay-label {
@@ -419,11 +494,9 @@
   hyphens: none;
 }
 
-/* Kind fills are sticker tones mixed into the ground: blocs sky, charged targets green, others grey. Yellow stays for selection. */
-.bay-k-bloc { --bay-fill: color-mix(in srgb, var(--info) 45%, var(--bg)); }
-.bay-k-target { --bay-fill: color-mix(in srgb, var(--text) 16%, var(--bg)); }
-.bay-k-other { --bay-fill: color-mix(in srgb, var(--muted) 10%, var(--bg)); }
-.bay-k-target.bay-charged { --bay-fill: color-mix(in srgb, var(--ok) 40%, var(--bg)); }
+
+/* Fill = which part it is (see parts.ts). Charge is shown by the green outline and the +N badge, never by the fill. */
+.bay-item { --bay-fill: var(--part, #4a5560); }
 
 .bay .bay-item,
 .bay-swatch {
@@ -431,7 +504,33 @@
 }
 
 .bay .bay-item.bay-charged {
-  box-shadow: inset 0 0 0 2px var(--ok);
+  box-shadow: inset 0 0 0 2px var(--ok), inset 0 0 0 3px var(--bay-edge);
+}
+
+/* never takes a charge: dashed edge */
+.bay .bay-item.bay-k-other:not(.bay-masked) {
+  border: 1px dashed #a9b0b5;
+}
+
+.bay-gain {
+  display: inline-block;
+  padding: 1px 3px;
+  background: var(--ok);
+  color: var(--ink);
+  font: 700 0.7rem/1 var(--font);
+}
+
+.bay-item .bay-gain {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  pointer-events: none;
+}
+
+.bay .bay-item.bay-hint {
+  outline: 2px dashed var(--bay-sel);
+  outline-offset: -1px;
+  z-index: 1;
 }
 
 .bay-masked.bay-charged {
@@ -439,7 +538,7 @@
 }
 
 .bay .bay-item.bay-selected {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--bay-sel);
   outline-offset: 0;
   z-index: 1;
 }
@@ -508,3 +607,18 @@
 }
 
 
+
+/* thin tiles: the badge follows the label instead of covering it */
+.bay .bay-item.bay-small .bay-gain {
+  position: static;
+  margin: 0 2px;
+}
+
+.bay-item.bay-small {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 1px;
+  white-space: nowrap;
+}
