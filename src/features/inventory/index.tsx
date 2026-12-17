@@ -63,9 +63,10 @@ const catStyle = (category: string) => {
   return c ? ({ '--cat': c } as CSSProperties) : undefined
 }
 
-// Category as a small bright tag; a blank category is an outline so it still reads as "none".
+// Category as a small bright tag; one without a colour is an outline. Blank shows nothing: most save items have none.
 function CatTag({ category }: { category: string }) {
-  return <span className={`inv-cat${categoryColor(category) ? '' : ' inv-cat-none'}`} style={catStyle(category)}>{category || 'No category'}</span>
+  if (!category) return null
+  return <span className={`inv-cat${categoryColor(category) ? '' : ' inv-cat-none'}`} style={catStyle(category)}>{category}</span>
 }
 
 // Money figure; zero shows a muted dash so empty totals don't look like good news.
@@ -142,7 +143,7 @@ function AddBox({ onAdd, trackMoney }: {
           aria-activedescendant={hit ? `${id}-opt-${pickIndex}` : undefined}
           aria-describedby={`${id}-hint`}
           autoComplete="off"
-          placeholder="Type an item, e.g. PowerBloc"
+          placeholder="e.g. PowerBloc"
           value={text}
           onChange={(e) => { setText(e.target.value); setOpen(true); setActive(0); setArrowed(false) }}
           onKeyDown={onKey}
@@ -225,6 +226,8 @@ export default function Inventory() {
   const [catFilter, setCatFilter] = useState<string | null>(null)
   const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: 'name', asc: true })
   const [open, setOpen] = useState<string | null>(null)
+  const [grouping, setGrouping] = useLocalStorage<boolean>('inventory:group', true)
+  const [openGroups, setOpenGroups] = useState<string[]>([])
   const [undo, setUndo] = useState<{ text: string; prev: Item[] } | null>(null)
   const [replaceOnImport, setReplaceOnImport] = useState(false)
   const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null)
@@ -250,6 +253,23 @@ export default function Inventory() {
   const filter = catFilter !== null && groups.some((g) => g.category === catFilter) ? catFilter : null
   // filterAndSort treats '' as "any category", so the blank category is filtered here instead
   const shown = filterAndSort(items, query, filter ?? '', sortKey, sort.asc).filter((it) => filter !== '' || !it.category)
+  // Same-name items in several places share one row; sorting by Where shows one row per place instead.
+  const grouped = grouping && sortKey !== 'location'
+  const qtySum = (b: Item[]) => b.reduce((n, it) => n + it.quantity, 0)
+  const bundles: Item[][] = []
+  const byName = new Map<string, Item[]>()
+  for (const it of shown) {
+    const b = grouped ? byName.get(it.name) : undefined
+    if (b) b.push(it)
+    else {
+      bundles.push([it])
+      byName.set(it.name, bundles[bundles.length - 1])
+    }
+  }
+  if (grouped && sortKey === 'quantity') bundles.sort((a, b) => (qtySum(a) - qtySum(b)) * (sort.asc ? 1 : -1))
+  const entries: ({ group: Item[] } | { it: Item; member: boolean })[] = bundles.flatMap((b) => b.length === 1
+    ? [{ it: b[0], member: false }]
+    : [{ group: b }, ...(openGroups.includes(b[0].name) ? b.map((it) => ({ it, member: true })) : [])])
   const all = totals(items)
   const view = totals(shown)
   const tone = fillTone(all.count, limit)
@@ -327,7 +347,7 @@ export default function Inventory() {
       </section>
 
       <div className="inv-work">
-        <section className="win inv-sum" aria-labelledby="inv-sum-title">
+        <section className={`win inv-sum${items.length ? '' : ' inv-sum-empty'}`} aria-labelledby="inv-sum-title">
           <div className="win-title"><span id="inv-sum-title">Storage</span>
             {tone && <span className={`sticker tone-${tone}${tone !== 'ok' ? ' is-filled' : ''}`}>{tone === 'ok' ? 'Room left' : tone === 'warn' ? 'Filling up' : all.count > limit! ? 'Over limit' : 'Nearly full'}</span>}
           </div>
@@ -353,22 +373,24 @@ export default function Inventory() {
                 ))}
               </ul>
             </>}
-            {limitField}
             {trackMoney && items.length > 0 && (
               <dl className="inv-money">
                 <div><dt>Worth</dt><dd className={all.value ? 'inv-pos' : undefined}><Money n={all.value} /></dd></div>
                 <div><dt>Paid</dt><dd><Money n={all.cost} /></dd></div>
-                <div><dt>Profit</dt><dd><Money n={all.profit} signed /></dd></div>
+                <div><dt>Profit</dt><dd><Money n={all.cost ? all.profit : 0} signed /></dd></div>
               </dl>
             )}
-            {moneyToggle}
+            <details className="inv-opts">
+              <summary>Space limit and money</summary>
+              {limitField}
+              {moneyToggle}
+            </details>
           </div>
         </section>
 
         <section className="win inv-list" aria-labelledby="inv-list-title">
           <div className="win-title">
             <span id="inv-list-title">Items</span>
-            {items.length > 0 && <span className={`win-meta inv-meta ${toneClass}`}><b>{all.count.toLocaleString()}</b>{limit ? ` / ${limit.toLocaleString()}` : ' items'}</span>}
             {items.length > 0 && (
               <label className="inv-filter">
                 <span className="visually-hidden">Filter the list</span>
@@ -382,20 +404,29 @@ export default function Inventory() {
           {items.length === 0 ? (
             <div className="win-body inv-empty">
               <p className="inv-empty-head">Storage is empty</p>
-              <p>Type an item above and press Enter, or load your save to bring in everything you own in the game.</p>
-              <button type="button" className="primary" onClick={openSaveLoader}>Load my save</button>
+              <p className="muted">Type an item above and press Enter, or load your save to bring in everything you own in the game.</p>
+              <button type="button" onClick={openSaveLoader}>Load my save</button>
             </div>
           ) : (
             <>
               {groups.length > 1 && (
                 <div className="inv-chiprow" role="group" aria-label="Show category">
-                  <button type="button" className="inv-chip inv-chip-all" aria-pressed={filter === null} onClick={() => setCatFilter(null)}>All</button>
+                  <button type="button" className="inv-chip inv-chip-all" aria-pressed={filter === null} onClick={() => setCatFilter(null)}>All <span className="inv-chip-n">{all.count.toLocaleString()}</span></button>
                   {groups.map((g) => (
                     <button key={g.category} type="button" className={`inv-chip${g.category ? '' : ' inv-chip-none'}`} style={catStyle(g.category)}
                       aria-pressed={filter === g.category} onClick={() => setCatFilter(filter === g.category ? null : g.category)}>
                       {g.category || 'No category'} <span className="inv-chip-n">{g.count.toLocaleString()}</span>
                     </button>
                   ))}
+                </div>
+              )}
+              {hasWhere && (
+                <div className="inv-viewrow">
+                  <label className="inv-check">
+                    <input type="checkbox" checked={grouping} onChange={(e) => setGrouping(e.target.checked)} />
+                    Group same items
+                  </label>
+                  {grouping && !grouped && <span className="inv-hint">Sorted by Where, so each place has its own row.</span>}
                 </div>
               )}
               {filtered && (
@@ -423,18 +454,44 @@ export default function Inventory() {
                     </tr>
                   </thead>
                   <tbody>
-                    {shown.map((it) => {
+                    {entries.map((e) => {
+                      if ('group' in e) {
+                        const b = e.group
+                        const name = b[0].name
+                        const isOpen = openGroups.includes(name)
+                        const worths = b.map((it) => it.unitValue).filter((v) => v > 0)
+                        const lo = Math.min(...worths)
+                        const hi = Math.max(...worths)
+                        return (
+                          <tr key={`group-${name}`} className={`inv-row inv-group${isOpen ? ' inv-open' : ''}`}>
+                            <th scope="row"><span className="inv-namecell">
+                              <button type="button" className="inv-expand" aria-expanded={isOpen}
+                                onClick={() => setOpenGroups(isOpen ? openGroups.filter((g) => g !== name) : [...openGroups, name])}>
+                                <Icon d={isOpen ? ICON.down : ICON.right} />
+                                <span className="inv-name">{name}</span>
+                              </button>
+                              <CatTag category={b[0].category} />
+                            </span></th>
+                            <td className="inv-num inv-qty"><span className="inv-total">{qtySum(b).toLocaleString()}</span></td>
+                            {hasWorth && <td className="inv-num inv-worth">{worths.length ? (lo === hi ? money(lo) : `${money(lo)}–${money(hi)}`) : ''}</td>}
+                            {hasWhere && <td className="inv-where">in {b.length} places</td>}
+                          </tr>
+                        )
+                      }
+                      const { it, member } = e
                       const expanded = open === it.id
                       const profit = it.quantity * (it.unitValue - it.unitCost)
                       return [
-                        <tr key={it.id} className={`inv-row${expanded ? ' inv-open' : ''}${it.quantity === 0 ? ' inv-zero' : ''}`}>
+                        <tr key={it.id} className={`inv-row${expanded ? ' inv-open' : ''}${it.quantity === 0 ? ' inv-zero' : ''}${member ? ' inv-member' : ''}`}>
                           <th scope="row"><span className="inv-namecell">
                             <button type="button" className="inv-expand" aria-expanded={expanded}
                               aria-controls={`inventory-more-${it.id}`} onClick={() => setOpen(expanded ? null : it.id)}>
                               <Icon d={expanded ? ICON.down : ICON.right} />
-                              <span className="inv-name">{it.name}</span>
+                              {member
+                                ? <span className="inv-name"><span className="visually-hidden">{it.name}, </span>{it.location || 'No place set'}</span>
+                                : <span className="inv-name">{it.name}</span>}
                             </button>
-                            <CatTag category={it.category} />
+                            {!member && <CatTag category={it.category} />}
                           </span></th>
                           <td className="inv-num inv-qty">
                             <span className="inv-step">
@@ -446,7 +503,7 @@ export default function Inventory() {
                             </span>
                           </td>
                           {hasWorth && (
-                            <td className="inv-num">
+                            <td className="inv-num inv-worth">
                               <EditCell value={it.unitValue || ''} numeric label={`Worth each of ${it.name}`}
                                 onSave={(v) => update(it, 'unitValue', v)} />
                             </td>
@@ -468,11 +525,11 @@ export default function Inventory() {
                                 <div className={hasWhere ? 'inv-where-more' : undefined}><dt>Where</dt><dd><EditCell value={it.location} list="inventory-locations"
                                   label={`Location of ${it.name}`} onSave={(v) => update(it, 'location', v)} /></dd></div>
                                 {trackMoney && <>
-                                  {!hasWorth && <div><dt>Worth each</dt><dd><EditCell value={it.unitValue || ''} numeric label={`Worth each of ${it.name}`}
-                                    onSave={(v) => update(it, 'unitValue', v)} /></dd></div>}
+                                  <div className={hasWorth ? 'inv-worth-more' : undefined}><dt>Worth each</dt><dd><EditCell value={it.unitValue || ''} numeric label={`Worth each of ${it.name}`}
+                                    onSave={(v) => update(it, 'unitValue', v)} /></dd></div>
                                   <div><dt>Paid each</dt><dd><EditCell value={it.unitCost || ''} numeric label={`Paid each for ${it.name}`}
                                     onSave={(v) => update(it, 'unitCost', v)} /></dd></div>
-                                  <div><dt>Profit (all)</dt><dd><Money n={profit} signed /></dd></div>
+                                  <div><dt>Profit (all)</dt><dd><Money n={it.unitCost ? profit : 0} signed /></dd></div>
                                 </>}
                                 <div className="inv-wide"><dt>Notes</dt><dd><EditCell value={it.notes} label={`Notes for ${it.name}`}
                                   onSave={(v) => update(it, 'notes', v)} /></dd></div>
