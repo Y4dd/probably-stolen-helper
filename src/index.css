@@ -1,9 +1,12 @@
 :root {
   --text: #3d3a43;
-  --muted: #7a7582;
+  --muted: #6f6a77;
   --bg: #fbfaf8;
+  --surface: #ffffff;
   --border: #e3e1e6;
   --accent: #b4532a;
+  --radius: 6px;
+  --page: 960px;
   font: 16px/1.5 system-ui, 'Segoe UI', Roboto, sans-serif;
   color-scheme: light dark;
   color: var(--text);
@@ -15,6 +18,7 @@
     --text: #e6e4ea;
     --muted: #9c97a3;
     --bg: #17161b;
+    --surface: #201f26;
     --border: #2f2d36;
     --accent: #e08a5f;
   }
@@ -25,46 +29,124 @@ body {
 }
 
 #root {
-  max-width: 960px;
+  max-width: var(--page);
   margin: 0 auto;
   padding: 0 16px;
 }
 
-header {
+/* App shell */
+.app-header {
   border-bottom: 1px solid var(--border);
-  padding: 16px 0;
+  padding: 16px 0 12px;
 }
 
-h1 {
+.app-title {
   font-size: 1.5rem;
   margin: 0 0 12px;
 }
 
-nav {
+/* Scrolls sideways on narrow screens instead of wrapping into a pile. */
+.app-tabs {
   display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 
-nav button {
-  font: inherit;
+.app-tab {
+  flex: none;
   color: inherit;
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  text-decoration: none;
+  border-radius: var(--radius);
   padding: 6px 14px;
-  cursor: pointer;
+  border: 1px solid transparent;
 }
 
-nav button[aria-pressed='true'] {
+.app-tab:hover {
+  background: var(--border);
+}
+
+.app-tab[aria-current='page'] {
   border-color: var(--accent);
   color: var(--accent);
+  font-weight: 600;
 }
 
-main {
-  padding: 24px 0;
+.app-blurb {
+  color: var(--muted);
+  margin: 10px 0 0;
+}
+
+.app-main {
+  padding: 24px 0 48px;
+}
+
+h2 {
+  font-size: 1.25rem;
+  margin: 0 0 8px;
+}
+
+h3 {
+  font-size: 1.05rem;
 }
 
 .muted {
   color: var(--muted);
+}
+
+/* Shared base styles for every feature. :where() keeps specificity at zero so feature classes win. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+:where(button, input, select, textarea) {
+  font: inherit;
+  color: inherit;
+}
+
+:where(button, input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea) {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 4px 10px;
+}
+
+:where(button) {
+  cursor: pointer;
+}
+
+:where(button:hover:not(:disabled)) {
+  border-color: var(--muted);
+}
+
+:where(button:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+:where(button[type='submit'], button.primary) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+:where(table) {
+  border-collapse: collapse;
+}
+
+:where(th, td) {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+:where(summary) {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+:where(a) {
+  color: var(--accent);
 }
