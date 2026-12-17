@@ -1,0 +1,330 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-17T13:20:47Z",
+  "title": "Design System: Probably Stolen Helper",
+  "extensions": {
+    "colorMeta": {
+      "machine-glass-teal": {
+        "role": "primary",
+        "displayName": "Machine-Glass Teal",
+        "canonical": "#4fd8c8",
+        "tonalRamp": [
+          "#0d2e2a",
+          "#14463f",
+          "#1d6158",
+          "#2a8074",
+          "#38a294",
+          "#4fd8c8",
+          "#8fe7dc",
+          "#d3f6f1"
+        ]
+      },
+      "glass-link": {
+        "role": "primary",
+        "displayName": "Glass Link Teal",
+        "canonical": "#7fd6cc",
+        "tonalRamp": [
+          "#123430",
+          "#1c4c46",
+          "#286760",
+          "#38857c",
+          "#52a89d",
+          "#7fd6cc",
+          "#ade6df",
+          "#e0f6f3"
+        ]
+      },
+      "close-button-red": {
+        "role": "tertiary",
+        "displayName": "Close-Button Red",
+        "canonical": "#ff7b70",
+        "tonalRamp": [
+          "#3a1210",
+          "#5a1d19",
+          "#7d2a24",
+          "#a73b33",
+          "#d75247",
+          "#ff7b70",
+          "#ffaaa2",
+          "#ffe0dd"
+        ]
+      },
+      "battery-orange": {
+        "role": "tertiary",
+        "displayName": "Battery Orange",
+        "canonical": "#f2a33a",
+        "tonalRamp": [
+          "#33200a",
+          "#4d3010",
+          "#6b4316",
+          "#8f5a1d",
+          "#c07a27",
+          "#f2a33a",
+          "#f7c584",
+          "#fdeacf"
+        ]
+      },
+      "battery-green": {
+        "role": "tertiary",
+        "displayName": "Battery Green",
+        "canonical": "#86e05f",
+        "tonalRamp": [
+          "#16300d",
+          "#224814",
+          "#30641c",
+          "#428627",
+          "#5fb23d",
+          "#86e05f",
+          "#b3ec9a",
+          "#e3f8d9"
+        ]
+      },
+      "trim-lavender": {
+        "role": "tertiary",
+        "displayName": "Trim Lavender",
+        "canonical": "#c9a7e8",
+        "tonalRamp": [
+          "#261a33",
+          "#3a284d",
+          "#52396b",
+          "#6c4d8d",
+          "#9a79bc",
+          "#c9a7e8",
+          "#ddc9f1",
+          "#f3ebfa"
+        ]
+      },
+      "slate-panel": {
+        "role": "neutral",
+        "displayName": "Slate Panel",
+        "canonical": "#2a2e32",
+        "tonalRamp": [
+          "#13161a",
+          "#1d2023",
+          "#2a2e32",
+          "#353a3f",
+          "#41474d",
+          "#5b6266",
+          "#80888d",
+          "#aab2b8"
+        ]
+      },
+      "backdrop": {
+        "role": "neutral",
+        "displayName": "Backdrop",
+        "canonical": "#1d2023"
+      },
+      "title-bar-grey": {
+        "role": "neutral",
+        "displayName": "Title-Bar Grey",
+        "canonical": "#41474d"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#13161a"
+      }
+    },
+    "typographyMeta": {
+      "brand": {
+        "displayName": "Brand",
+        "purpose": "App name in the header only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "h2/h3 page and section headings."
+      },
+      "title-bar": {
+        "displayName": "Title bar",
+        "purpose": "Window title bars, uppercase."
+      },
+      "verdict": {
+        "displayName": "Verdict",
+        "purpose": "Tonight's one-line verdict, coloured by state."
+      },
+      "big-number": {
+        "displayName": "Big number",
+        "purpose": "The figure that answers a tool (kJ, nights, totals)."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "All prose and controls; prose capped at 60ch."
+      },
+      "fine": {
+        "displayName": "Fine",
+        "purpose": "Hints, sources, footnotes, muted."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Table column heads and tray group labels, uppercase muted."
+      },
+      "sticker": {
+        "displayName": "Sticker",
+        "purpose": "State sticker text, uppercase."
+      }
+    },
+    "shadows": [
+      {
+        "name": "window",
+        "value": "inset 0 1px 0 rgb(255 255 255 / 0.05), 0 6px 18px rgb(0 0 0 / 0.35)",
+        "purpose": "Every window: soft drop plus a top bevel highlight."
+      },
+      {
+        "name": "verdict-ring",
+        "value": "inset 0 0 0 2px var(--tone), 0 8px 24px rgb(0 0 0 / 0.4)",
+        "purpose": "State verdict cards."
+      },
+      {
+        "name": "popover",
+        "value": "0 8px 24px rgb(0 0 0 / 0.45)",
+        "purpose": "Search results and dropdowns."
+      },
+      {
+        "name": "bevel",
+        "value": "inset 0 -2px 0 rgb(0 0 0 / 0.25)",
+        "purpose": "Primary buttons."
+      }
+    ],
+    "motion": [],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "640px"
+      },
+      {
+        "name": "small-phone",
+        "value": "480px"
+      },
+      {
+        "name": "two-column",
+        "value": "900px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one teal action per tool.",
+      "html": "<button class=\"ds-btn-primary\">Arrange for max kJ</button>",
+      "css": ".ds-btn-primary{font:600 1rem/1.5 Barlow,system-ui,sans-serif;border-radius:8px;cursor:pointer;padding:6px 14px;background:var(--accent,#4fd8c8);border:1px solid var(--accent,#4fd8c8);color:var(--ink,#13161a);font-weight:700;box-shadow:inset 0 -2px 0 rgb(0 0 0/.25)}.ds-btn-primary:hover{background:color-mix(in srgb,#4fd8c8 85%,white)}.ds-btn-primary:focus-visible{outline:2px solid #7fd6cc;outline-offset:2px}"
+    },
+    {
+      "name": "Default Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Every other action.",
+      "html": "<button class=\"ds-btn\">Clear bay</button>",
+      "css": ".ds-btn{font:600 1rem/1.5 Barlow,system-ui,sans-serif;border-radius:8px;cursor:pointer;padding:4px 10px;background:var(--surface,#2a2e32);border:1px solid var(--control,#80888d);color:var(--text,#eef0f2)}.ds-btn:hover{background:var(--surface-2,#353a3f);border-color:var(--text,#eef0f2)}.ds-btn:focus-visible{outline:2px solid #7fd6cc;outline-offset:2px}.ds-btn:disabled{opacity:.55;text-decoration:line-through;cursor:not-allowed}"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Text, number and select fields.",
+      "html": "<input class=\"ds-input\" placeholder=\"Search items\">",
+      "css": ".ds-input{font:400 1rem/1.5 Barlow,system-ui,sans-serif;padding:4px 10px;background:var(--surface,#2a2e32);border:1px solid var(--control,#80888d);border-radius:8px;color:var(--text,#eef0f2);caret-color:#7fd6cc}.ds-input::placeholder{color:var(--muted,#aab2b8)}.ds-input:focus-visible{outline:2px solid #7fd6cc;outline-offset:2px}"
+    },
+    {
+      "name": "Window",
+      "kind": "card",
+      "refersTo": "window",
+      "description": "Slate card with a grey Pixelify title bar; the one container.",
+      "html": "<section class=\"ds-win\"><div class=\"ds-win-title\"><span>Machine Bay</span><span class=\"ds-win-meta\"><b>52</b>kJ/night</span></div><div class=\"ds-win-body\">Six PowerBlocs feed 26 targets.</div></section>",
+      "css": ".ds-win{background:var(--surface,#2a2e32);color:var(--text,#eef0f2);border-radius:10px;overflow:hidden;box-shadow:inset 0 1px 0 rgb(255 255 255/.05),0 6px 18px rgb(0 0 0/.35);font-family:Barlow,system-ui,sans-serif;max-width:22rem}.ds-win-title{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 12px;background:var(--titlebar,#41474d);font:700 .95rem/1.2 'Pixelify Sans',Barlow,sans-serif;letter-spacing:.03em;text-transform:uppercase}.ds-win-meta{font:600 .85rem/1 Barlow,sans-serif;text-transform:none}.ds-win-meta b{font:700 1.25rem/1 Barlow,sans-serif;color:var(--ok,#86e05f);margin-right:2px}.ds-win-body{padding:10px 12px}"
+    },
+    {
+      "name": "Stickers",
+      "kind": "chip",
+      "refersTo": "sticker",
+      "description": "State tags; filled = now, outlined = heads-up.",
+      "html": "<span class=\"ds-sticker ds-danger ds-filled\">Runs dry</span> <span class=\"ds-sticker ds-warn\">Soon</span> <span class=\"ds-sticker ds-ok\">Fine</span> <span class=\"ds-sticker ds-unv\">Unverified</span>",
+      "css": ".ds-sticker{--tone:#aab2b8;display:inline-flex;padding:1px 7px;border:1.5px solid var(--tone);border-radius:5px;color:var(--tone);font:700 .75rem/1.4 Barlow,sans-serif;text-transform:uppercase;letter-spacing:.05em}.ds-filled{background:var(--tone);color:#13161a}.ds-danger{--tone:#ff7b70}.ds-warn{--tone:#f2a33a}.ds-ok{--tone:#86e05f}.ds-unv{--tone:#c9a7e8}"
+    },
+    {
+      "name": "Filter Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Pill toggles for categories; pressed fills.",
+      "html": "<button class=\"ds-chip\" aria-pressed=\"true\">Chemicals 12</button> <button class=\"ds-chip\" aria-pressed=\"false\">Tools 4</button>",
+      "css": ".ds-chip{--cat:#62a8ff;font:600 .85rem/1.3 Barlow,sans-serif;padding:3px 10px;border:1.5px solid var(--cat);border-radius:99px;background:color-mix(in srgb,var(--cat) 14%,transparent);color:#eef0f2;cursor:pointer}.ds-chip[aria-pressed=true]{background:var(--cat);color:#13161a}.ds-chip:focus-visible{outline:2px solid #7fd6cc;outline-offset:2px}"
+    },
+    {
+      "name": "Tabs",
+      "kind": "nav",
+      "refersTo": "tab",
+      "description": "Top tabs; a fixed bottom bar on phones.",
+      "html": "<nav class=\"ds-tabs\"><a class=\"ds-tab\" aria-current=\"page\" href=\"#\">Tonight</a><a class=\"ds-tab\" href=\"#\">Inventory</a><a class=\"ds-tab\" href=\"#\">Machine Bay</a></nav>",
+      "css": ".ds-tabs{display:flex;gap:4px;border-bottom:1px solid #454c52;padding-bottom:8px}.ds-tab{color:#eef0f2;text-decoration:none;border-radius:8px;padding:6px 14px;border:1.5px solid transparent;font:600 .95rem/1.3 Barlow,sans-serif}.ds-tab:hover{border-color:#80888d}.ds-tab[aria-current=page]{background:#5b6266;border-color:#5b6266;color:#fff}.ds-tab:focus-visible{outline:2px solid #7fd6cc;outline-offset:2px}"
+    },
+    {
+      "name": "Verdict Card",
+      "kind": "custom",
+      "refersTo": "window",
+      "description": "Tonight's state window: tone title bar, tint, ring, big Barlow verdict.",
+      "html": "<section class=\"ds-win ds-verdict\"><div class=\"ds-win-title\"><span>Tonight</span></div><div class=\"ds-win-body\"><h3>Grow tube runs dry in 1 night</h3></div></section>",
+      "css": ".ds-win{background:var(--surface,#2a2e32);color:var(--text,#eef0f2);border-radius:10px;overflow:hidden;box-shadow:inset 0 1px 0 rgb(255 255 255/.05),0 6px 18px rgb(0 0 0/.35);font-family:Barlow,system-ui,sans-serif;max-width:22rem}.ds-win-title{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 12px;background:var(--titlebar,#41474d);font:700 .95rem/1.2 'Pixelify Sans',Barlow,sans-serif;letter-spacing:.03em;text-transform:uppercase}.ds-win-meta{font:600 .85rem/1 Barlow,sans-serif;text-transform:none}.ds-win-meta b{font:700 1.25rem/1 Barlow,sans-serif;color:var(--ok,#86e05f);margin-right:2px}.ds-win-body{padding:10px 12px}.ds-verdict{--tone:#ff7b70;box-shadow:inset 0 0 0 2px var(--tone),0 8px 24px rgb(0 0 0/.4)}.ds-verdict .ds-win-title{background:var(--tone);color:#13161a}.ds-verdict .ds-win-body{padding:20px 24px 24px;background:linear-gradient(180deg,color-mix(in srgb,var(--tone) 14%,#2a2e32),#2a2e32)}.ds-verdict h3{margin:0;color:var(--tone);font:700 2rem/1.05 Barlow,sans-serif}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Machine Bay, Lit Up",
+    "overview": "The app is the game's Machine Bay window with the lights on: slate panels floating on a near-black backdrop, each tool a rounded window with a grey title bar, bevelled buttons, and one lit teal control that says \"do this next\". It is a dark, dense, operational tool for a player with the game on the main screen and this on a second monitor or a phone in a dim room. Answers come first, explanation second, power options last and folded away.\n\nCharacter comes from three places only: the pixel face on the app name and window title bars, the state colours borrowed from batteries and the close button, and the bright part colours on the bay grid. Everything else is plain Barlow on slate, tabular figures, 8px rhythm. Game-inspired, never copied: no game art, logos or branding. Dark only. The earlier \"pharmacy label\" look (Archivo, yellow stickers) is retired and is an anti-reference.",
+    "keyCharacteristics": [
+      "Slate windows with grey title bars are the one container for every tool.",
+      "Teal is the primary action and focus, and nothing else.",
+      "State is always colour plus words (stickers say \"RUNS DRY\", not just red).",
+      "Numbers are Barlow, tabular, and big when they are the answer.",
+      "Phone: tabs become a fixed bottom bar in the thumb zone."
+    ],
+    "rules": [
+      {
+        "name": "The One Lit Button Rule",
+        "body": "Teal fill marks the single primary action in a tool. A second teal-filled button on the same screen is a bug.",
+        "section": "colors"
+      },
+      {
+        "name": "The Say-It-Too Rule",
+        "body": "A state colour never stands alone: it rides with a sticker word, a label or a number with units.",
+        "section": "colors"
+      },
+      {
+        "name": "The Parts-Stay-In-The-Bay Rule",
+        "body": "Part hues are for identifying machines, never for UI state or decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Nameplate Rule",
+        "body": "Pixelify Sans appears only on the app name, headings and window title bars. Never body, buttons, inputs or tables.",
+        "section": "typography"
+      },
+      {
+        "name": "The Honest Digits Rule",
+        "body": "Any number, even inside a title bar, is set in Barlow: Pixelify's 2 reads as an 8 at small sizes.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Shadow Rule",
+        "body": "Windows share one shadow. Depth beyond that is tone and rings, not bigger shadows.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do use the `:root` tokens in `src/index.css` for every colour, radius and spacing value; they are the user's chosen theme and are law.",
+      "Do space in multiples of the 8px cell.",
+      "Do put Ink (#13161a) text on any bright fill and check 4.5:1 for all text.",
+      "Do keep the 2px teal focus ring visible on everything keyboard-reachable, with a keyboard path for every drag.",
+      "Do set numbers in Barlow with tabular figures, including inside title bars.",
+      "Do test at 375px: bottom tab bar, no horizontal overflow, wide tables scroll in their own box."
+    ],
+    "donts": [
+      "Don't use Pixelify Sans for body, buttons, inputs, tables or numbers.",
+      "Don't add a second teal-filled button to a tool, or use teal for state.",
+      "Don't swap fonts, palette or world, add a light theme, or bring back the pharmacy-label look (Archivo, yellow stickers).",
+      "Don't copy game art, logos or branding.",
+      "Don't use part hues outside the bay and machine swatches.",
+      "Don't show state by colour alone.",
+      "Don't fill destructive buttons red; outline them."
+    ]
+  }
+}
