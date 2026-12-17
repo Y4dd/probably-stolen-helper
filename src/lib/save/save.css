@@ -1,0 +1,61 @@
+.save-import {
+  display: grid;
+  gap: 4px;
+}
+
+.save-import-button {
+  justify-self: start;
+  padding: 6px 14px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Visually hidden but still focusable; the label shows the focus ring. */
+.save-import-button input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.save-import-button:focus-within {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.save-import-hint,
+.save-import-done {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.save-import-hint input {
+  max-width: 100%;
+  font: inherit;
+  font-family: ui-monospace, monospace;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+
+.save-import-error {
+  margin: 0;
+  color: var(--accent);
+}
+
+.save-import-preview p {
+  margin: 4px 0;
+}
+
+.save-import-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
