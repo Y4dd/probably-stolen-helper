@@ -220,17 +220,17 @@ export const BAY = {
 
 // Footprints a module can have. Guides say shapes vary but draw none, so the player picks the one they see in game.
 export const FOOTPRINTS: { id: string; name: string; cells: [number, number][] }[] = [
-  { id: '1', name: '1 cell', cells: [[0, 0]] },
   { id: '2', name: '2 in a line', cells: [[0, 0], [1, 0]] },
   { id: '3', name: '3 in a line', cells: [[0, 0], [1, 0], [2, 0]] },
   { id: '3l', name: '3, corner', cells: [[0, 0], [1, 0], [0, 1]] },
   { id: '4l', name: '4, L', cells: [[0, 0], [1, 0], [2, 0], [2, 1]] }, // as the game stores it; modules turn but never flip
+  { id: '4j', name: '4, L flipped', cells: [[0, 0], [1, 0], [2, 0], [0, 1]] },
   { id: '4t', name: '4, T', cells: [[0, 0], [1, 0], [2, 0], [1, 1]] },
   { id: '4s', name: '4, S', cells: [[1, 0], [2, 0], [0, 1], [1, 1]] },
   { id: '4', name: '4 in a line', cells: [[0, 0], [1, 0], [2, 0], [3, 0]] },
   { id: '2x2', name: '2 × 2 square', cells: [[0, 0], [1, 0], [0, 1], [1, 1]] },
-  { id: '5p', name: '5, P', cells: [[0, 0], [1, 0], [0, 1], [1, 1], [1, 2]] },
-  { id: '5u', name: '5, U', cells: [[0, 0], [1, 0], [1, 1], [0, 2], [1, 2]] },
+  { id: '5p', name: '5, 2 × 2 plus one', cells: [[0, 0], [1, 0], [0, 1], [1, 1], [1, 2]] },
+  { id: '5u', name: '5, C', cells: [[0, 0], [1, 0], [1, 1], [0, 2], [1, 2]] },
 ]
 export const NODES = [
   { id: 'node-small', name: 'Node (Small)', cells: [[0, 0]] as [number, number][] },

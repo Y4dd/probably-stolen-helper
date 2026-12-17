@@ -181,7 +181,7 @@ export default function Modules() {
     const plain = owned.find((o) => o.kind === kind && !o.stats && o.traits.length === 0 && o.shape === 'normal')
     if (plain) return edit(plain.id, { count: plain.count + 1 })
     const id = Math.max(0, ...owned.map((o) => o.id)) + 1
-    setOwned((l) => [...l, { id, kind, cells: node ? node.cells : FOOTPRINTS[1].cells, count: 1, shape: 'normal', traits: [] }])
+    setOwned((l) => [...l, { id, kind, cells: node ? node.cells : FOOTPRINTS.find((f) => f.id === '2x2')!.cells, count: 1, shape: 'normal', traits: [] }])
     if (!node) setSelected(id)
   }
   /** Moves one spare module from the save into this machine's list. */
