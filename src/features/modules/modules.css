@@ -590,3 +590,30 @@
   padding: 3px 10px;
   border-radius: 999px;
 }
+
+/* ---- whole shop ---- */
+.mod-view { margin: 4px 0 14px; }
+.shop-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
+.shop-machine {
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  border: 1.5px solid var(--border);
+}
+.shop-machine.is-keep, .shop-machine.is-empty { opacity: 0.85; }
+.shop-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.shop-rank {
+  width: 24px; height: 24px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--accent); color: var(--ink); font-weight: 700; font-size: 0.8rem;
+}
+.shop-count { color: var(--muted); font-size: 0.85rem; }
+.shop-order { margin-left: auto; display: flex; gap: 4px; }
+.shop-order button { min-width: 36px; min-height: 36px; display: grid; place-items: center; border-radius: var(--radius); }
+.shop-controls { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; }
+.shop-controls .mod-seg, .shop-controls .mod-goal { margin: 0; }
+.shop-result { margin-top: 10px; }
+.shop-result .mod-bay { max-width: calc(var(--bw) * 40px); margin: 0 0 8px; }
+.shop-totals, .shop-moves { margin: 4px 0; font-size: 0.9rem; }
+.shop-totals small { color: var(--muted); }
+.shop-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin: 0 4px 0 2px; vertical-align: 1px; }

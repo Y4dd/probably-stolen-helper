@@ -105,7 +105,7 @@ export function evaluate(placed: Placed[]): { each: Stats[]; total: Stats } {
   return { each, total: each.reduce(add, ZERO) }
 }
 
-const score = (t: Stats, goal: Goal, weight: Stats) => {
+export const score = (t: Stats, goal: Goal, weight: Stats) => {
   const others = (['p', 'e', 'q'] as const).filter((k) => k !== goal)
   // the goal first; then Efficiency (power) and the other stats break ties
   return t[goal] * weight[goal] * 1000 + (goal === 'e' ? 0 : t.e * 2) + others.reduce((s, k) => s + t[k] * weight[k], 0)

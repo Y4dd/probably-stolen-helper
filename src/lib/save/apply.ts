@@ -62,6 +62,23 @@ export function nextModules(prevRaw: string | null, machine: SaveMachine & { mac
   return { ...base, [machine.machineId]: toPieces(machine.modules) }
 }
 
+export const SHOP_KEY = 'modules:shop'
+/** One machine of the shop, as the Modules tab's shop planner reads it. Pieces are one per module, with where they sit now. */
+export type ShopMachine = { key: string; name: string; machineId: string | null; stage: 1 | 2 | 3; pieces: (Piece & { fixed?: boolean })[] }
+export type Shop = { machines: ShopMachine[]; spares: Piece[] }
+
+/** Every machine's modules and the spares, for planning the whole shop at once. */
+export function toShop(machines: SaveMachine[], spares: SaveModule[]): Shop {
+  const one = (m: SaveModule, i: number) => ({
+    id: i + 1, kind: m.kind, name: m.name, cells: m.cells, count: 1, shape: 'normal' as const, traits: m.traits as Piece['traits'], stats: m.stats,
+    ...(m.placed.length && { at: [m.placed] }), ...(!m.universal && { fixed: true }),
+  })
+  return {
+    machines: machines.map((m, i) => ({ key: `${i}:${m.name}`, name: m.name, machineId: m.machineId, stage: m.stage, pieces: m.modules.map(one) })),
+    spares: spares.map(one),
+  }
+}
+
 /** Writes every value (JSON-encoded) and returns what undo needs. Throws if storage refuses (quota, private mode). */
 export function write(storage: Store, values: Record<string, unknown>): Snapshot {
   const snap: Snapshot = { before: {}, after: {} }

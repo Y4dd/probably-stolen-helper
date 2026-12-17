@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react'
 import { STORE_KEY } from '../../features/bay/model'
 import { parseSave, SaveError, type ParsedSave } from './parse'
-import { INVENTORY_KEY, MODULES_KEY, SAVE_FOLDER, SPARES_KEY, nextBayStore, nextInventory, nextModules, SAVE_KEY, toPieces, undo, write, type SaveRecord, type Snapshot } from './apply'
+import { INVENTORY_KEY, MODULES_KEY, SAVE_FOLDER, SHOP_KEY, SPARES_KEY, toShop, nextBayStore, nextInventory, nextModules, SAVE_KEY, toPieces, undo, write, type SaveRecord, type Snapshot } from './apply'
 import { OPEN_EVENT } from './open'
 import './save.css'
 
@@ -97,9 +97,14 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
     }
     const stages = { ...(prev && typeof prev === 'object' ? prev : {}), [m.machineId]: m.stage }
     apply(
-      { [MODULES_KEY]: nextModules(get(MODULES_KEY), m), [SPARES_KEY]: toPieces(save.data.spareModules), 'modules:machine': m.machineId, 'modules:stages': stages },
+      { [MODULES_KEY]: nextModules(get(MODULES_KEY), m), [SPARES_KEY]: toPieces(save.data.spareModules), [SHOP_KEY]: toShop(save.data.machines, save.data.spareModules), 'modules:machine': m.machineId, 'modules:stages': stages },
       `Loaded the modules in your ${m.name} into Modules, replacing that machine's list.`,
     )
+  }
+
+  function loadShop() {
+    if (!save) return
+    apply({ [SHOP_KEY]: toShop(save.data.machines, save.data.spareModules) }, 'Loaded every machine and spare module into Modules. Open its Whole shop view to share them out.')
   }
 
   function revert() {
@@ -176,6 +181,7 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
                   {machines.map((m, i) => <option key={i} value={i}>{m.name} ({plural(m.modules.length, 'module')})</option>)}
                 </select>
                 <button type="button" onClick={loadModules}>Load its modules</button>
+                <button type="button" onClick={loadShop}>Load every machine's modules</button>
               </p>
             )}
           </div>

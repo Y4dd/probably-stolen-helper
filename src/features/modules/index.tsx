@@ -3,14 +3,14 @@ import { useLocalStorage } from '../../lib/useLocalStorage'
 import { machineColor } from '../energy/meter'
 import { ACHIEVEMENT, BAY, FOOTPRINTS, MACHINES, MODULES, NODES, SHAPES, SOURCES, TRAIT_NOTES, TRAITS, TYPE_COLOR, type Machine, type SourceKey, type Stats, type Target, type Trait } from './data'
 import { bestFor, effective, moduleById, powerUse, reached } from './calc'
-import { baseStats, bayMask, bestLayout, type Goal, type Layout, type Piece } from './layout'
+import { baseStats, bayMask, bestLayout, type Goal } from './layout'
+import { BayGrid, Mini } from './parts'
+import { KEYS, KIND_NAME, nameOf, signed, STAT, strengthFor, toPiece, typeColor, isNode, type Owned } from './helpers'
+import ShopView from './shop'
 import './modules.css'
 
-const STAT = { p: 'Performance', e: 'Efficiency', q: 'Quality' } as const
-const KEYS = ['p', 'e', 'q'] as const
 // Suggestions use modules a player can buy; cores and corrupted ones are listed in the guide only.
 const POOL = MODULES.filter((m) => m.value <= 125 && m.id !== 'corrupted' && !m.unverified)
-const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`)
 const round = (n: number) => Math.round(n * 10) / 10
 const swatch = (name: string) => ({ '--part': machineColor(name) }) as CSSProperties
 
@@ -84,76 +84,13 @@ function TargetRow({ t, total }: { t: Target; total: Stats }) {
   )
 }
 
-const KIND_NAME = (kind: string) => (kind === 'node-small' ? 'Node (Small)' : kind === 'node-medium' ? 'Node (Medium)' : (moduleById(kind)?.name ?? kind))
-const isNode = (kind: string) => kind.startsWith('node')
-/** Cap colour as in game: red Performance, gold Quality, green Efficiency, purple glitched. */
-function typeColor(kind: string, stats?: Stats): string {
-  if (isNode(kind)) return TYPE_COLOR.node
-  if (kind === 'corrupted') return TYPE_COLOR.glitched
-  const s = stats ?? moduleById(kind)?.stats ?? { p: 0, e: 0, q: 0 }
-  const top = KEYS.reduce((a, k) => (s[k] > s[a] ? k : a), 'p' as 'p' | 'e' | 'q')
-  return TYPE_COLOR[top]
-}
-/** Name to show: ours for known modules, the game's for others read from a save. */
-const nameOf = (o: { kind: string; name?: string }) => (moduleById(o.kind) || isNode(o.kind) ? KIND_NAME(o.kind) : (o.name ?? o.kind))
-/** Strength follows size in the saves checked: 3-cell basic modules are 75%, 5-cell advanced ones 125%. */
-const strengthFor = (kind: string, cells: number): Piece['shape'] =>
-  ['performance', 'efficiency', 'quality'].includes(kind) && cells === 3 ? 'weak' : ['overclock', 'eco', 'refinement'].includes(kind) && cells === 5 ? 'strong' : 'normal'
-const toPiece = (o: Owned): Piece => ({ ...o, kind: isNode(o.kind) ? 'node' : o.kind })
-
-type Owned = Piece // kind keeps node-small / node-medium for display
-
-function Mini({ cells, color }: { cells: [number, number][]; color: string }) {
-  const w = Math.max(...cells.map((c) => c[0])) + 1, h = Math.max(...cells.map((c) => c[1])) + 1
-  return (
-    <span className="mod-mini" style={{ gridTemplateColumns: `repeat(${w}, 7px)`, gridTemplateRows: `repeat(${h}, 7px)` }} aria-hidden="true">
-      {cells.map(([x, y]) => <i key={`${x},${y}`} style={{ gridColumn: x + 1, gridRow: y + 1, background: color }} />)}
-    </span>
-  )
-}
-
-function BayGrid({ mask, layout }: { mask: boolean[][]; layout: Layout }) {
-  const owner = new Map<string, number>()
-  layout.placed.forEach((p, i) => p.cells.forEach(([x, y]) => owner.set(`${x},${y}`, i)))
-  const W = mask[0].length
-  return (
-    <div className="mod-bay" style={{ gridTemplateColumns: `repeat(${W}, 1fr)`, '--bw': W } as CSSProperties} role="img" aria-label={`Bay layout: ${layout.placed.map((p) => (p.piece.kind === 'node' ? 'Node' : nameOf(p.piece))).join(', ') || 'empty'}`}>
-      {mask.flatMap((row, y) =>
-        row.map((ok, x) => {
-          const i = owner.get(`${x},${y}`)
-          if (!ok) return <span key={`${x},${y}`} className="mod-cell is-blocked" />
-          if (i === undefined) return <span key={`${x},${y}`} className="mod-cell" />
-          const p = layout.placed[i]
-          const same = (dx: number, dy: number) => owner.get(`${x + dx},${y + dy}`) === i
-          const first = p.cells[0][0] === x && p.cells[0][1] === y
-          const kind = p.piece.kind === 'node' ? 'node-small' : p.piece.kind
-          return (
-            <span
-              key={`${x},${y}`}
-              className={`mod-cell is-piece ${p.piece.kind === 'node' ? 'is-node' : ''} ${same(1, 0) ? 'join-r' : ''} ${same(0, 1) ? 'join-b' : ''} ${same(1, 0) && same(0, 1) && same(1, 1) ? 'join-rb' : ''}`}
-              style={{
-                '--c': typeColor(kind, p.piece.stats),
-                borderTopLeftRadius: same(0, -1) || same(-1, 0) ? 0 : undefined,
-                borderTopRightRadius: same(0, -1) || same(1, 0) ? 0 : undefined,
-                borderBottomLeftRadius: same(0, 1) || same(-1, 0) ? 0 : undefined,
-                borderBottomRightRadius: same(0, 1) || same(1, 0) ? 0 : undefined,
-              } as CSSProperties}
-            >
-              {first && <b>{p.piece.kind === 'node' ? 'N' : nameOf(p.piece).slice(0, 2)}</b>}
-            </span>
-          )
-        }),
-      )}
-    </div>
-  )
-}
-
 export default function Modules() {
   const [machineId, setMachineId] = useLocalStorage<string>('modules:machine', MACHINES[0].id)
   const [all, setAll] = useLocalStorage<Record<string, Owned[]>>('modules:owned', {})
   const [stages, setStages] = useLocalStorage<Record<string, 1 | 2 | 3>>('modules:stages', {})
   const [spares, setSpares] = useLocalStorage<Owned[]>('modules:spares', [])
   const [selected, setSelected] = useState<number | null>(null)
+  const [view, setView] = useLocalStorage<'one' | 'shop'>('modules:view', 'one')
   const [goals, setGoals] = useLocalStorage<Record<string, Goal>>('modules:goal', {})
   const m: Machine = MACHINES.find((x) => x.id === machineId) ?? MACHINES[0]
   const owned = useMemo(() => (Array.isArray(all[m.id]) ? all[m.id] : []), [all, m.id])
@@ -202,6 +139,16 @@ export default function Modules() {
       <h2>Modules</h2>
       <p className="mod-intro">Pick a machine and add the modules you own. You get the best way to lay them out, and what each upgrade still needs.</p>
 
+      <div className="mod-seg mod-view" role="group" aria-label="View">
+        <button type="button" aria-pressed={view === 'one'} onClick={() => setView('one')}>One machine</button>
+        <button type="button" aria-pressed={view === 'shop'} onClick={() => setView('shop')}>Whole shop</button>
+      </div>
+      {view === 'shop' ? (
+        <section className="win" aria-labelledby="shop-h">
+          <h3 className="win-title" id="shop-h">Whole shop</h3>
+          <div className="win-body"><ShopView /></div>
+        </section>
+      ) : (<>
       <nav className="mod-machines" aria-label="Machine">
         {MACHINES.map((x) => (
           <button key={x.id} type="button" className="mod-machine" aria-pressed={x.id === m.id} style={swatch(x.name)} onClick={() => setMachineId(x.id)}>
@@ -432,6 +379,7 @@ export default function Modules() {
           <Sources keys={m.sources} />
         </div>
       </section>
+      </>)}
 
       <section className="win mod-guide" aria-labelledby="mod-guide-h">
         <h3 className="win-title" id="mod-guide-h">Module guide</h3>

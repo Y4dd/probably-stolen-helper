@@ -13,6 +13,7 @@ export type SaveModule = {
   stats: { p: number; e: number; q: number }
   traits: string[] // Modules tab trait ids
   unknown: string[] // effect tags this helper doesn't know yet
+  universal: boolean // false for machine-only modules (solvent recovery, DNA filter...), which can't move
 }
 export type SaveMachine = { name: string; machineId: string | null; stage: 1 | 2 | 3; modules: SaveModule[] }
 export type ParsedSave = { version: string; inventory: Item[]; bays: Bay[]; machines: SaveMachine[]; spareModules: SaveModule[] }
@@ -87,7 +88,7 @@ export function saveModule(it: SaveItem): SaveModule | null {
     if (TRAIT_IDS.has(id)) traits.push(id)
     else unknown.push(v.internalValueString)
   }
-  return { kind, name: it.name || it.identifier, cells, placed: [], stats, traits, unknown }
+  return { kind, name: it.name || it.identifier, cells, placed: [], stats, traits, unknown, universal: type === 'MODULE_TYPE_UNIVERSAL' }
 }
 const TRAIT_IDS = new Set(TRAITS.map((t) => t.id as string))
 
@@ -231,7 +232,7 @@ export function parseSave(text: string): ParsedSave {
         } else if (!hasKey(p, 'MACHINE') && !NOT_OWNED.has(p.identifier)) {
           const m = saveModule(it)
           // machine-only modules (DNA filter, solvent recovery...) can't go in another machine, so only universal ones are spares
-          if (m && value(it, 'MODULE_TYPE')?.internalValueString === 'MODULE_TYPE_UNIVERSAL') spareModules.push(m)
+          if (m?.universal) spareModules.push(m)
         }
       }
       const location = parent.has(p.uuid) ? p.name || p.identifier : label
