@@ -57,4 +57,4 @@ Name: Probably Stolen Helper. Unofficial fan tool; must not imitate the game's o
 
 ## Accessibility & Inclusion
 
-Keyboard alternatives for drag and drop, labelled controls, visible focus, light and dark mode. No formal standard set.
+Keyboard alternatives for drag and drop, labelled controls, visible focus, dark only (the use scene is a dim room, 4.5:1 text contrast). No formal standard set.

@@ -27,8 +27,25 @@
   padding: 2px 9px;
 }
 
-.tonight-lead p {
+.tonight-lead .tonight-facts {
   margin: calc(var(--cell) * 2) 0 0;
+  grid-template-columns: auto 1fr;
+}
+
+.tonight-lead .tonight-facts dt {
+  font: 700 0.8rem/1.6 var(--font-label);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.tonight-lead .tonight-facts dd {
+  text-align: left;
+  font-weight: 400;
+}
+
+.tonight-lead .tonight-facts button {
+  margin-left: var(--cell);
 }
 
 .tonight-cards {
@@ -65,7 +82,9 @@
 
 .tonight-card h3 a {
   color: var(--text);
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-color: var(--link);
+  text-decoration-thickness: 2px;
 }
 
 .tonight-card h3 a:hover {

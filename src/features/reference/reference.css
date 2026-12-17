@@ -17,7 +17,7 @@
 }
 
 .reference-chip {
-  border-radius: 999px;
+  border-radius: var(--radius);
   padding: 2px 12px;
   font-size: 0.875rem;
 }

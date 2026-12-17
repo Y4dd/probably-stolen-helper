@@ -31,8 +31,7 @@ export default function Tonight() {
 
   return (
     <div className="tonight">
-      <h2>Tonight</h2>
-      <p className="muted">Your night at a glance. Each card opens its tool.</p>
+      <h2 className="visually-hidden">Tonight</h2>
       <section className="tonight-lead" aria-labelledby="tonight-verdict">
         <h3 id="tonight-verdict">{h.title}</h3>
         {h.stickers.length > 0 && (
@@ -42,26 +41,17 @@ export default function Tonight() {
             ))}
           </ul>
         )}
-        {!t.save && (
-          <p><button type="button" className="primary" onClick={openSaveLoader}>Load my save</button></p>
-        )}
+        <dl className="tonight-facts">
+          <dt>Save</dt>
+          <dd>
+            {t.save
+              ? <>{t.save.fileName}, loaded {ago(t.save.at, now)}: {plural(t.save.items, 'item')}, {plural(t.save.bays, 'machine bay')}</>
+              : 'Not loaded'}{' '}
+            <button type="button" onClick={openSaveLoader}>{t.save ? 'Load a newer save' : 'Load my save'}</button>
+          </dd>
+        </dl>
       </section>
       <div className="tonight-cards">
-        <Card title="Your save">
-          {t.save ? (
-            <p>
-              {t.save.fileName}, loaded {ago(t.save.at, now)}: {plural(t.save.items, 'item')}, {plural(t.save.bays, 'machine bay')}.
-            </p>
-          ) : (
-            <p>Load your save to fill in your inventory and Machine Bay.</p>
-          )}
-          <p>
-            <button type="button" onClick={openSaveLoader}>
-              {t.save ? 'Load a newer save' : 'Load my save'}
-            </button>
-          </p>
-        </Card>
-
         <Card title="To buy" href="#chemicals">
           {t.buy === null ? (
             <p>Nothing planned. <a href="#chemicals">Pick what to make in Chemicals.</a></p>

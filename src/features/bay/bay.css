@@ -11,10 +11,6 @@
 
 .bay button {
   padding: 5px 12px;
-  border: 1px solid var(--border);
-  background: none;
-  border-radius: 6px;
-  cursor: pointer;
 }
 
 .bay button:disabled {
@@ -63,8 +59,13 @@
   gap: 8px 12px;
   margin: 12px 0;
   padding: 8px 12px;
-  border: 1px solid var(--accent);
-  border-radius: 6px;
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
+}
+
+/* the selected item's panel is the current selection, so it carries the yellow */
+.bay-selpanel {
+  border-color: var(--accent);
 }
 
 .bay-proposal p {
