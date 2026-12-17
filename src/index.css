@@ -1,4 +1,4 @@
-/* G1 "Machine Bay window" theme: the game's own inventory window. Slate panels on a cell grid, grey title bars,
+/* Theme A "Lit slate": the game's Machine Bay window, lit up. Slate panels, grey title bars, rounded corners,
    light bevelled buttons, red for danger (the close button), orange and green battery colours. Pixel headings only. */
 @font-face {
   font-family: 'Pixelify Sans';
@@ -425,4 +425,51 @@ li {
 
 html {
   scrollbar-color: var(--control) var(--bg);
+}
+
+/* Game-style window: slate panel with a grey title bar. Shared by every page (the Bay uses its own copy, .bay-win).
+   <section class="win"><div class="win-title"><span>Title</span><span class="win-meta">…</span></div><div class="win-body">…</div></section> */
+.win {
+  background: var(--surface);
+  border-radius: calc(var(--radius) + 2px);
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 6px 18px rgb(0 0 0 / 0.35);
+  min-width: 0;
+}
+
+.win-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cell);
+  margin: 0;
+  padding: 6px 12px;
+  background: var(--titlebar);
+  font: 700 0.95rem/1.2 var(--font-head);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+/* numbers and side info in a title bar: Barlow, since Pixelify's 2 reads as an 8 at small sizes */
+.win-meta {
+  white-space: nowrap;
+  font: 600 0.85rem/1 var(--font);
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.win-meta b {
+  font: 700 1.25rem/1 var(--font);
+  color: var(--ok);
+  margin-right: 2px;
+}
+
+.win-body {
+  padding: 10px 12px;
+}
+
+/* a big headline number (kJ, nights, totals): Barlow, coloured by meaning */
+.big-num {
+  font: 700 2.25rem/1 var(--font);
+  margin-right: 4px;
 }
