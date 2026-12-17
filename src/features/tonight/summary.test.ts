@@ -73,6 +73,14 @@ describe('headline', () => {
     const h = headline(summarize(from({ 'chemicals:list': [{ recipeId: SEED_RECIPES[0].id, count: 1 }] })))
     expect(h).toMatchObject({ tone: 'warn', next: { href: '#chemicals' } })
   })
+  it('treats a generator already below the store threshold as urgent', () => {
+    const t = summarize(from({
+      'energy:machines': [{ id: '1', name: 'Fine', capacity: 10, charge: 10, draw: 1, received: 1 }],
+      'energy:reactor': { integrity: 20, baseLoss: 5, upgrades: 0 },
+    }))
+    expect(t.generator).toMatchObject({ storePower: 'now', tonight: true })
+    expect(headline(t)).toMatchObject({ title: 'The generator is too weak to power the store', tone: 'danger' })
+  })
   it('is green with no next step when every machine makes it', () => {
     const t = summarize(from({ 'energy:machines': [{ id: '1', name: 'Fine', capacity: 100, charge: 50, draw: 5, received: 1 }] }))
     expect(t.battery).toMatchObject({ kind: 'ok', nights: 13 })

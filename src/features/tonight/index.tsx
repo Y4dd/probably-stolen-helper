@@ -33,7 +33,7 @@ function Card({ title, href, figure, tone, unit, children }: {
       </h3>
       <div className="win-body">
         <p className="tonight-fig">
-          <span className="big-num">{figure === null ? '–' : typeof figure === 'number' ? figure.toLocaleString() : figure}</span>
+          <span className="big-num">{figure === null ? '—' : typeof figure === 'number' ? figure.toLocaleString() : figure}</span>
           <span className="tonight-unit">{unit}</span>
         </p>
         {children}
@@ -75,23 +75,23 @@ export default function Tonight() {
               ))}
             </ul>
           )}
-          {!t.save ? (
+          {h.next ? (
+            <div className="tonight-actions">
+              <a className="tonight-go" href={h.next.href}>{h.next.label} <span aria-hidden="true">→</span></a>
+            </div>
+          ) : !t.save && (
             <div className="tonight-actions">
               <button type="button" className="primary" onClick={openSaveLoader}>Load my save</button>
               <p className="muted">Fills in your inventory, Machine Bay and batteries from the game. Nothing leaves your device.</p>
             </div>
-          ) : h.next && (
-            <div className="tonight-actions">
-              <a className="tonight-go" href={h.next.href}>{h.next.label} <span aria-hidden="true">→</span></a>
-            </div>
           )}
         </div>
-        {t.save && (
+        {(t.save || h.next) && (
           <div className="tonight-save">
-            <p>
-              <strong>{t.save.fileName}</strong>: {plural(t.save.items, 'item')}, {plural(t.save.bays, 'machine bay')}
-            </p>
-            <button type="button" onClick={openSaveLoader}>Load a newer save</button>
+            {t.save
+              ? <p><strong>{t.save.fileName}</strong>: {plural(t.save.items, 'item')}, {plural(t.save.bays, 'machine bay')}</p>
+              : <p>No save loaded. Your save fills in your inventory, bay and batteries.</p>}
+            <button type="button" onClick={openSaveLoader}>{t.save ? 'Load a newer save' : 'Load my save'}</button>
           </div>
         )}
       </section>
