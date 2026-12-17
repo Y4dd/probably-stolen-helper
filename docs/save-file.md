@@ -1,0 +1,132 @@
+# Save-file investigation
+
+Research notes for wave 2 feature 8 (save-file import). No app code here.
+
+**How this was found:** I inspected a real local install read-only in December 2026, on game build
+`VERSION 100-Rev13` (the `saveVersion` field). I found no community page (Steam discussions, PCGamingWiki,
+Reddit, modding sites) that documents the save location or format, so most facts below come from that local
+check, not from a citable source. Anything I inferred rather than read directly is marked **(inferred)**.
+This doc describes field names and structure only. It holds no save contents.
+
+## The game
+
+- *Probably Stolen*, developed by Questing Goose Studio and published by tinyBuild. Steam app id 4348910.
+  Sources: <https://store.steampowered.com/app/4348910>,
+  <https://www.gamedeveloper.com/press-release/tinybuild-announces-probably-stolen-a-cyberpunk-pixel-art-shop-simulator-where-the-goods-aren-t-purely-legal>
+- Engine: **Unity 2021.3** (the game's `Player.log` reports its engine version).
+- Saves use **Easy Save 3 (ES3)**, a Unity asset. The files have the `.es3` extension, and every value is
+  wrapped as `{"__type": "...", "value": ...}`, which is ES3's JSON layout. Its docs: <https://docs.moodkie.com/easy-save-3/>
+
+## Where saves live
+
+```
+%USERPROFILE%\AppData\LocalLow\Questing Goose Studio\Probably Stolen\
+```
+
+That is Unity's `Application.persistentDataPath` for company "Questing Goose Studio" and product "Probably Stolen"
+(<https://docs.unity3d.com/ScriptReference/Application-persistentDataPath.html>). `LocalLow` is hidden by default.
+The quickest way there is to paste the path above into Explorer's address bar.
+
+| File | What it is |
+|------|------------|
+| `save_<slot>.es3` | The current save for a slot (slots 0, 1, 2, ...). About 1-3 MB each. |
+| `save_<slot>_day<N>_<yyyymmdd-hhmmss>.es3` | Rolling backups taken on earlier days. Same format. |
+| `saves_index.es3` | The slot list. Each `preview_<slot>` has slotId, credit, dayCount, lastSaveDateTime, version, start scenario and customName. Each `history_<slot>` lists that slot's backups. `activeSaveSlotId` is the last slot played. |
+| `SaveFile.es3` | Options and keybinds. Not game state. |
+| `Player.log`, `Player-prev.log`, `GameLog_*.txt` | Unity and game logs. |
+| `mod-trust-list.json`, `mod-audit.log` | Mod-loader bookkeeping. Not needed. |
+
+On Steam Deck or Proton the folder should be the same path inside the game's Proton prefix **(inferred, not checked)**.
+
+## Format
+
+- **Plain UTF-8 text, not encrypted or compressed.** The file starts with `{`.
+  ES3 can encrypt or gzip files, but this game doesn't.
+- **Almost JSON, but not quite.** ES3 writes dictionary keys that aren't strings with no quotes, for example
+  `"PhoneClientDict":{8376:{...}}`, so a plain `JSON.parse` fails. After quoting those bare numeric keys,
+  the whole file parses.
+- The file has two top-level keys, each holding an ES3 wrapper `{"__type": "<Class>,Assembly-CSharp", "value": {...}}`:
+  - `playerStore` (class `PlayerStore`, ~180 fields): cash, rent and loan timers, markups, run stats,
+    client trackers, reputations and **all inventories**. It also holds `storeName` and `playerName`,
+    which the player typed in. An importer should ignore both and never show or store them.
+  - `storeStation` (class `StoreStation`): station state, such as day counter, events, traffic and water purity.
+
+### Inventories
+
+Each inventory is a field named `*InvJSON` on `playerStore.value`, and its value is a **string that holds JSON**
+(parse it a second time). These inner strings are strict JSON. Fields seen:
+`mainInvJSON` (the store floor and everything on it, by far the biggest), `backInvJSON`, `showcaseInvJSON`,
+`docInvJSON`, `cassettePlayerInvJSON`, `trashcanInvJSON`, `soldInvJSON` (items already sold),
+`hirelingInvJSON`, `hiddenInvJSON`, `vendingMachineInvJSON`, `vendingFountainInvJSON`.
+
+Each one parses to `{ "saveItems": [ item, ... ] }`. That is a **flat list**. Nesting is stored as references:
+
+| Item field | Meaning |
+|------------|---------|
+| `identifier` | Stable internal id, e.g. `powerblock`, `hydroponic`, `machine_bay_ext`. Use this as the key. |
+| `name`, `shortDescription`, `flavorText` | Display text (English in the checked install). |
+| `uuid` | This item's id within the save. |
+| `childItems` | Array of child `uuid`s: the items inside this container or machine. |
+| `childItemInventoryNode` | One entry per child. Always `1` in the saves checked **(meaning unknown, probably which sub-grid of the container)**. |
+| `unitCount` | Stack size. |
+| `unitBaseValue`, `unitValue`, `lateUnitValue`, `backupUnitValue` | Value numbers. Which one matches the in-game price is **unverified**. |
+| `itemShape` | Footprint in its own unrotated frame: `<width>k__BackingField`, `<height>k__BackingField`, and `data`, a width x height 1/0 mask for non-rectangular items (e.g. some system modules are L-shaped). |
+| `itemModifiedShape` | The same, but **as placed**: `<minX>k__BackingField`, `<minY>k__BackingField` = top-left grid cell inside the parent container, and `<orientation>k__BackingField` 0-3 = quarter turns. `<flipped>k__BackingField` was always false. |
+| `_keys` / `_values` | Parallel arrays of item properties ("features"). Each value has `<identifier>k__BackingField`, `valueEnabled`, and one typed slot in use (`valueInt`, `valueFloat`, `valueBool`, `internalValueString`, ...). Examples: `MACHINE`, `CONTAINER_TAG`, `ENERGY_CELL`, `power_source_item_energy`, `power_source_item_max_energy`, `CONTRABAND_LEVEL`, `BOUGHT_PRICE_TAG`, `DURABILITY_TAG`, plant traits and chemical `CURRENT_PART_*` amounts. |
+
+The root of `mainInvJSON` is a single `save_bag` item. Every other item is reachable from it through `childItems`.
+
+### Machine Bay
+
+- A Machine Bay is just an item in `mainInvJSON`: `identifier` is `machine_bay` or `machine_bay_ext` (displayed as "Machine Bay (Expanded)").
+  Its `itemShape` (4x4) is its footprint on the store floor, **not** its inner grid size.
+- Its `childItems` are the items in the bay. For each child, `itemModifiedShape.minX/minY` gives the top-left cell.
+  When `orientation` is odd (1 or 3), width and height are swapped.
+  **(inferred, cross-checked)** With that rule, the children of one Expanded bay fill an 11 x 14 area with zero overlaps,
+  which matches the in-game bay size in `CLAUDE.md`. Without the swap, 19 cells overlap. A small standard bay
+  filled 6 x 6 cells with no overlaps.
+- The inner grid size isn't stored on the bay item (its `_keys` are only tags like `CONTAINER_TAG`, `STORAGE`).
+  An importer needs a small lookup table, `machine_bay_ext` -> 11 x 14, plus the standard bay's size once someone confirms it.
+  As a fallback it can use the children's extent as a lower bound.
+- Cells installed in a machine show up as that machine's own `childItems` (e.g. an `energy_credit` inside a `hydroponic`).
+  So the optimizer can tell "machine with a cell" from the save **(inferred)**.
+- Energy: cells and converters carry `power_source_item_energy` and `power_source_item_max_energy` as `valueInt`.
+  Their unit (kJ?) is **unverified**.
+- How the `data` mask rotates for non-rectangular items is **unverified**: no L-shaped item was in a bay checked.
+
+## Feasibility verdict
+
+**Feasible, and fairly easy.** A static page can read everything it needs with `<input type="file">` and
+`File.text()`, with no server and no dependency:
+
+- **Inventory:** yes. Every item has an id, name, count, values and parent container.
+- **Machine Bay layout:** yes. It has the bay type, every item's position and rotation, and which machines hold cells. The only missing
+  piece is the bay's inner size, which needs a small sourced lookup table.
+
+Risks: the format is undocumented and can change with game patches. Check `saveVersion` and fail with a clear message on
+unknown shapes. Files are 1-3 MB, which is fine to parse on the main thread (a Web Worker isn't needed).
+
+## Proposed parsing approach (wave 2)
+
+1. **Pick:** `<input type="file" accept=".es3">`, with a note giving the `%USERPROFILE%\AppData\LocalLow\...` path above. Read it with `await file.text()`.
+   The file stays in the browser. Never upload it.
+2. **Detect:** the first non-space character must be `{`. Otherwise report "encrypted/compressed or not a save".
+   Check that `playerStore` exists, and show `saveVersion`.
+3. **Fix ES3 keys:** write a small scanner that walks the text, tracks whether it is inside a string (handling `\"` escapes), and outside strings
+   quotes a bare key matching `-?\d+` when it follows `{` or `,` and comes before `:`. A blind regex mostly works, but it could
+   corrupt text inside strings such as `flavorText`. Then call `JSON.parse`.
+4. **Inventories:** for each `playerStore.value.*InvJSON` string, `JSON.parse` it and index `saveItems` by `uuid`.
+   Build a parent map from `childItems`. Skip `soldInvJSON` and `trashcanInvJSON` for "what I own".
+5. **Map to app types:**
+   - Inventory rows: `identifier`, `name`, `unitCount`, value field(s), and location = chain of parent container names.
+     Let the user choose which value field to use until one is verified.
+   - Bay: find items whose `identifier` starts with `machine_bay`. Map each child to `{identifier, x: minX, y: minY,
+     w, h (swapped when orientation is odd), mask, hasCell: childItems has an ENERGY_CELL item}`. Look up the grid size by bay identifier,
+     then hand the result to the `bay` optimizer.
+6. **Privacy:** never read or display `playerName` or `storeName`. Never persist the raw file. Only the mapped rows go in localStorage.
+7. **Tests:** use a tiny hand-written fixture (a few fake items in the same shape), never a real save,
+   covering bare-key quoting (including a digit-colon inside a string), nested JSON parsing, parent chains and the orientation swap.
+
+Not checked or left out: how `childItemInventoryNode` works; the standard Machine Bay's full inner size (6 x 6 is only
+what one bay's contents filled); the unit of the energy values; which value field is the shop price; the Proton path;
+whether older game builds used another layout.
