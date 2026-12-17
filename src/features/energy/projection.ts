@@ -6,11 +6,12 @@ export interface Machine {
   name: string
   capacity: number // kJ
   charge: number // kJ now
-  draw: number // kJ per night
+  draw: number | null // kJ per night; null = unknown (use status(), which reports it, rather than the raw numbers)
   received: number // kJ per night from PowerBlocs, reactor, eels, self-charging cell...
 }
 
-export const netPerNight = (m: Pick<Machine, 'draw' | 'received'>) => m.received - m.draw
+// shortcut: unknown draw counts as 0 here so the maths stays finite; status() and the UI flag it as unknown.
+export const netPerNight = (m: Pick<Machine, 'draw' | 'received'>) => m.received - (m.draw ?? 0)
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 

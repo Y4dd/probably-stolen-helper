@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Machine } from './projection'
-import { generatorText, simulate, status, statusText, worstFirst } from './simulate'
-import { applyBay, bayTargets, occupied, readBay, type BayItemLike } from './bay'
+import { generatorText, severity, simulate, status, statusText, verdict, worstFirst } from './simulate'
+import { applyBay, bayDraw, bayTargets, occupied, readBay, type BayItemLike } from './bay'
 
 const m = (id: string, over: Partial<Machine> = {}): Machine =>
   ({ id, name: id, capacity: 100, charge: 50, draw: 4, received: 0, ...over })
@@ -75,12 +75,72 @@ describe('bay kJ', () => {
     expect(readBay('not json')).toBeNull()
     expect(readBay(JSON.stringify({ bays: [] }))).toBeNull()
   })
-  it('matches by name and adds unmatched targets', () => {
+  it('matches by name, adds unmatched machines with preset or unknown draw, skips non-consumers', () => {
     const out = applyBay(
       [m('1', { name: 'Fridge' }), m('2', { name: 'Furnace', received: 9 })],
-      [{ name: 'fridge', kj: 4 }, { name: 'Energy Cell', kj: 2 }],
-      () => 0, 100,
+      [
+        { name: 'fridge', kj: 4 },
+        { name: 'Energy Cell', kj: 2, catalogId: 'energy-cell' },
+        { name: 'Evaporator', kj: 2, catalogId: 'evaporator' },
+        { name: 'Grow tube', kj: 6, catalogId: 'my-grow-tube' },
+      ],
+      100,
     )
-    expect(out.map((x) => [x.name, x.received])).toEqual([['Fridge', 4], ['Furnace', 9], ['Energy Cell', 2]])
+    expect(out.map((x) => [x.name, x.received, x.draw])).toEqual([
+      ['Fridge', 4, 4], ['Furnace', 9, 4], ['Evaporator', 2, 6], ['Grow tube', 6, null],
+    ])
+  })
+})
+
+describe('bayDraw', () => {
+  it('uses preset draws by catalog id or name', () => {
+    expect(bayDraw({ catalogId: 'desequencer', name: 'whatever' })).toBe(10) // reference name -> preset
+    expect(bayDraw({ name: 'hydroponic system' })).toBe(8)
+    expect(bayDraw({ catalogId: 'deconstructor', name: 'Deconstructor' })).toBe(12) // Salvage category but has a draw
+  })
+  it('skips things that use no power', () => {
+    expect(bayDraw({ name: 'PowerBloc', kind: 'bloc' })).toBe('skip')
+    expect(bayDraw({ catalogId: 'energy-cell', name: 'Energy Cell' })).toBe('skip')
+    expect(bayDraw({ name: 'Energy Cell (Mk. II)' })).toBe('skip')
+    expect(bayDraw({ catalogId: 'my-seed', name: 'Seed pack' })).toBe('skip')
+    expect(bayDraw({ catalogId: 'recharger', name: 'Recharger' })).toBe('skip') // Power category
+    expect(bayDraw({ catalogId: 'blender', name: 'Blender' })).toBe('skip') // sourced "None"
+  })
+  it('returns null (unknown) for machines without a fixed draw', () => {
+    expect(bayDraw({ catalogId: 'my-filter', name: 'Filter' })).toBeNull()
+    expect(bayDraw({ catalogId: 'bottle-printer', name: 'Bottle Printer' })).toBeNull() // varies by bottle
+    expect(bayDraw({ catalogId: 'cleaner-robot', name: 'Cleaner Robot' })).toBeNull() // "None" but unverified
+  })
+})
+
+describe('unknown draw', () => {
+  it('never reads as self-sustaining', () => {
+    const s = status(m('a', { draw: null, received: 6 }))
+    expect(s).toEqual({ kind: 'unknown' })
+    expect(statusText(s)).toBe('Needs draw')
+    expect(severity(s)).toBe('unknown')
+    expect(severity(status(m('b', { draw: 2, received: 4 })))).toBe('ok')
+  })
+  it('sorts after soon, before ok', () => {
+    const ms = [m('ok', { charge: 100, draw: 4 }), m('unk', { draw: null }), m('soon', { charge: 12, draw: 4 })]
+    expect(worstFirst(ms).map((x) => x.id)).toEqual(['soon', 'unk', 'ok'])
+  })
+})
+
+describe('verdict', () => {
+  it('leads with the worst case', () => {
+    expect(verdict([])).toBeNull()
+    const ok = [m('a', { charge: 100 }), m('b', { draw: 1, received: 2 })]
+    expect(verdict(ok)).toEqual({ severity: 'ok', text: 'All 2 machines make it through tonight' })
+    expect(verdict([m('Fridge', { charge: 100 })])?.text).toBe('Fridge makes it through tonight')
+    expect(verdict([...ok, m('Evaporator', { charge: 8, draw: 4 })])).toEqual({ severity: 'soon', text: 'Evaporator runs dry in 2 nights' })
+    expect(verdict([...ok, m('Evaporator', { charge: 2 }), m('Fridge', { charge: 1 })]))
+      .toEqual({ severity: 'tonight', text: 'Evaporator and 1 more run dry tonight' })
+  })
+  it('flags unknown draws instead of an all-clear', () => {
+    expect(verdict([m('a', { charge: 100 }), m('b', { draw: null })]))
+      .toEqual({ severity: 'unknown', text: "Can't tell yet: 1 machine has no draw set" })
+    expect(verdict([m('Evaporator', { charge: 2 }), m('b', { draw: null }), m('c', { draw: null })])?.text)
+      .toBe('Evaporator runs dry tonight; 2 machines have no draw set')
   })
 })
