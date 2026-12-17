@@ -3,9 +3,11 @@
 Research notes for wave 2 feature 8 (save-file import). No app code here.
 
 **How this was found:** I inspected a real local install read-only in December 2026, on game build
-`VERSION 100-Rev13` (the `saveVersion` field). I found no community page (Steam discussions, PCGamingWiki,
-Reddit, modding sites) that documents the save location or format, so most facts below come from that local
-check, not from a citable source. Anything I inferred rather than read directly is marked **(inferred)**.
+`VERSION 100-Rev13` (the `saveVersion` field). A search engine snippet confirmed the save folder against
+PCGamingWiki (the page itself returned 403 when fetched). I found no public documentation of the file's internal
+structure: searches of Steam discussions and Workshop, PCGamingWiki and general modding sites turned up nothing
+(Reddit couldn't be searched from this tool). So the structure facts below come from the local check, not from a
+citable source. Anything I inferred rather than read directly is marked **(inferred)**.
 This doc describes field names and structure only. It holds no save contents.
 
 ## The game
@@ -24,7 +26,8 @@ This doc describes field names and structure only. It holds no save contents.
 ```
 
 That is Unity's `Application.persistentDataPath` for company "Questing Goose Studio" and product "Probably Stolen"
-(<https://docs.unity3d.com/ScriptReference/Application-persistentDataPath.html>). `LocalLow` is hidden by default.
+(<https://docs.unity3d.com/ScriptReference/Application-persistentDataPath.html>). PCGamingWiki lists the same Windows path
+(<https://www.pcgamingwiki.com/wiki/Probably_Stolen>, seen via search snippet). `LocalLow` is hidden by default.
 The quickest way there is to paste the path above into Explorer's address bar.
 
 | File | What it is |
@@ -34,16 +37,18 @@ The quickest way there is to paste the path above into Explorer's address bar.
 | `saves_index.es3` | The slot list. Each `preview_<slot>` has slotId, credit, dayCount, lastSaveDateTime, version, start scenario and customName. Each `history_<slot>` lists that slot's backups. `activeSaveSlotId` is the last slot played. |
 | `SaveFile.es3` | Options and keybinds. Not game state. |
 | `Player.log`, `Player-prev.log`, `GameLog_*.txt` | Unity and game logs. |
-| `mod-trust-list.json`, `mod-audit.log` | Mod-loader bookkeeping. Not needed. |
+| `mod-trust-list.json`, `mod-audit.log` | Probably mod bookkeeping, judging by the names (the game has a Steam Workshop). Not opened, not needed. |
 
-On Steam Deck or Proton the folder should be the same path inside the game's Proton prefix **(inferred, not checked)**.
+On Linux or Steam Deck, PCGamingWiki (seen via search snippet) puts it inside the Proton prefix under
+`steamapps/compatdata/4348910/pfx/`. Not checked locally. A Steam discussion thread suggests turning off Steam Cloud
+for the game before touching saves by hand. That doesn't matter for a read-only importer.
 
 ## Format
 
 - **Plain UTF-8 text, not encrypted or compressed.** The file starts with `{`.
   ES3 can encrypt or gzip files, but this game doesn't.
 - **Almost JSON, but not quite.** ES3 writes dictionary keys that aren't strings with no quotes, for example
-  `"PhoneClientDict":{8376:{...}}`, so a plain `JSON.parse` fails. After quoting those bare numeric keys,
+  `"SomeDict":{1234:{...}}` (placeholder key), so a plain `JSON.parse` fails. After quoting those bare numeric keys,
   the whole file parses.
 - The file has two top-level keys, each holding an ES3 wrapper `{"__type": "<Class>,Assembly-CSharp", "value": {...}}`:
   - `playerStore` (class `PlayerStore`, ~180 fields): cash, rent and loan timers, markups, run stats,
@@ -67,11 +72,11 @@ Each one parses to `{ "saveItems": [ item, ... ] }`. That is a **flat list**. Ne
 | `name`, `shortDescription`, `flavorText` | Display text (English in the checked install). |
 | `uuid` | This item's id within the save. |
 | `childItems` | Array of child `uuid`s: the items inside this container or machine. |
-| `childItemInventoryNode` | One entry per child. Always `1` in the saves checked **(meaning unknown, probably which sub-grid of the container)**. |
+| `childItemInventoryNode` | One entry per child, a small integer (values 1-11 seen across all inventories of three saves). It was `1` for every child of the bays checked. **Meaning unknown, probably which sub-grid or slot area of the parent.** |
 | `unitCount` | Stack size. |
 | `unitBaseValue`, `unitValue`, `lateUnitValue`, `backupUnitValue` | Value numbers. Which one matches the in-game price is **unverified**. |
 | `itemShape` | Footprint in its own unrotated frame: `<width>k__BackingField`, `<height>k__BackingField`, and `data`, a width x height 1/0 mask for non-rectangular items (e.g. some system modules are L-shaped). |
-| `itemModifiedShape` | The same, but **as placed**: `<minX>k__BackingField`, `<minY>k__BackingField` = top-left grid cell inside the parent container, and `<orientation>k__BackingField` 0-3 = quarter turns. `<flipped>k__BackingField` was always false. |
+| `itemModifiedShape` | The same, but **as placed**: `<minX>k__BackingField`, `<minY>k__BackingField` = top-left grid cell inside the parent container, and `<orientation>k__BackingField` 0-3 = quarter turns. `<flipped>k__BackingField` was false on every item in all inventories of three saves. |
 | `_keys` / `_values` | Parallel arrays of item properties ("features"). Each value has `<identifier>k__BackingField`, `valueEnabled`, and one typed slot in use (`valueInt`, `valueFloat`, `valueBool`, `internalValueString`, ...). Examples: `MACHINE`, `CONTAINER_TAG`, `ENERGY_CELL`, `power_source_item_energy`, `power_source_item_max_energy`, `CONTRABAND_LEVEL`, `BOUGHT_PRICE_TAG`, `DURABILITY_TAG`, plant traits and chemical `CURRENT_PART_*` amounts. |
 
 The root of `mainInvJSON` is a single `save_bag` item. Every other item is reachable from it through `childItems`.
@@ -83,15 +88,19 @@ The root of `mainInvJSON` is a single `save_bag` item. Every other item is reach
 - Its `childItems` are the items in the bay. For each child, `itemModifiedShape.minX/minY` gives the top-left cell.
   When `orientation` is odd (1 or 3), width and height are swapped.
   **(inferred, cross-checked)** With that rule, the children of one Expanded bay fill an 11 x 14 area with zero overlaps,
-  which matches the in-game bay size in `CLAUDE.md`. Without the swap, 19 cells overlap. A small standard bay
-  filled 6 x 6 cells with no overlaps.
+  which matches the in-game bay size in `CLAUDE.md`. Without the swap, 19 cells overlap. (A standard bay checked
+  filled 6 x 6 cells either way, so it doesn't test the rule.)
 - The inner grid size isn't stored on the bay item (its `_keys` are only tags like `CONTAINER_TAG`, `STORAGE`).
   An importer needs a small lookup table, `machine_bay_ext` -> 11 x 14, plus the standard bay's size once someone confirms it.
   As a fallback it can use the children's extent as a lower bound.
 - Cells installed in a machine show up as that machine's own `childItems` (e.g. an `energy_credit` inside a `hydroponic`).
-  So the optimizer can tell "machine with a cell" from the save **(inferred)**.
-- Energy: cells and converters carry `power_source_item_energy` and `power_source_item_max_energy` as `valueInt`.
-  Their unit (kJ?) is **unverified**.
+  So the optimizer can tell "machine with a cell" from the save **(inferred)**. `energy_credit` carries the `ENERGY_CELL` key.
+- Energy: cells and current converters both carry `power_source_item_energy` and `power_source_item_max_energy` as `valueInt`.
+  Their unit (kJ?) is **unverified**. Converters aren't charged by PowerBlocs (`CLAUDE.md`). They have `CURRENT_CONVERTER_TAG` and no
+  `ENERGY_CELL`, so classify charge targets by tag or identifier, not by whether energy fields are present.
+- Machines are saved rotated too: in the checked bay, purifiers and hydroponics have `orientation` 3. `CLAUDE.md` assumes
+  machines can't rotate, so the bay feature owner should check this in-game.
+- One save had more than one `machine_bay*` item, so the importer should list every bay and let the user pick.
 - How the `data` mask rotates for non-rectangular items is **unverified**: no L-shaped item was in a bay checked.
 
 ## Feasibility verdict
@@ -121,12 +130,12 @@ unknown shapes. Files are 1-3 MB, which is fine to parse on the main thread (a W
    - Inventory rows: `identifier`, `name`, `unitCount`, value field(s), and location = chain of parent container names.
      Let the user choose which value field to use until one is verified.
    - Bay: find items whose `identifier` starts with `machine_bay`. Map each child to `{identifier, x: minX, y: minY,
-     w, h (swapped when orientation is odd), mask, hasCell: childItems has an ENERGY_CELL item}`. Look up the grid size by bay identifier,
+     w, h (swapped when orientation is odd), mask, hasCell: childItems has an item with the ENERGY_CELL key}`. Look up the grid size by bay identifier,
      then hand the result to the `bay` optimizer.
 6. **Privacy:** never read or display `playerName` or `storeName`. Never persist the raw file. Only the mapped rows go in localStorage.
 7. **Tests:** use a tiny hand-written fixture (a few fake items in the same shape), never a real save,
    covering bare-key quoting (including a digit-colon inside a string), nested JSON parsing, parent chains and the orientation swap.
 
 Not checked or left out: how `childItemInventoryNode` works; the standard Machine Bay's full inner size (6 x 6 is only
-what one bay's contents filled); the unit of the energy values; which value field is the shop price; the Proton path;
+what one bay's contents filled); whether machines really rotate in-game; the unit of the energy values; which value field is the shop price; the Proton path;
 whether older game builds used another layout.
