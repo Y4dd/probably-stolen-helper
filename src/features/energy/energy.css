@@ -1,34 +1,53 @@
+/* Structural only: layout, spacing, hierarchy. Severity classes (.is-tonight/.is-soon/.is-unknown/.is-ok) are hooks for the restyle. */
+.energy h2 { margin-bottom: 4px; }
+.energy-intro { margin: 0 0 12px; color: var(--muted); }
+.energy-verdict { font-size: 1.25em; font-weight: 700; margin: 12px 0; }
+.energy-verdict.is-tonight, .energy-verdict.is-soon { color: var(--accent); }
+
 .energy-table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-.energy-table th, .energy-table td { border-bottom: 1px solid var(--border); padding: 4px 6px; text-align: left; }
-.energy-table input { width: 5.5em; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 2px 4px; }
-.energy-table input.energy-name { width: 11em; }
+.energy-table th, .energy-table td { border-bottom: 1px solid var(--border); padding: 6px; text-align: left; vertical-align: top; }
+.energy-table th[scope="row"] { font-weight: normal; }
 .energy-wrap { overflow-x: auto; }
-.energy-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin: 12px 0; }
+.energy-name { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.energy-detail { display: block; }
+
+.energy-status { font-weight: 600; }
+.energy-status.is-tonight, .energy-sim .is-tonight { color: var(--accent); font-weight: 700; }
+.energy-status.is-soon { color: var(--accent); }
+.energy-status.is-ok { color: var(--muted); font-weight: normal; }
+
+.energy-edit td { border-bottom: 1px solid var(--border); }
+.energy-edit fieldset { display: flex; flex-wrap: wrap; gap: 8px 12px; border: 0; margin: 0; padding: 0 0 4px; min-width: 0; }
+.energy-edit label { display: flex; flex-direction: column; font-size: 0.9em; }
+.energy-edit input { width: 6.5em; }
+.energy-edit label:first-of-type input { width: 12em; max-width: 100%; }
+
+.energy-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
 .energy-row label { display: flex; flex-direction: column; font-size: 0.9em; }
-.energy-row input, .energy-row select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 4px 6px; }
-.energy button { font: inherit; color: inherit; background: none; border: 1px solid var(--border); border-radius: 6px; padding: 4px 12px; cursor: pointer; }
+.energy input, .energy select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 4px 6px; max-width: 100%; box-sizing: border-box; }
+.energy button { font: inherit; color: inherit; background: none; border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 12px; cursor: pointer; }
 .energy button:hover, .energy button:focus-visible { border-color: var(--accent); }
-.energy-neg { color: var(--accent); font-weight: 600; }
-.energy-panel { border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; margin-top: 24px; }
-.energy-panel dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
-.energy-panel dd { margin: 0; font-weight: 600; }
+.energy button[aria-pressed="true"] { border-color: var(--accent); font-weight: 600; }
+.energy button.energy-primary { border-color: var(--accent); background: var(--accent); color: var(--bg); font-weight: 600; padding: 8px 16px; }
+.energy button.energy-link { border: 0; padding: 0; text-decoration: underline; color: var(--accent); text-align: left; }
+.energy button.energy-x { padding: 2px 8px; }
+.energy .energy-add { width: 18em; border-color: var(--accent); }
+.energy-add:focus-visible, .energy input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.energy-start { margin: 16px 0; }
+.energy-bay { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.energy-start .energy-bay { margin-bottom: 4px; }
+.energy-or, .energy-hint { color: var(--muted); }
+.energy-hint { margin: 4px 0; }
+.energy-undo { display: flex; gap: 8px; align-items: center; }
+
 .energy small, .energy-sources { color: var(--muted); font-size: 0.85em; }
 .energy a { color: var(--accent); }
-.energy-add { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--accent); border-radius: 6px; padding: 6px 10px; min-width: 16em; }
-.energy-add:focus-visible, .energy input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.energy-table input.energy-name { border-color: transparent; font-weight: 600; }
-.energy-table input.energy-name:hover, .energy-table input.energy-name:focus { border-color: var(--border); }
-.energy-table th[scope="row"] { font-weight: normal; }
-.energy-status { white-space: nowrap; }
-.energy-tonight { color: var(--accent); font-weight: 700; }
-.energy-soon { color: var(--accent); }
-.energy-ok, .energy-self { color: var(--muted); }
-.energy button.energy-primary { border-color: var(--accent); background: var(--accent); color: var(--bg); font-weight: 600; }
-.energy button.energy-x { padding: 2px 8px; }
-.energy-undo { display: flex; gap: 8px; align-items: center; }
-.energy-gen { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; margin-top: 16px; }
+.energy-panel { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; margin-top: 24px; }
+.energy-gen { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
 .energy-gen h3, .energy-gen p { margin: 0; }
-.energy-gen input { width: 5em; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 2px 4px; }
-.energy-more { margin-top: 24px; }
+.energy-gen .energy-hint { flex-basis: 100%; }
+.energy-gen input { width: 5em; }
+.energy-more { margin-top: 16px; }
 .energy-more summary { cursor: pointer; }
 .energy-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
