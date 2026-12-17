@@ -46,6 +46,7 @@ describe('CSV', () => {
     const res = parseCsv('name,quantity\nok,1\nbad,1.5\n,2')
     expect('error' in res && res.error).toMatch(/Row 3: quantity/)
     expect('error' in res && res.error).toMatch(/Row 4: name is required/)
+    expect(parseCsv('name,quantity,notes\na,1,"oops\nb,2,x')).toHaveProperty('error')
   })
 })
 

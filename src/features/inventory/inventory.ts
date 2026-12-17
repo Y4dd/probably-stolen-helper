@@ -94,7 +94,7 @@ export function toCsv(items: Item[]): string {
 }
 
 // RFC 4180 style: quoted fields may hold commas, quotes ("") and newlines.
-export function splitCsv(text: string): string[][] {
+export function splitCsv(text: string): string[][] | null {
   const rows: string[][] = []
   let row: string[] = []
   let cell = ''
@@ -119,6 +119,7 @@ export function splitCsv(text: string): string[][] {
       cell = ''
     } else cell += c
   }
+  if (quoted) return null // unclosed quote: refuse rather than fold later rows into one cell
   if (cell !== '' || row.length) {
     row.push(cell)
     rows.push(row)
@@ -128,6 +129,7 @@ export function splitCsv(text: string): string[][] {
 
 export function parseCsv(text: string): ImportResult {
   const rows = splitCsv(text.replace(/^﻿/, ''))
+  if (!rows) return { error: 'Import rejected: a quoted field is never closed (unmatched ").' }
   if (!rows.length) return { error: 'Import rejected: the file is empty.' }
   const header = rows[0].map((h) => h.trim())
   const missing = ['name', 'quantity'].filter((f) => !header.includes(f))

@@ -52,7 +52,10 @@ export default function Inventory() {
   const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [newCategory, setNewCategory] = useState('')
 
-  const shown = filterAndSort(items, query, category, sort.key, sort.asc)
+  // Include categories that items use even if removed from the list, so the filter and form never hide them.
+  const allCategories = [...new Set([...categories, ...items.map((it) => it.category).filter(Boolean)])]
+  const activeCategory = allCategories.includes(category) ? category : ''
+  const shown = filterAndSort(items, query, activeCategory, sort.key, sort.asc)
   const all = totals(items)
   const view = totals(shown)
   const filtered = shown.length !== items.length
@@ -70,6 +73,12 @@ export default function Inventory() {
     setDraft(emptyDraft)
   }
 
+  function cancelEdit() {
+    setEditingId(null)
+    setDraft(emptyDraft)
+    setFormErrors([])
+  }
+
   function edit(it: Item) {
     setEditingId(it.id)
     setFormErrors([])
@@ -78,7 +87,9 @@ export default function Inventory() {
   }
 
   function remove(it: Item) {
-    if (confirm(`Delete "${it.name}"?`)) setItems(items.filter((x) => x.id !== it.id))
+    if (!confirm(`Delete "${it.name}"?`)) return
+    setItems(items.filter((x) => x.id !== it.id))
+    if (editingId === it.id) cancelEdit()
   }
 
   async function importFile(file: File) {
@@ -88,6 +99,7 @@ export default function Inventory() {
     if (replaceOnImport && items.length && !confirm(`Replace all ${items.length} items with ${res.items.length} imported items?`)) return
     const added = res.items.map((it) => ({ ...it, id: newId() }))
     setItems(replaceOnImport ? added : [...items, ...added])
+    if (replaceOnImport) cancelEdit()
     const unknown = [...new Set(added.map((it) => it.category).filter((c) => c && !categories.includes(c)))]
     if (unknown.length) setCategories([...categories, ...unknown])
     setImportMsg({ ok: true, text: `Imported ${added.length} items${replaceOnImport ? ' (replaced the old list)' : ''}.` })
@@ -101,8 +113,6 @@ export default function Inventory() {
   }
 
   const sortBy = (key: SortKey) => setSort(sort.key === key ? { key, asc: !sort.asc } : { key, asc: true })
-  // Include categories that items use even if removed from the list, so the filter and form never hide them.
-  const allCategories = [...new Set([...categories, ...items.map((it) => it.category).filter(Boolean)])]
 
   return (
     <div className="inventory">
@@ -139,14 +149,14 @@ export default function Inventory() {
         {formErrors.length > 0 && <p role="alert" className="inventory-error inventory-wide">{formErrors.join('; ')}</p>}
         <div className="inventory-wide inventory-row">
           <button type="submit">{editingId ? 'Save changes' : 'Add item'}</button>
-          {editingId && <button type="button" onClick={() => { setEditingId(null); setDraft(emptyDraft); setFormErrors([]) }}>Cancel</button>}
+          {editingId && <button type="button" onClick={cancelEdit}>Cancel</button>}
         </div>
       </form>
 
       <div className="inventory-row inventory-toolbar">
         <label>Search<input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="name, location, notes" /></label>
         <label>Category
-          <select value={category} onChange={(e) => setCategory(e.target.value)}>
+          <select value={activeCategory} onChange={(e) => setCategory(e.target.value)}>
             <option value="">All</option>
             {allCategories.map((c) => <option key={c}>{c}</option>)}
           </select>
