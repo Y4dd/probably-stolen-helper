@@ -1,5 +1,5 @@
 /* Inventory: the game's storage window in the Bay's style. Bright category fills carry dark --ink text;
-   the headline count is green, orange or red by how full storage is against the player's own limit. */
+   the headline count turns green, orange or red only against the player's own limit. */
 .inventory label {
   display: flex;
   flex-direction: column;
@@ -20,6 +20,14 @@
   gap: 8px;
   font-weight: 400;
   color: var(--text);
+}
+
+.inv-icon {
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
 }
 
 .inv-error {
@@ -55,7 +63,18 @@
   text-underline-offset: 0.18em;
 }
 
+/* tone-* (global) sets --tone; only applied when the player set a limit */
+.inv-toned {
+  color: var(--tone);
+}
+
 /* ---------- Add window ---------- */
+.inv-addwin {
+  position: relative;
+  z-index: 5;
+  margin-bottom: 16px;
+}
+
 .inv-add {
   display: flex;
   flex-wrap: wrap;
@@ -115,9 +134,13 @@
   cursor: pointer;
 }
 
+.inv-suggest li:hover {
+  background: var(--titlebar);
+}
+
 .inv-suggest li[aria-selected='true'] {
   background: var(--select);
-  box-shadow: inset 3px 0 0 var(--accent);
+  color: #fff;
 }
 
 .inv-suggest-name {
@@ -125,13 +148,18 @@
   overflow-wrap: anywhere;
 }
 
+/* status line: takes no room until it has something to say */
 .inv-undo {
-  min-height: 1.6em;
-  margin: 8px 2px;
+  margin: 0;
+  padding: 0 12px;
   color: var(--ok);
 }
 
-/* ---------- Category tags and swatches ---------- */
+.inv-undo:not(:empty) {
+  padding: 8px 12px 0;
+}
+
+/* ---------- Category tags, swatches, chips ---------- */
 .inv-cat {
   display: inline-block;
   flex: none;
@@ -139,9 +167,8 @@
   border-radius: 99px;
   background: var(--cat);
   color: var(--ink);
-  font: 700 0.7rem/1.5 var(--font);
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  font: 700 0.75rem/1.5 var(--font);
+  letter-spacing: 0.02em;
   white-space: nowrap;
 }
 
@@ -162,6 +189,46 @@
 .inv-swatch-none {
   background: none;
   box-shadow: inset 0 0 0 1.5px var(--control);
+}
+
+.inv-chiprow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 12px 2px;
+}
+
+.inventory .inv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1.5px solid var(--cat, var(--control));
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--cat, var(--control)) 14%, transparent);
+  color: var(--text);
+  font: 600 0.85rem/1.3 var(--font);
+}
+
+.inventory .inv-chip:hover:not([aria-pressed='true']) {
+  background: color-mix(in srgb, var(--cat, var(--control)) 30%, transparent);
+  border-color: var(--cat, var(--text));
+}
+
+.inventory .inv-chip[aria-pressed='true'] {
+  background: var(--cat, var(--select));
+  border-color: var(--cat, var(--select));
+  color: var(--ink);
+}
+
+.inventory .inv-chip-all[aria-pressed='true'],
+.inventory .inv-chip-none[aria-pressed='true'] {
+  color: #fff;
+}
+
+.inv-chip-n {
+  font-weight: 700;
+  opacity: 0.8;
 }
 
 /* ---------- Work area: list + storage readout ---------- */
@@ -187,6 +254,16 @@
     grid-column: 1;
     grid-row: 1;
   }
+
+  .inv-meta {
+    display: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .inv-sum {
+    order: 2;
+  }
 }
 
 .inv-count {
@@ -197,21 +274,8 @@
   margin: 2px 0 10px;
 }
 
-.inv-count .big-num {
+.inv-count .inv-big {
   font-size: 2.75rem;
-}
-
-.inv-tone-none,
-.inv-tone-ok {
-  color: var(--ok);
-}
-
-.inv-tone-warn {
-  color: var(--warn);
-}
-
-.inv-tone-danger {
-  color: var(--danger);
 }
 
 .inv-of {
@@ -224,25 +288,17 @@
   font-size: 0.9rem;
 }
 
-/* usage bar: category colours; with a limit set, the empty track shows the space left and the rim takes the fill tone */
+/* usage bar: category colours; with a limit, it fills only as far as used and the rim takes the tone */
 .inv-bar {
   height: 16px;
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   padding: 2px;
   border-radius: 99px;
   background: var(--bg);
 }
 
-.inv-bar-limit {
-  box-shadow: inset 0 0 0 2px var(--ok);
-}
-
-.inv-bar-warn {
-  box-shadow: inset 0 0 0 2px var(--warn);
-}
-
-.inv-bar-danger {
-  box-shadow: inset 0 0 0 2px var(--danger);
+.inv-bar.inv-toned {
+  box-shadow: inset 0 0 0 2px var(--tone);
 }
 
 .inv-bar-fill {
@@ -260,49 +316,21 @@
   background: var(--cat, var(--control));
 }
 
-.inventory .inv-limit {
-  margin-bottom: 4px;
-}
-
-.inventory .inv-limit input {
-  width: 7em;
-}
-
-.inv-h {
-  margin: 14px 0 6px;
-  font-size: 0.9rem;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+.inv-bar-fill .inv-bar-dim {
+  opacity: 0.3;
 }
 
 .inv-cats {
   list-style: none;
-  margin: 0;
+  margin: 0 0 12px;
   padding: 0;
 }
 
-.inventory .inv-cats button {
+.inv-cats li {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 100%;
-  padding: 4px 6px;
-  border: 0;
-  border-radius: calc(var(--radius) - 2px);
-  background: none;
-  font-weight: 400;
-  text-align: left;
-}
-
-.inventory .inv-cats button:hover {
-  background: var(--surface-2);
-}
-
-.inventory .inv-cats button[aria-pressed='true'] {
-  background: var(--surface-2);
-  box-shadow: inset 3px 0 0 var(--cat, var(--control));
-  font-weight: 700;
+  padding: 3px 2px;
 }
 
 .inv-cats-name {
@@ -315,11 +343,21 @@
   font-weight: 700;
 }
 
+.inventory .inv-limit {
+  margin-bottom: 10px;
+}
+
+.inventory .inv-limit input {
+  width: 7em;
+}
+
 .inv-money {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
   margin: 0 0 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
 }
 
 .inv-money dt {
@@ -332,11 +370,19 @@
   font: 700 1.15rem/1.2 var(--font);
 }
 
-.inv-money .inv-worth {
-  color: var(--ok);
+/* ---------- Item list ---------- */
+.inv-list .win-title {
+  flex-wrap: wrap;
 }
 
-/* ---------- Item list ---------- */
+.inv-meta {
+  margin-right: auto;
+}
+
+.inv-meta:not(.inv-toned) b {
+  color: var(--text);
+}
+
 .inv-filter {
   flex: 0 1 12rem;
   min-width: 0;
@@ -346,6 +392,7 @@
   width: 100%;
   box-sizing: border-box;
   padding: 2px 10px;
+  border-color: var(--control);
   font: 400 0.9rem/1.4 var(--font);
   text-transform: none;
   letter-spacing: 0;
@@ -376,9 +423,13 @@
 
 .inv-table thead th {
   padding-top: 8px;
+  white-space: nowrap;
 }
 
 .inv-table thead button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   border: 0;
   background: none;
   padding: 0;
@@ -392,10 +443,12 @@
   text-align: right;
 }
 
-/* category stripe down the left of each row */
 .inv-row > th {
-  box-shadow: inset 4px 0 0 var(--cat, var(--border));
-  padding-left: 12px;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 1rem;
+  color: var(--text);
 }
 
 .inv-row:hover > * {
@@ -409,14 +462,6 @@
   gap: 2px 8px;
 }
 
-.inv-row > th {
-  font-weight: 400;
-  text-transform: none;
-  letter-spacing: 0;
-  font-size: 1rem;
-  color: var(--text);
-}
-
 .inv-zero .inv-name,
 .inv-zero .inv-qty {
   opacity: 0.55;
@@ -424,7 +469,7 @@
 
 .inventory .inv-expand {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 6px;
   min-width: 0;
   padding: 2px 4px;
@@ -433,9 +478,10 @@
   text-align: left;
 }
 
-.inv-chev {
+.inv-expand .inv-icon {
   color: var(--muted);
-  font-size: 0.8em;
+  width: 0.85em;
+  height: 0.85em;
 }
 
 .inv-name {
@@ -457,14 +503,14 @@
 }
 
 .inventory .inv-step > button:not(.inv-cell) {
+  display: inline-grid;
+  place-items: center;
   width: 30px;
   height: 30px;
   padding: 0;
   border: 0;
   border-radius: 99px;
   background: none;
-  font-size: 1.1rem;
-  line-height: 1;
 }
 
 .inventory .inv-step > button:not(.inv-cell):hover:not(:disabled) {
@@ -500,22 +546,26 @@
   background: var(--surface-2);
 }
 
+.inv-blank {
+  color: var(--muted);
+}
+
+/* in list rows an empty cell stays blank until the row is hovered or focused */
+.inv-row .inv-blank {
+  visibility: hidden;
+}
+
+.inv-row:hover .inv-blank,
+.inv-row:focus-within .inv-blank {
+  visibility: visible;
+}
+
 .inv-cell-input {
   width: 9em;
 }
 
-.inv-where-more {
-  display: none;
-}
-
 .inv-where {
   color: var(--muted);
-}
-
-.inv-details > td {
-  box-shadow: inset 4px 0 0 var(--cat, var(--border));
-  padding: 4px 12px 12px 16px;
-  background: color-mix(in srgb, var(--bg) 45%, transparent);
 }
 
 .inv-open > * {
@@ -523,11 +573,16 @@
   background: color-mix(in srgb, var(--bg) 45%, transparent);
 }
 
+.inv-details > td {
+  padding: 2px 12px 10px 30px;
+  background: color-mix(in srgb, var(--bg) 45%, transparent);
+}
+
 .inv-details dl {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 8px;
-  margin: 0 0 10px;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 4px 12px;
+  margin: 0 0 6px;
 }
 
 .inv-details dt {
@@ -540,7 +595,17 @@
   white-space: pre-line;
 }
 
+.inv-details .inv-cell {
+  margin-left: -6px;
+}
+
+.inv-where-more {
+  display: none;
+}
+
 .inventory .inv-delete {
+  display: block;
+  margin-left: auto;
   border-color: var(--danger);
   color: var(--danger);
   background: none;
@@ -572,10 +637,6 @@
   padding: 8px 12px;
   border-radius: calc(var(--radius) + 2px);
   background: var(--surface);
-}
-
-.inv-more + .inv-more {
-  margin-top: 8px;
 }
 
 .inv-more[open] summary {
@@ -611,13 +672,27 @@
 }
 
 .inventory .inv-chips button {
+  display: inline-grid;
+  place-items: center;
   border: 0;
   border-radius: 99px;
-  padding: 0 8px;
+  padding: 4px;
   background: none;
 }
 
 @media (max-width: 640px) {
+  /* one swipeable row of chips, so the list starts near the top */
+  .inv-chiprow {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 6px;
+  }
+
+  .inventory .inv-chip {
+    flex: none;
+  }
+
   .inv-scroll {
     padding: 4px 4px 8px;
   }
@@ -631,41 +706,10 @@
     display: block;
   }
 
-  .inventory .inv-add-btn {
-    flex: 1 1 auto;
+  .inv-details > td {
+    padding-left: 12px;
   }
-}
 
-/* the suggestion list must spill out of the add window */
-.inventory .inv-addwin {
-  position: relative;
-  z-index: 5;
-  overflow: visible;
-}
-
-.inv-addwin .win-title {
-  border-radius: calc(var(--radius) + 2px) calc(var(--radius) + 2px) 0 0;
-}
-
-.inv-bar-fill .inv-bar-dim {
-  opacity: 0.3;
-}
-
-.inv-list .win-title {
-  flex-wrap: wrap;
-}
-
-.inv-meta {
-  margin-right: auto;
-}
-
-@media (max-width: 899px) {
-  .inv-sum {
-    order: 2;
-  }
-}
-
-@media (max-width: 640px) {
   .inventory .inv-small {
     flex: 1 1 0;
     min-width: 5em;
@@ -680,16 +724,9 @@
     flex-basis: 100%;
     margin-top: 4px;
   }
-}
 
-.inv-meta b.inv-tone-warn {
-  color: var(--warn);
-}
-
-.inv-meta b.inv-tone-danger {
-  color: var(--danger);
-}
-
-.inv-count .inv-tone-zero {
-  color: var(--muted);
+  .inventory .inv-step > button:not(.inv-cell) {
+    width: 44px;
+    height: 44px;
+  }
 }

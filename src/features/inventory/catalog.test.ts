@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CATALOG, findCatalogItem, searchCatalog, type CatalogItem } from './catalog'
+import { CATALOG, enterPick, findCatalogItem, searchCatalog, type CatalogItem } from './catalog'
 import { SEED_RECIPES } from '../chemicals/recipes'
 import { inventoryAmounts, shoppingList } from '../chemicals/calc'
 
@@ -65,5 +65,20 @@ describe('catalog and Chemicals', () => {
   it('has no catch-all "Item" category and still finds names typed with an "Item" suffix', () => {
     expect(CATALOG.some((i) => i.category === 'Item')).toBe(false)
     expect(findCatalogItem(CATALOG, 'Energy Cell Item')?.name).toBe('Energy Cell')
+  })
+})
+
+describe('enterPick', () => {
+  const m = [{ name: 'Gunpowder mix', category: 'Chemicals' }, { name: 'Saltpeter', category: 'Chemicals' }]
+  it('adds what was typed when the top hit does not start with it', () => {
+    expect(enterPick(m, 'saltpeter', 0, false)).toBe(-1)
+  })
+  it('auto-picks a top hit that starts with the query', () => {
+    expect(enterPick(m, 'gunp', 0, false)).toBe(0)
+    expect(enterPick(m, '  ', 0, false)).toBe(-1)
+  })
+  it('keeps a suggestion the player arrowed to', () => {
+    expect(enterPick(m, 'saltpeter', 1, true)).toBe(1)
+    expect(enterPick([], 'x', 0, true)).toBe(-1)
   })
 })

@@ -59,3 +59,12 @@ const bare = (s: string) => s.trim().toLowerCase().replace(/\s+item$/, '')
 export const findCatalogItem = (catalog: CatalogItem[], name: string) =>
   catalog.find((it) => it.name.toLowerCase() === name.trim().toLowerCase()) ??
   catalog.find((it) => bare(it.name) === bare(name))
+
+// Which suggestion Enter should add, or -1 to add exactly what was typed. A suggestion the player arrowed to always
+// wins; otherwise only the top hit, and only when its name starts with what was typed ("saltpeter" must not add
+// "Gunpowder mix" just because the mix lists saltpeter).
+export function enterPick(matches: CatalogItem[], query: string, active: number, arrowed: boolean): number {
+  if (arrowed) return matches[active] ? active : -1
+  const q = query.trim().toLowerCase()
+  return q && matches[0]?.name.toLowerCase().startsWith(q) ? 0 : -1
+}

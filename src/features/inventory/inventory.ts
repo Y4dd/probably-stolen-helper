@@ -13,8 +13,13 @@ export interface Item {
 
 export type ItemInput = Omit<Item, 'id'>
 
-// Generic starter labels, not game data: the user edits this list in the UI.
-export const DEFAULT_CATEGORIES = ['Machines', 'Chemicals', 'Energy cells', 'Seeds', 'Salvage', 'Tools', 'Misc']
+// Starter labels: the game's own categories (from the reference, which suggestions carry) plus the ones the app
+// assigns itself (save import: Machines, Seeds, Energy cells; recipes: Chemicals; catalog: Tools, Misc).
+// Every one has a fixed colour in CATEGORY_COLORS. The user edits this list in the UI.
+export const DEFAULT_CATEGORIES = [
+  'Power', 'Production', 'Water, wine & chemistry', 'Plants & genetics', 'Animals & fish', 'Store & security', 'Storage',
+  'Salvage', 'Machines', 'Energy cells', 'Chemicals', 'Seeds', 'Tools', 'Misc',
+]
 // "Machine Bay" is the in-game container named in CLAUDE.md; the rest are plain descriptions.
 export const DEFAULT_LOCATIONS = ['Shop floor', 'Storage', 'Machine Bay']
 
@@ -199,27 +204,35 @@ export function addOrMerge(items: Item[], input: ItemInput, id: string): { items
 export const showMoney = (choice: boolean | null, items: Item[]) =>
   choice ?? items.some((it) => it.unitCost > 0 || it.unitValue > 0)
 
-// One bright fill per category (dark --ink text on top), so the same kind of thing looks the same everywhere.
-// Pure green is left out: green means "good" in this app. Energy cells keep the Bay's battery orange.
-const CATEGORY_FIXED: Record<string, string> = {
-  machines: '#62a8ff', // blue
-  'energy cells': '#ffad4a', // battery orange, as in the Bay
-  chemicals: '#b49cff', // lavender
-  seeds: '#d9c84a', // mustard
+// One bright fill per category (dark --ink text on top, 5:1 or better), so the same kind of thing looks the same
+// everywhere. Pure green is left out: green means "good". Picked to be far apart in OKLab (tested).
+export const CATEGORY_COLORS: Record<string, string> = {
+  power: '#4fd8c8', // teal, the PowerBloc's glass
+  production: '#62a8ff', // blue
+  'water, wine & chemistry': '#b49cff', // lavender
+  'plants & genetics': '#d9c84a', // mustard
+  'animals & fish': '#ff8a65', // coral
+  'store & security': '#e58fe0', // orchid
+  storage: '#8f9bff', // periwinkle
   salvage: '#e0a77a', // tan
-  tools: '#7fd0ff', // sky
-  misc: '#a9b6c4', // steel
+  'energy cells': '#ffad4a', // battery orange, as in the Bay
+  machines: '#3d86ff', // deep blue
+  chemicals: '#ff5fa2', // hot pink
+  seeds: '#f5f07a', // lemon
+  tools: '#7fe3ff', // ice blue
+  misc: '#aeb8c2', // steel
 }
-const CATEGORY_HUES = ['#ff7eb6', '#8f9bff', '#ff8a65', '#e58fe0', '#ffc75a', '#f5a3a3', '#4fd8c8']
+// Only categories the player makes hash into these; none is the --accent teal.
+export const USER_HUES = ['#f5a3a3', '#e8ecf0', '#ffc9f0']
 
 // Blank category gets null (drawn as an outline). Anything else not fixed hashes to a stable hue.
 export function categoryColor(category: string): string | null {
   const c = category.trim().toLowerCase()
   if (!c) return null
-  if (CATEGORY_FIXED[c]) return CATEGORY_FIXED[c]
+  if (CATEGORY_COLORS[c]) return CATEGORY_COLORS[c]
   let h = 0
   for (const ch of c) h = (h * 31 + ch.charCodeAt(0)) >>> 0
-  return CATEGORY_HUES[h % CATEGORY_HUES.length]
+  return USER_HUES[h % USER_HUES.length]
 }
 
 // How full storage is against the player's own limit: ok below 75%, warn from 75%, danger from 90% (or over).
