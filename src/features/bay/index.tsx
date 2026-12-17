@@ -37,6 +37,7 @@ export default function BayEditor() {
   const [undo, setUndo] = useState<BayStore | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [hint, setHint] = useState('')
+  const [note, setNote] = useState('') // outcome of the controls above the bay, shown under them
   const [drag, setDrag] = useState<Drag | null>(null)
   const [effort, setEffort] = useLocalStorage<keyof typeof EFFORT>('bay:effort', 'normal')
   const [kept, setKept] = useLocalStorage('bay:exampleKept', false)
@@ -67,6 +68,7 @@ export default function BayEditor() {
     setUndo(store)
     setRaw({ ...store, bays: store.bays.map((b, i) => (i === store.active ? next : b)) })
     setHint(msg)
+    setNote('')
   }
   const focusItem = (uid: string) => {
     setSelected(uid)
@@ -178,10 +180,10 @@ export default function BayEditor() {
   const [pickedCustom, setCustomSize] = useState(false)
   const customSize = pickedCustom || presetIdx < 0
   const resize = (w: number, h: number, name: string) => {
-    if (!(w >= 1 && h >= 1 && w <= MAX_SIZE && h <= MAX_SIZE)) return setHint(`Pick a size from 1 to ${MAX_SIZE}.`)
+    if (!(w >= 1 && h >= 1 && w <= MAX_SIZE && h <= MAX_SIZE)) return setNote(`Pick a size from 1 to ${MAX_SIZE}.`)
     const next = { ...bay, w, h, name }
     const stuck = bay.items.filter((it) => canPlace(next, it))
-    if (stuck.length) return setHint(`${stuck.length} item${stuck.length > 1 ? 's' : ''} would be outside a ${w} x ${h} bay. Move or remove ${stuck.length > 1 ? 'them' : 'it'} first (or empty the bay under Reset / example).`)
+    if (stuck.length) return setNote(`${stuck.length} item${stuck.length > 1 ? 's' : ''} would be outside a ${w} x ${h} bay. Move or remove ${stuck.length > 1 ? 'them' : 'it'} first (or empty the bay under Reset / example).`)
     save(next)
   }
   const sizeInput = (dim: 'w' | 'h') => (
@@ -212,7 +214,7 @@ export default function BayEditor() {
     stop()
     const b = best.current
     if (b && b.value > b.fromValue) setProposal(b)
-    else setHint(msg)
+    else setNote(msg)
   }
   const arrange = () => {
     stop()
@@ -221,14 +223,15 @@ export default function BayEditor() {
     worker.current = w
     setProgress({ it: 0, total, kj })
     setHint('')
+    setNote('')
     best.current = null
     w.onmessage = (e: MessageEvent<{ type: string; it: number; kj: number; value: number; items: BayItem[] }>) => {
       const m = e.data
       if (!best.current || m.value > best.current.value) best.current = { items: m.items, kj: m.kj, from: kj, value: m.value, fromValue: value }
       if (m.type === 'progress') return setProgress({ it: m.it, total, kj: m.kj })
-      finish(`Your layout is already the best one found (${kj} kJ per night). Try again for another attempt.`)
+      finish(`Your layout is already the best one found (${kj} kJ per night). Run it again to try another search.`)
     }
-    w.onerror = () => { stop(); setHint('Auto-arrange failed to run in this browser.') }
+    w.onerror = () => { stop(); setNote('Auto-arrange failed to run in this browser.') }
     w.postMessage({ bay, seed: Math.floor(Math.random() * 2 ** 31), iterations: total })
   }
   // what-ifs: add a bloc or a cell, or take out an item that takes no charge
@@ -330,7 +333,7 @@ export default function BayEditor() {
             {progress ? (
               <button type="button" className="bay-primary" onClick={() => finish('Stopped before finding anything better.')}>Stop</button>
             ) : (
-              <button type="button" className="bay-primary" onClick={arrange} disabled={locked || !canArrange} title={canArrange ? undefined : 'Add a PowerBloc and something to charge first'}>
+              <button type="button" className={proposal ? undefined : 'bay-primary'} onClick={arrange} disabled={locked || !canArrange} title={canArrange ? undefined : 'Add a PowerBloc and something to charge first'}>
                 Auto-arrange
               </button>
             )}
@@ -352,8 +355,9 @@ export default function BayEditor() {
       </section>
 
       {progress && (
-        <p className="bay-progress" aria-live="polite"><progress value={progress.it} max={progress.total} /> Searching... best so far {progress.kj} kJ per night</p>
+        <p className="bay-progress" aria-live="polite"><progress value={progress.it} max={progress.total} /> <span>Searching... best so far {progress.kj} kJ per night</span></p>
       )}
+      <p className="bay-note" aria-live="polite">{(!progress && !proposal && note) || null}</p>
       {proposal && (
         <div className="bay-proposal" role="group" aria-label="Auto-arrange result">
           {proposal.text ? <p>{proposal.text}</p> : <p>
@@ -401,6 +405,9 @@ export default function BayEditor() {
                   </button>
                 )
               })}
+              {!shown.length && !ghost && (
+                <p className="bay-empty"><strong>The bay is empty.</strong> <span>Tap a part above to add it, or drag it here. Auto-arrange needs a PowerBloc and something to charge.</span></p>
+              )}
               {ghost?.inside && <Shape item={ghost.item} className={`bay-ghost ${ghost.problem ? 'bay-bad' : 'bay-ok'}`} />}
             </div>
           </div>
@@ -421,7 +428,7 @@ export default function BayEditor() {
               </div>
             ) : null}
             <p className="bay-status" aria-live="polite">
-              {status || (sel && !locked ? `Tap an empty spot to move ${sel.name} there.` : 'Tap a part above to add it, or drag it onto the bay.')}
+              {status || (sel && !locked ? `Tap an empty spot to move ${sel.name} there.` : canArrange || !shown.length ? 'Tap a part above to add it, or drag it onto the bay.' : 'Auto-arrange needs a PowerBloc and something to charge. Tap a part above to add it.')}
               {!ghost && hint.startsWith('Removed') && undo && !locked && <> <button type="button" className="bay-link" onClick={() => { setRaw(undo); setUndo(null); setHint('Undone.') }}>Undo</button></>}
             </p>
             <ul className="bay-key" aria-label="Key">
@@ -482,7 +489,10 @@ export default function BayEditor() {
               <>
                 <h3 className="bay-res-h">Changes worth making</h3>
                 {ideas?.for !== bay ? (
-                  <button type="button" onClick={findIdeas} disabled={locked}>Find improvements</button>
+                  <>
+                    <button type="button" onClick={findIdeas} disabled={locked} aria-describedby="bay-idea-hint">Find improvements</button>
+                    <p id="bay-idea-hint" className="bay-dim bay-idea-hint">Checks if one more PowerBloc or Energy Cell, or one part fewer, would help. Auto-arrange only moves what you have.</p>
+                  </>
                 ) : ideas.list === null ? (
                   <p className="bay-dim" aria-live="polite">Trying additions and removals...</p>
                 ) : ideas.list.length ? (

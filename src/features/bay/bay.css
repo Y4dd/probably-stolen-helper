@@ -107,8 +107,19 @@
 }
 
 .bay-longer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
   white-space: nowrap;
   color: var(--muted);
+  cursor: pointer;
+}
+
+.bay-longer input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
 }
 
 /* parts tray: groups side by side in one strip that scrolls sideways */
@@ -116,7 +127,9 @@
   display: flex;
   gap: 14px;
   overflow-x: auto;
-  padding: 0 12px 10px;
+  /* right padding matches the fade, so the last tile is clear once scrolled to the end */
+  padding: 0 40px 10px 12px;
+  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
   scrollbar-width: thin;
   scrollbar-color: var(--control) transparent;
   user-select: none;
@@ -393,7 +406,7 @@
 
 .bay-res-h {
   margin: 16px 0 4px;
-  font-size: 0.95rem;
+  font: 700 0.95rem/1.3 var(--font);
 }
 
 .bay-res-idle .sticker {
@@ -427,7 +440,7 @@
   box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.25), inset 0 -2px 0 rgb(0 0 0 / 0.2);
   overflow: hidden;
   color: var(--ink);
-  font-size: 0.75rem;
+  font-size: clamp(0.625rem, calc(var(--bay-cell) * 0.36), 0.75rem); /* shrinks with the cell so short names fit thin tiles on phones */
   font-weight: 700;
   line-height: 1.1;
   cursor: grab;
@@ -630,3 +643,77 @@
 }
 .bay-res-kj small { font-weight: 400; opacity: 0.8; }
 .bay-short { color: var(--warn); }
+
+/* empty bay: say what to do inside the grid, where the eye already is; taps pass through to the grid */
+.bay-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.bay-empty span {
+  max-width: 28ch;
+  margin-inline: auto;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.bay-example,
+.bay-proposal {
+  border-radius: var(--radius);
+}
+
+/* phones: search takes its own row and the one primary action spans the width, right above the parts */
+@media (max-width: 640px) {
+  .bay-search {
+    flex: 1 1 100%;
+  }
+
+  .bay-top-end {
+    flex: 1 1 100%;
+  }
+
+  /* the whole label row is the tap target, not just the box */
+  .bay-longer {
+    min-height: 44px;
+  }
+
+  .bay-top-end > button:last-child {
+    flex: 1 1 100%;
+  }
+}
+
+.bay-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.bay-progress progress {
+  flex: 1 1 10rem;
+  max-width: 16rem;
+}
+
+.bay-note {
+  margin: 12px 0 0;
+}
+
+.bay-note:empty {
+  margin: 0;
+}
+
+/* placed parts stay readable while a search runs: locked, not "unavailable" */
+.bay .bay-item:disabled {
+  text-decoration: none;
+}
+
+.bay-idea-hint {
+  margin: 4px 0 0;
+}
