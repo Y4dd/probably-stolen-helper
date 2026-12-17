@@ -242,3 +242,11 @@ export function normalizeStore(raw: unknown, fallback: () => BayStore = defaultS
   if (!bays.length) return fallback()
   return { bays, active: int(r.active, 0, bays.length - 1) ? (r.active as number) : 0 }
 }
+
+// True when a bay still holds the built-in example layout (same items in the same spots; uids and the
+// spare-cylinder charge setting are ignored).
+export function isExample(bay: Bay): boolean {
+  const key = (items: BayItem[]) => items.map((i) => `${i.catalogId}@${i.x},${i.y},${i.rot}`).sort().join(' ')
+  const ex = defaultStore().bays[0]
+  return bay.w === ex.w && bay.h === ex.h && key(bay.items) === key(ex.items)
+}
