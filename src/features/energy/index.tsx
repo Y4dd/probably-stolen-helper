@@ -11,7 +11,7 @@ import './energy.css'
 const num = (v: string) => Math.max(0, Number(v) || 0)
 const CUSTOM = '__custom'
 // Warning sticker per severity: filled = happens tonight, outlined = heads-up.
-const STICKER = { tonight: 'sticker tone-danger is-filled', soon: 'sticker tone-danger', unknown: 'sticker tone-info', ok: 'sticker tone-ok' } as const
+const STICKER = { tonight: 'sticker tone-danger is-filled', soon: 'sticker tone-warn', unknown: 'sticker tone-info', ok: 'sticker tone-ok' } as const
 const DEFAULT_CELL = CELL_PRESETS[0].capacity
 
 export default function Energy() {

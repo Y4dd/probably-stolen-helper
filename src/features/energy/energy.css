@@ -2,7 +2,8 @@
 .energy h2 { margin-bottom: 4px; }
 .energy-intro { margin: 0 0 12px; color: var(--muted); }
 .energy-verdict { font-size: 1.25em; font-weight: 700; margin: 12px 0; }
-.energy-verdict.is-tonight, .energy-verdict.is-soon { color: var(--danger); }
+.energy-verdict.is-tonight { color: var(--danger); }
+.energy-verdict.is-soon { color: var(--warn); }
 .energy-verdict.is-unknown { color: var(--info); }
 
 .energy-table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }

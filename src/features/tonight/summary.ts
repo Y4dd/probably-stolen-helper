@@ -120,7 +120,7 @@ export function ago(then: number, now: number): string {
   return `${n} ${unit}${n === 1 ? '' : 's'} ago`
 }
 
-export type Sticker = { text: string; tone: 'danger' | 'ok' | 'info' | 'plain'; filled: boolean }
+export type Sticker = { text: string; tone: 'danger' | 'warn' | 'ok' | 'info' | 'plain'; filled: boolean }
 
 /** The night's one-line verdict and its warning stickers, worst first. Every sticker carries its meaning in text. */
 export function headline(t: Tonight): { title: string; stickers: Sticker[] } {
@@ -128,7 +128,7 @@ export function headline(t: Tonight): { title: string; stickers: Sticker[] } {
   const p = t.power
   if (t.generator?.tonight) stickers.push({ text: 'Generator stops tonight', tone: 'danger', filled: true })
   if (p?.severity === 'tonight') stickers.push({ text: 'Runs dry tonight', tone: 'danger', filled: true })
-  if (p?.severity === 'soon') stickers.push({ text: 'Runs dry soon', tone: 'danger', filled: false })
+  if (p?.severity === 'soon') stickers.push({ text: 'Runs dry soon', tone: 'warn', filled: false })
   if (t.buy?.length) stickers.push({ text: `Buy ${t.buy.length}`, tone: 'plain', filled: false })
   if (p?.severity === 'unknown' || (p && /no draw set/.test(p.text))) stickers.push({ text: 'Draw not set', tone: 'info', filled: false })
   if (t.buy && !t.buy.length) stickers.push({ text: 'Stocked', tone: 'ok', filled: false })
