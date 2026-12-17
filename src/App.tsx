@@ -1,10 +1,17 @@
 import { useState } from 'react'
+import Inventory from './features/inventory'
+import Chemicals from './features/chemicals'
+import Bay from './features/bay'
+import Energy from './features/energy'
+import Reference from './features/reference'
 
-// Each tool is a placeholder until its feature is built (see CLAUDE.md feature list).
+// One tab per feature. Each feature owns its folder under src/features/ (see PLAN.md).
 const tools = [
-  { id: 'inventory', name: 'Inventory', blurb: 'Track what you own, what it cost and what it is worth.' },
-  { id: 'recipes', name: 'Chemicals', blurb: 'Work out ingredients and yields for chemical recipes.' },
-  { id: 'bay', name: 'Bay optimizer', blurb: 'Arrange your Machine Bay for the most PowerBloc kJ per night.' },
+  { id: 'inventory', name: 'Inventory', Component: Inventory },
+  { id: 'chemicals', name: 'Chemicals', Component: Chemicals },
+  { id: 'bay', name: 'Bay optimizer', Component: Bay },
+  { id: 'energy', name: 'Energy', Component: Energy },
+  { id: 'reference', name: 'Reference', Component: Reference },
 ] as const
 
 export default function App() {
@@ -24,9 +31,7 @@ export default function App() {
         </nav>
       </header>
       <main>
-        <h2>{tool.name}</h2>
-        <p>{tool.blurb}</p>
-        <p className="muted">Coming soon.</p>
+        <tool.Component />
       </main>
     </>
   )
