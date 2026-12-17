@@ -90,7 +90,7 @@ export default function Modules() {
   const [stages, setStages] = useLocalStorage<Record<string, 1 | 2 | 3>>('modules:stages', {})
   const [spares, setSpares] = useLocalStorage<Owned[]>('modules:spares', [])
   const [selected, setSelected] = useState<number | null>(null)
-  const [view, setView] = useLocalStorage<'one' | 'shop'>('modules:view', 'one')
+  const [view, setView] = useLocalStorage<'one' | 'shop'>('modules:view', spares.length > 0 ? 'shop' : 'one') // a fresh save with spares opens on the plan that uses them
   const [goals, setGoals] = useLocalStorage<Record<string, Goal>>('modules:goal', {})
   const m: Machine = MACHINES.find((x) => x.id === machineId) ?? MACHINES[0]
   const owned = useMemo(() => (Array.isArray(all[m.id]) ? all[m.id] : []), [all, m.id])
@@ -160,7 +160,7 @@ export default function Modules() {
       <div className="mod-work">
         <section className="win mod-plan" aria-labelledby="mod-plan-h" style={swatch(m.name)}>
           <h3 className="win-title mod-title" id="mod-plan-h">
-            Your modules
+            <span><span className="mod-title-dot" aria-hidden="true" />Your modules</span>
             <span className="win-meta">{count} owned</span>
           </h3>
           <div className="win-body">
@@ -196,20 +196,9 @@ export default function Modules() {
                 )
               })}
             </ul>
-            {!evaporator && (
-              <div className="mod-seg" role="group" aria-label="Bay size">
-                <span>Bay</span>
-                {([1, 2, 3] as const).map((st) => (
-                  <button key={st} type="button" aria-pressed={stage === st} onClick={() => setStage(st)}>
-                    {[26, 31, 35][st - 1]} cells
-                  </button>
-                ))}
-              </div>
-            )}
-
             <p className="mod-step">2. Tap a module to set its shape and traits</p>
             {owned.length === 0 ? (
-              <p className="mod-empty">Nothing added yet. Or open Load my save at the top: it reads the modules already in your machines, with their exact shapes, stats and traits.</p>
+              <p className="mod-empty"><b>No modules added yet.</b> Tap one above, or use Load my save at the top: it reads the modules already in your machines, with their exact shapes, stats and traits.</p>
             ) : (
               <ul className="mod-slots">
                 {owned.map((s) => {
@@ -305,7 +294,7 @@ export default function Modules() {
         <section className="win mod-result" aria-labelledby="mod-result-h">
           <h3 className="win-title" id="mod-result-h">
             Best layout: {m.name}
-            <span className="win-meta">{layout.placed.length} placed</span>
+            <span className="win-meta">{layout.placed.length ? `${layout.placed.length} placed` : 'nothing placed'}</span>
           </h3>
           <div className="win-body">
             <div className="mod-goal" role="group" aria-label="Make the most of">
@@ -316,7 +305,41 @@ export default function Modules() {
                 </button>
               ))}
             </div>
-            <BayGrid mask={mask} layout={layout} />
+            {!evaporator && (
+              <div className="mod-seg" role="group" aria-label="Bay size">
+                <span>Bay size</span>
+                {([1, 2, 3] as const).map((st) => (
+                  <button key={st} type="button" aria-pressed={stage === st} onClick={() => setStage(st)}>
+                    {[26, 31, 35][st - 1]} cells
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="mod-bay-wrap">
+              <BayGrid mask={mask} layout={layout} />
+              {layout.placed.length === 0 && (
+                <p className="mod-bay-empty">
+                  {owned.length === 0 ? 'Nothing to place yet: add the modules you own and the best layout appears here.' : 'Nothing worth placing: each module you added would lower the result.'}
+                  {spares.length > 0 && (
+                    <button type="button" className="primary mod-bay-shop" onClick={() => setView('shop')}>
+                      Plan your {spares.reduce((n, s) => n + s.count, 0)} spare modules across the whole shop
+                    </button>
+                  )}
+                </p>
+              )}
+            </div>
+            {layout.left.length > 0 && (
+              <p className="mod-note mod-leftout">
+                Left out:{' '}
+                {Object.entries(leftOut)
+                  .map(([id, n]) => {
+                    const o = owned.find((x) => String(x.id) === id)
+                    return `${n} × ${o ? nameOf(o) : '?'} (${leftFits.has(Number(id)) ? 'costs more than it adds' : 'no room left'})`
+                  })
+                  .join(', ')}
+                .
+              </p>
+            )}
             <dl className="mod-totals">
               {KEYS.map((k) => (
                 <div key={k} className={`mod-total ${m.weight[k] === 0 ? 'is-off' : ''}`}>
@@ -324,6 +347,7 @@ export default function Modules() {
                   <dd>
                     <b className={total[k] > 0 ? 'tone-up' : total[k] < 0 ? 'tone-down' : ''}>{signed(total[k])}%</b>
                     {m.weight[k] !== 1 && m.weight[k] !== 0 && <small>{signed(round(eff[k]))}% counts</small>}
+                    {layout.current && layout.current[k] !== total[k] && <small>now {signed(layout.current[k])}%</small>}
                   </dd>
                   <p>{m.does[k]}</p>
                 </div>
@@ -336,28 +360,18 @@ export default function Modules() {
                 <p>{m.power} kJ a night without modules.</p>
               </div>
             </dl>
-            {layout.current && (
-              <p className="mod-note">
-                {KEYS.every((k) => layout.current![k] === total[k])
-                  ? 'This is the layout already in your machine: nothing better was found.'
-                  : `In your machine now: ${KEYS.map((k) => `${STAT[k]} ${signed(layout.current![k])}%`).join(', ')}. This layout: ${KEYS.map((k) => `${STAT[k]} ${signed(total[k])}%`).join(', ')}.`}
-              </p>
+            {layout.current && KEYS.every((k) => layout.current![k] === total[k]) && (
+              <p className="mod-note">This is the layout already in your machine: nothing better was found.</p>
             )}
-            {layout.left.length > 0 && (
-              <p className="mod-note">
-                Left out:{' '}
-                {Object.entries(leftOut)
-                  .map(([id, n]) => {
-                    const o = owned.find((x) => String(x.id) === id)
-                    return `${n} × ${o ? nameOf(o) : '?'} (${leftFits.has(Number(id)) ? 'costs more than it adds' : 'no room left'})`
-                  })
-                  .join(', ')}
-                .
+            <details className="mod-how">
+              <summary>How this is worked out</summary>
+              {layout.current && !KEYS.every((k) => layout.current![k] === total[k]) && (
+                <p className="mod-fine">This is not the layout in your machine now: each "now" figure is what it has today.</p>
+              )}
+              <p className="mod-fine">
+                Nodes do nothing alone: they lift Receiver modules they touch, and a Support Node takes 20% of its neighbours. Top and Side Mount modules go on the top and left edges.
               </p>
-            )}
-            <p className="mod-fine">
-              Nodes do nothing alone: they lift Receiver modules they touch, and a Support Node takes 20% of its neighbours. Top and Side Mount modules go on the top and left edges.
-            </p>
+            </details>
           </div>
         </section>
       </div>
@@ -371,18 +385,26 @@ export default function Modules() {
           <ul className="mod-targets">
             {targets.map((t) => <TargetRow key={t.label} t={t} total={total} />)}
           </ul>
-          <p className="mod-fine">
-            Amounts are module % before the machine's weighting, as the guides give them. "To go" counts plain modules you can
-            buy on top of the layout above; side effects (Refinement costs Efficiency) are not counted.
-          </p>
+          <details className="mod-how">
+            <summary>How this is worked out</summary>
+            <p className="mod-fine">
+              Amounts are module % before the machine's weighting, as the guides give them. "To go" counts plain modules you can
+              buy on top of the layout above; side effects (Refinement costs Efficiency) are not counted.
+            </p>
+          </details>
           {m.note && <p className="mod-note">{m.note}</p>}
           <Sources keys={m.sources} />
         </div>
       </section>
       </>)}
 
-      <section className="win mod-guide" aria-labelledby="mod-guide-h">
-        <h3 className="win-title" id="mod-guide-h">Module guide</h3>
+      <details className="win mod-guide">
+        <summary className="win-title">
+          <span>Module guide: stats, where to buy, traits</span>
+          <svg className="mod-caret" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+            <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </summary>
         <div className="win-body">
           <div className="mod-table-wrap">
             <table className="mod-table">
@@ -443,7 +465,7 @@ export default function Modules() {
           </div>
           <Sources keys={['allthings', 'psgModules', 'psGuide', 'gamertw', 'gamesgg', 'psWiki']} />
         </div>
-      </section>
+      </details>
     </div>
   )
 }

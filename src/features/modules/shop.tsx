@@ -59,9 +59,19 @@ export default function ShopView() {
   return (
     <div className="shop">
       <p className="mod-fine">
-        Machines set to Max it or Up to a level fill first, in rank order; the rest take turns. Free modules are the ones in
-        machines set to Plan or Empty it, and {spares} spare{spares === 1 ? '' : 's'}. Machine-only modules stay where they are.
+        Free to move: modules in machines set to Plan or Empty it, plus your {spares} spare{spares === 1 ? '' : 's'}. Machines set
+        to Max it or Up to pick first, in rank order; the rest take turns. Machine-only modules stay where they are.
       </p>
+      <p>
+        <button type="button" className="primary" onClick={run} disabled={busy}>
+          {busy ? 'Planning…' : result ? 'Plan again' : 'Plan my shop'}
+        </button>
+      </p>
+      {result && result.unused.length > 0 && (
+        <p className="mod-note">
+          Not used anywhere: {result.unused.map((u) => `${nameOf(u.piece)} (now in ${u.from})`).join(', ')}. They don't fit or would lower a goal.
+        </p>
+      )}
       <ol className="shop-list">
         {list.map((m, i) => {
           const info = machineInfo(m)
@@ -74,7 +84,7 @@ export default function ShopView() {
               <div className="shop-head">
                 <span className="shop-rank">{i + 1}</span>
                 <b className="shop-name">{m.name}</b>
-                <span className="shop-count">{m.pieces.length} modules</span>
+                <span className="shop-count">{m.pieces.length} module{m.pieces.length === 1 ? '' : 's'}</span>
                 <span className="shop-order">
                   <button type="button" aria-label={`Move ${m.name} up`} disabled={i === 0} onClick={() => move(i, -1)}><Chevron up /></button>
                   <button type="button" aria-label={`Move ${m.name} down`} disabled={i === list.length - 1} onClick={() => move(i, 1)}><Chevron /></button>
@@ -157,16 +167,6 @@ export default function ShopView() {
           )
         })}
       </ol>
-      <p>
-        <button type="button" className="primary" onClick={run} disabled={busy}>
-          {busy ? 'Planning…' : result ? 'Plan again' : 'Plan my shop'}
-        </button>
-      </p>
-      {result && result.unused.length > 0 && (
-        <p className="mod-note">
-          Not used anywhere: {result.unused.map((u) => `${nameOf(u.piece)} (now in ${u.from})`).join(', ')}. They don't fit or would lower a goal.
-        </p>
-      )}
     </div>
   )
 }
