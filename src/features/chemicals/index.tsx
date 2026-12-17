@@ -1,10 +1,9 @@
-import { useId, useState, type CSSProperties } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 import { useLocalStorage } from '../../lib/useLocalStorage'
 import { inventoryAmounts, isEntry, listText, migrateList, runsFor, shoppingList, type ListEntry, type ShopRow } from './calc'
 import { SEED_RECIPES, type Recipe } from './recipes'
 import Extraction, { MakeSteps } from './Extraction'
-import { rowChain } from './chain'
-import { PART_HUES } from '../bay/parts'
+import { chainBuys, rowChain, type ChainBuy } from './chain'
 import './chemicals.css'
 
 // Read-only peek at a key: useLocalStorage would write it back.
@@ -20,6 +19,21 @@ function readKey(key: string): unknown {
 const host = (url: string) => {
   try { return new URL(url, location.href).hostname } catch { return url }
 }
+
+// One fixed colour per starter recipe, spread round the hue wheel (green and teal are left out: they mean
+// "have" and "make"). Bright fills take dark --ink text. Same colour in the picker, your list and the shopping list.
+const RECIPE_COLORS: Record<string, string> = {
+  'dream-dust': '#62a8ff', // blue
+  'nightmare-dust': '#b49cff', // violet
+  'caffeine-pill': '#e0a77a', // coffee tan
+  'zyanide-pill': '#a9b6c4', // steel
+  'birth-control-pill': '#ff7eb6', // pink
+  'phanta-pill': '#ff8a65', // coral
+  'nomore-injector': '#e6eaee', // clinical white
+  gunpowder: '#d9c84a', // sulphur yellow
+}
+// recipes you add yourself cycle through these
+const SPARE_COLORS = ['#62a8ff', '#d9c84a', '#ff7eb6', '#b49cff', '#ff8a65', '#a9b6c4', '#e0a77a', '#e6eaee']
 
 const blank = (): Recipe => ({
   id: crypto.randomUUID(), name: '', machine: '', ingredients: [{ name: '', amount: 0, unit: 'ml' }],
@@ -42,11 +56,25 @@ export default function Chemicals() {
   const [draft, setDraft] = useState<Recipe | null>(null)
   const ids = useId()
 
+  const shopRef = useRef<HTMLElement>(null)
+  const [shopInView, setShopInView] = useState(true)
+  useEffect(() => {
+    const el = shopRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    // the bottom margin leaves out the strip behind the phone tab bar and the jump bar
+    const io = new IntersectionObserver(([e]) => setShopInView(e.isIntersecting), { rootMargin: '0px 0px -130px 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+
   const rows = shoppingList(recipes, list, inventory, onHand)
-  const text = listText(rows, (r) => !!rowChain(r))
+  const extraBuy = chainBuys(rows)
+  const text = listText(rows, (r) => !!rowChain(r), extraBuy.map((b) => b.line))
   const byId = (id: string) => recipes.find((r) => r.id === id)
-  // One colour per recipe, the same in the picker, your list and on its ingredients in the shopping list.
-  const recipeColor = (id: string) => PART_HUES[Math.max(0, recipes.findIndex((r) => r.id === id)) % PART_HUES.length]
+  const recipeColor = (id: string) => {
+    const i = recipes.findIndex((r) => r.id === id)
+    return RECIPE_COLORS[id] ?? SPARE_COLORS[Math.max(0, i) % SPARE_COLORS.length]
+  }
   const ingredientColor = (name: string) =>
     recipeColor(recipes.find((r) => r.ingredients.some((i) => i.name === name))?.id ?? '')
 
@@ -84,12 +112,14 @@ export default function Chemicals() {
   const buy = rows.filter((r) => r.short > 0 && !rowChain(r))
   const make = rows.filter((r) => r.short > 0 && rowChain(r))
   const enough = rows.filter((r) => r.short <= 0)
+  const buyCount = buy.length + extraBuy.length
+  const swatch = (color: string) => <i className="chem-sw" style={{ '--c': color } as CSSProperties} aria-hidden="true" />
 
   function shopRow(row: ShopRow, tone: 'warn' | 'info' | 'ok') {
     return (
-      <li key={`${row.name}|${row.unit}`} className={`chem-item is-${tone}`} style={{ '--c': ingredientColor(row.name) } as CSSProperties}>
+      <li key={`${row.name}|${row.unit}`} className={`chem-item is-${tone}`}>
         <span className="chem-item-name">
-          {row.name}
+          <span>{swatch(ingredientColor(row.name))}{row.name}</span>
           <span className="chem-fine">need {row.needed} {row.unit}</span>
         </span>
         <span className="chem-item-amt">
@@ -99,18 +129,33 @@ export default function Chemicals() {
           <label>
             Have{' '}
             <input type="number" min="0" step="any" aria-label={`${row.name} you have (${row.unit})`}
-              value={row.overridden ? row.onHand : ''} placeholder={String(row.inventory ?? 0)}
+              value={row.overridden ? row.onHand : ''} placeholder={row.inventory === null ? '–' : String(row.inventory)}
               onChange={(e) => setHave(row.name, e.target.valueAsNumber)} />
-          </label>{' '}
-          <span className="chem-fine">
-            {row.overridden ? 'typed by you'
-              : row.inventory !== null ? <a href="#inventory">{row.inventory} from Inventory</a>
-              : 'not in Inventory'}
-          </span>
+          </label>
+          {row.overridden ? <span className="chem-fine">typed by you</span>
+            : row.inventory !== null && <a className="chem-fine" href="#inventory">{row.inventory} from Inventory</a>}
         </span>
       </li>
     )
   }
+  function chainRow(b: ChainBuy) {
+    const first = b.forName.split(', ')[0]
+    return (
+      <li key={`${b.name}|${b.unit}`} className="chem-item is-warn">
+        <span className="chem-item-name">
+          <span>{swatch(ingredientColor(first))}{b.name}</span>
+          <span className="chem-fine">
+            {b.unit === 'ml' ? '' : `Enough to blend into this much mush; guides give no cap count. `}For {b.forName}.
+          </span>
+        </span>
+        <span className="chem-item-amt"><b>{b.min === b.max ? b.min : `${b.min}–${b.max}`}</b> {b.unit === 'ml' ? 'ml' : 'ml mush'}</span>
+      </li>
+    )
+  }
+  // "not in Inventory" once per group instead of on every row
+  const unmatched = (group: ShopRow[]) => group.some((r) => r.inventory === null && !r.overridden) && (
+    <span className="chem-fine">{group.every((r) => r.inventory === null && !r.overridden) ? 'Not' : 'Some not'} in Inventory: type what you have</span>
+  )
 
   return (
     <div className="chemicals">
@@ -135,7 +180,7 @@ export default function Chemicals() {
                         <button type="button" className={on ? 'is-on' : ''} style={{ '--c': recipeColor(r.id) } as CSSProperties}
                           onClick={() => addRecipe(r.id, 1)} aria-label={`Add one ${r.name || '(unnamed)'}${r.unverified ? ', unverified' : ''}${on?.count ? `, ${on.count} on the list` : ''}`}>
                           <span className="chem-recipe-name">{r.name || '(unnamed)'}</span>
-                          <span className="chem-fine">{r.ingredients.map((i) => `${i.amount} ${i.unit} ${i.name}`).join(', ')}</span>
+                          <span className="chem-recipe-ing">{r.ingredients.map((i) => `${i.amount} ${i.unit} ${i.name}`).join(', ')}</span>
                           {r.unverified && <span className="sticker tone-unverified" title="Check the numbers in game">unverified</span>}
                           {on && Number.isFinite(on.count) && on.count > 0 && <b className="chem-count" aria-hidden="true">{on.count}</b>}
                         </button>
@@ -149,28 +194,32 @@ export default function Chemicals() {
             )}
             {list.length > 0 && (
               <>
-                <h3 className="chem-sub">Your list</h3>
+                <div className="chem-sub-row">
+                  <h3 className="chem-sub">Your list</h3>
+                  <button type="button" className="chem-clear" onClick={() => { setList([]); setCopied('') }}>Clear list</button>
+                </div>
                 <ul className="chem-queue">
                   {list.map((entry) => {
                     const r = byId(entry.recipeId)!
                     const runs = runsFor(entry.count, r.outputPerRun)
                     const made = runs * r.outputPerRun
                     const n = Number.isFinite(entry.count) ? entry.count : 0
+                    const drop = () => { setList(list.filter((x) => x !== entry)); setCopied('') }
                     return (
-                      <li key={r.id} style={{ '--c': recipeColor(r.id) } as CSSProperties}>
+                      <li key={r.id}>
                         <span className="chem-queue-name">
-                          {r.name || '(unnamed)'}
+                          {swatch(recipeColor(r.id))}{r.name || '(unnamed)'}
                           {runs > 0 && made !== entry.count && <span className="chem-fine"> {runs} run{runs === 1 ? '' : 's'}, makes {made}</span>}
                         </span>
                         <span className="chem-stepper">
-                          <button type="button" onClick={() => setCount(r.id, Math.max(0, n - 1))} aria-label={`One less ${r.name}`}>−</button>
+                          <button type="button" onClick={() => (n <= 1 ? drop() : setCount(r.id, n - 1))}
+                            aria-label={n <= 1 ? `Remove ${r.name}` : `One less ${r.name}`}>−</button>
                           <input type="number" min="0" step="1" aria-label={`How many ${r.name}`}
                             value={Number.isFinite(entry.count) ? entry.count : ''}
                             onChange={(e) => setCount(r.id, e.target.valueAsNumber)} />
                           <button type="button" onClick={() => setCount(r.id, n + 1)} aria-label={`One more ${r.name}`}>+</button>
                         </span>
-                        <button type="button" className="chem-x" onClick={() => setList(list.filter((x) => x !== entry))}
-                          aria-label={`Remove ${r.name}`}>×</button>
+                        <button type="button" className="chem-x" onClick={drop} aria-label={`Remove ${r.name}`}>×</button>
                       </li>
                     )
                   })}
@@ -180,30 +229,37 @@ export default function Chemicals() {
           </div>
         </section>
 
-        <section className="win" aria-labelledby={`${ids}-buy`}>
+        <section className="win" aria-labelledby={`${ids}-buy`} ref={shopRef}>
           <div className="win-title">
             <span id={`${ids}-buy`}>2. Shopping list</span>
             {rows.length > 0 && (
               <span className="win-meta">
-                <b className={buy.length ? 'chem-c-warn' : 'chem-c-ok'}>{buy.length}</b> to buy
-                {make.length > 0 && <>, <b className="chem-c-info">{make.length}</b> to make</>}
+                <b className={buyCount ? 'tone-warn' : 'tone-ok'}>{buyCount}</b> to buy
+                {make.length > 0 && <>, <b className="tone-info">{make.length}</b> to make</>}
               </span>
             )}
           </div>
           <div className="win-body">
             {rows.length === 0 ? (
-              <p className="muted">Pick a recipe to see what you need.</p>
+              <>
+                <p className="chem-empty">Tap a recipe to fill this in.</p>
+                <div className="chem-ghost" aria-hidden="true">
+                  <span className="sticker tone-warn">To buy</span><span className="chem-fine">What the shops sell, with amounts</span>
+                  <span className="sticker tone-info">To make</span><span className="chem-fine">Extracts you cook yourself, with steps</span>
+                  <span className="sticker tone-ok">Already have</span><span className="chem-fine">From your Inventory, or type it</span>
+                </div>
+              </>
             ) : (
               <>
-                {buy.length > 0 && (
+                {buyCount > 0 && (
                   <div className="chem-group">
-                    <h3 className="chem-sub"><span className="sticker tone-warn is-filled">To buy</span></h3>
-                    <ul className="chem-items">{buy.map((r) => shopRow(r, 'warn'))}</ul>
+                    <h3 className="chem-sub"><span className="sticker tone-warn is-filled">To buy</span>{unmatched(buy)}</h3>
+                    <ul className="chem-items">{buy.map((r) => shopRow(r, 'warn'))}{extraBuy.map(chainRow)}</ul>
                   </div>
                 )}
                 {make.length > 0 && (
                   <div className="chem-group">
-                    <h3 className="chem-sub"><span className="sticker tone-info is-filled">To make</span> <span className="chem-fine">steps below</span></h3>
+                    <h3 className="chem-sub"><span className="sticker tone-info is-filled">To make</span> <span className="chem-fine">steps below</span>{unmatched(make)}</h3>
                     <ul className="chem-items">{make.map((r) => shopRow(r, 'info'))}</ul>
                   </div>
                 )}
@@ -213,7 +269,7 @@ export default function Chemicals() {
                     <ul className="chem-items">{enough.map((r) => shopRow(r, 'ok'))}</ul>
                   </div>
                 )}
-                {buy.length === 0 && make.length === 0 && <p className="chem-done">You have everything for this list.</p>}
+                {buyCount === 0 && make.length === 0 && <p className="chem-done">You have everything for this list.</p>}
                 <div className="chem-copy">
                   <button type="button" onClick={copy}>Copy shopping list</button>
                   <span role="status" className="muted">
@@ -221,7 +277,7 @@ export default function Chemicals() {
                   </span>
                 </div>
                 {copied === 'failed' && (
-                  <textarea className="chem-block" readOnly rows={rows.length + 2} value={text} aria-label="Shopping list text"
+                  <textarea className="chem-block" readOnly rows={text.split('\n').length + 1} value={text} aria-label="Shopping list text"
                     onFocus={(e) => e.target.select()} />
                 )}
               </>
@@ -230,17 +286,29 @@ export default function Chemicals() {
         </section>
       </div>
 
-      {make.map((row) => <MakeSteps key={row.name} name={row.name} chain={rowChain(row)!} extractMl={row.short} />)}
+      {list.length > 0 && !shopInView && (
+        <button type="button" className="chem-jump" onClick={() => shopRef.current?.scrollIntoView({ block: 'start' })}>
+          <span><b className="chem-c-warn">{buyCount}</b> to buy{make.length > 0 && <> · <b className="chem-c-info">{make.length}</b> to make</>}</span>
+          <span aria-hidden="true">Shopping list ↓</span>
+        </button>
+      )}
 
-      <Extraction />
+      {make.map((row, i) => (
+        <MakeSteps key={row.name} name={row.name} chain={rowChain(row)!} extractMl={row.short} color={ingredientColor(row.name)}>
+          {i === 0 && <Extraction inline />}
+        </MakeSteps>
+      ))}
+
+      {make.length === 0 && <Extraction />}
+
 
       <details className="chem-more">
         <summary>Edit recipes</summary>
         <ul className="chem-edit-list">
           {recipes.map((r) => (
-            <li key={r.id} style={{ '--c': recipeColor(r.id) } as CSSProperties}>
+            <li key={r.id}>
               <span>
-                <strong>{r.name || '(unnamed)'}</strong>{r.unverified && <> <span className="sticker tone-unverified">unverified</span></>}
+                {swatch(recipeColor(r.id))}<strong>{r.name || '(unnamed)'}</strong>{r.unverified && <> <span className="sticker tone-unverified">unverified</span></>}
                 <span className="chem-fine">
                   {r.ingredients.map((i) => `${i.amount} ${i.unit} ${i.name}`).join(', ')}. {r.machine || '(no machine)'}, makes{' '}
                   {r.outputPerRun} {r.outputUnit}{r.time ? `, ${r.time}` : ''}

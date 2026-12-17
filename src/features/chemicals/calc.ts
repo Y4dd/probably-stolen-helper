@@ -81,11 +81,12 @@ export function shoppingList(
 }
 
 /** Plain-text list of what to buy (and what to make yourself, per `made`), for the clipboard. */
-export function listText(rows: ShopRow[], made: (row: ShopRow) => boolean = () => false): string {
+/** `extraBuy` are ready-made lines for the To buy part, e.g. the raw inputs of what you make yourself. */
+export function listText(rows: ShopRow[], made: (row: ShopRow) => boolean = () => false, extraBuy: string[] = []): string {
   const short = rows.filter((r) => r.short > 0)
   if (!short.length) return 'Nothing to buy: you have everything.'
   const line = (r: ShopRow) => `- ${r.short} ${r.unit} ${r.name}`
-  const buy = short.filter((r) => !made(r)).map(line)
+  const buy = [...short.filter((r) => !made(r)).map(line), ...extraBuy]
   const make = short.filter((r) => made(r)).map(line)
   return [...(buy.length ? ['To buy:', ...buy] : []), ...(make.length ? ['To make:', ...make] : [])].join('\n')
 }
