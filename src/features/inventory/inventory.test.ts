@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest'
+import { filterAndSort, parseCsv, parseJson, toCsv, toJson, totals, type Item } from './inventory'
+
+const items: Item[] = [
+  { id: 'a', name: 'Grow tube', category: 'Machines', quantity: 2, unitCost: 100, unitValue: 150, location: 'Machine Bay', notes: '' },
+  { id: 'b', name: 'Cell, "big"', category: 'Energy cells', quantity: 3, unitCost: 10.5, unitValue: 8, location: 'Storage', notes: 'line1\nline2' },
+]
+const strip = (list: Item[]) => list.map(({ id: _id, ...r }) => r)
+
+describe('totals', () => {
+  it('sums quantity, cost, value and profit', () => {
+    expect(totals(items)).toEqual({ lines: 2, count: 5, cost: 231.5, value: 324, profit: 92.5 })
+    expect(totals([])).toEqual({ lines: 0, count: 0, cost: 0, value: 0, profit: 0 })
+  })
+})
+
+describe('JSON', () => {
+  it('round-trips without ids', () => {
+    expect(parseJson(toJson(items))).toEqual({ items: strip(items) })
+  })
+  it('rejects bad JSON, non-arrays, empty arrays and bad rows', () => {
+    expect(parseJson('{oops')).toHaveProperty('error')
+    expect(parseJson('{"name":"x"}')).toHaveProperty('error')
+    expect(parseJson('[]')).toHaveProperty('error')
+    const res = parseJson('[{"name":"ok","quantity":1},{"name":"","quantity":-1},{"name":"x","quantity":1,"unitCost":"abc"}]')
+    expect('error' in res && res.error).toMatch(/Item 2: name is required, quantity/)
+    expect('error' in res && res.error).toMatch(/Item 3: unit cost/)
+  })
+})
+
+describe('CSV', () => {
+  it('round-trips quotes, commas and newlines', () => {
+    const csv = toCsv(items)
+    expect(csv.split('\r\n')[0]).toBe('name,category,quantity,unitCost,unitValue,location,notes')
+    expect(parseCsv(csv)).toEqual({ items: strip(items) })
+  })
+  it('accepts reordered columns, missing optional ones, BOM and blank money', () => {
+    const res = parseCsv('﻿quantity,name,unitCost\n4,Seed pack,\n')
+    expect(res).toEqual({
+      items: [{ name: 'Seed pack', category: '', quantity: 4, unitCost: 0, unitValue: 0, location: '', notes: '' }],
+    })
+  })
+  it('rejects missing headers and bad rows with row numbers', () => {
+    expect(parseCsv('')).toHaveProperty('error')
+    expect('error' in parseCsv('title,qty\nx,1') && parseCsv('title,qty\nx,1')).toBeTruthy()
+    const res = parseCsv('name,quantity\nok,1\nbad,1.5\n,2')
+    expect('error' in res && res.error).toMatch(/Row 3: quantity/)
+    expect('error' in res && res.error).toMatch(/Row 4: name is required/)
+  })
+})
+
+describe('filterAndSort', () => {
+  it('searches, filters by category and sorts both ways', () => {
+    expect(filterAndSort(items, 'storage', '', 'name', true).map((i) => i.id)).toEqual(['b'])
+    expect(filterAndSort(items, '', 'Machines', 'name', true).map((i) => i.id)).toEqual(['a'])
+    expect(filterAndSort(items, '', '', 'profit', false).map((i) => i.id)).toEqual(['a', 'b'])
+    expect(filterAndSort(items, '', '', 'name', true).map((i) => i.id)).toEqual(['b', 'a'])
+  })
+})

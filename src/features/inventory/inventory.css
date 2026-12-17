@@ -1,0 +1,180 @@
+.inventory input,
+.inventory select,
+.inventory textarea,
+.inventory button {
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+
+.inventory button {
+  cursor: pointer;
+}
+
+.inventory button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.inventory :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.inventory label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.inventory label > input,
+.inventory label > select,
+.inventory label > textarea {
+  color: var(--text);
+}
+
+.inventory-check {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 6px !important;
+}
+
+.inventory-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.inventory-toolbar {
+  margin: 16px 0 8px;
+}
+
+.inventory-totals dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.inventory-totals dl > div {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+
+.inventory-totals dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.inventory-totals dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.inventory-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.inventory-form h3,
+.inventory-wide {
+  grid-column: 1 / -1;
+}
+
+.inventory-form h3 {
+  margin: 0;
+}
+
+.inventory-error {
+  color: var(--accent);
+  white-space: pre-line;
+}
+
+.inventory-neg {
+  color: var(--accent);
+}
+
+.inventory-scroll {
+  overflow-x: auto;
+}
+
+.inventory-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.inventory-table th,
+.inventory-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.inventory-table thead button {
+  border: none;
+  background: none;
+  padding: 0;
+  font-weight: 600;
+}
+
+.inventory-table .inventory-num {
+  text-align: right;
+}
+
+.inventory-notes {
+  white-space: pre-line;
+  color: var(--muted);
+  max-width: 220px;
+}
+
+.inventory-actions {
+  white-space: nowrap;
+}
+
+.inventory-actions button + button {
+  margin-left: 4px;
+}
+
+.inventory-chips {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.inventory-chips li {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 4px 2px 10px;
+}
+
+.inventory-chips button {
+  border: none;
+  padding: 0 6px;
+  margin-left: 4px;
+}
+
+.inventory-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

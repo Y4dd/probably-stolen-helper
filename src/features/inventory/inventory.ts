@@ -1,0 +1,170 @@
+// Inventory model plus pure helpers: validation, JSON/CSV import and export, totals, filter and sort.
+
+export interface Item {
+  id: string
+  name: string
+  category: string
+  quantity: number
+  unitCost: number // what you paid per unit
+  unitValue: number // estimated value per unit
+  location: string
+  notes: string
+}
+
+export type ItemInput = Omit<Item, 'id'>
+
+// Generic starter labels, not game data: the user edits this list in the UI.
+export const DEFAULT_CATEGORIES = ['Machines', 'Chemicals', 'Energy cells', 'Seeds', 'Salvage', 'Tools', 'Misc']
+// "Machine Bay" is the in-game container named in CLAUDE.md; the rest are plain descriptions.
+export const DEFAULT_LOCATIONS = ['Shop floor', 'Storage', 'Machine Bay']
+
+export const FIELDS = ['name', 'category', 'quantity', 'unitCost', 'unitValue', 'location', 'notes'] as const
+
+export const newId = () => crypto.randomUUID()
+
+function toNumber(v: unknown): number {
+  if (typeof v === 'number') return v
+  if (typeof v === 'string' && v.trim() !== '') return Number(v.trim())
+  return NaN
+}
+
+// Returns a clean item or a list of problems. Used by the form and by every import row.
+export function validateItem(raw: unknown): { item: ItemInput } | { errors: string[] } {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return { errors: ['not an object'] }
+  const r = raw as Record<string, unknown>
+  const errors: string[] = []
+  const str = (k: string) => (r[k] === undefined || r[k] === null ? '' : String(r[k]).trim())
+  const name = str('name')
+  if (!name) errors.push('name is required')
+  const quantity = toNumber(r.quantity)
+  if (!Number.isInteger(quantity) || quantity < 0) errors.push('quantity must be a whole number 0 or more')
+  const num = (k: string, label: string) => {
+    // Blank money fields mean 0, so a quick entry only needs a name and quantity.
+    const n = str(k) === '' ? 0 : toNumber(r[k])
+    if (!Number.isFinite(n) || n < 0) errors.push(`${label} must be a number 0 or more`)
+    return n
+  }
+  const unitCost = num('unitCost', 'unit cost')
+  const unitValue = num('unitValue', 'estimated value')
+  if (errors.length) return { errors }
+  return {
+    item: { name, category: str('category'), quantity, unitCost, unitValue, location: str('location'), notes: str('notes') },
+  }
+}
+
+export type ImportResult = { items: ItemInput[] } | { error: string }
+
+function collect(rows: unknown[], rowLabel: (i: number) => string): ImportResult {
+  const items: ItemInput[] = []
+  const problems: string[] = []
+  rows.forEach((row, i) => {
+    const res = validateItem(row)
+    if ('errors' in res) problems.push(`${rowLabel(i)}: ${res.errors.join(', ')}`)
+    else items.push(res.item)
+  })
+  if (problems.length) return { error: `Import rejected, nothing was changed.\n${problems.join('\n')}` }
+  if (!items.length) return { error: 'Import rejected: the file has no items.' }
+  return { items }
+}
+
+export function toJson(items: Item[]): string {
+  return JSON.stringify(items.map(({ id: _id, ...rest }) => rest), null, 2)
+}
+
+export function parseJson(text: string): ImportResult {
+  let data: unknown
+  try {
+    data = JSON.parse(text)
+  } catch {
+    return { error: 'Import rejected: the file is not valid JSON.' }
+  }
+  if (!Array.isArray(data)) return { error: 'Import rejected: expected a JSON array of items.' }
+  return collect(data, (i) => `Item ${i + 1}`)
+}
+
+function csvCell(v: string | number): string {
+  const s = String(v)
+  return /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s
+}
+
+export function toCsv(items: Item[]): string {
+  const lines = [FIELDS.join(',')]
+  for (const it of items) lines.push(FIELDS.map((f) => csvCell(it[f])).join(','))
+  return lines.join('\r\n') + '\r\n'
+}
+
+// RFC 4180 style: quoted fields may hold commas, quotes ("") and newlines.
+export function splitCsv(text: string): string[][] {
+  const rows: string[][] = []
+  let row: string[] = []
+  let cell = ''
+  let quoted = false
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') {
+        cell += '"'
+        i++
+      } else if (c === '"') quoted = false
+      else cell += c
+    } else if (c === '"') quoted = true
+    else if (c === ',') {
+      row.push(cell)
+      cell = ''
+    } else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++
+      row.push(cell)
+      rows.push(row)
+      row = []
+      cell = ''
+    } else cell += c
+  }
+  if (cell !== '' || row.length) {
+    row.push(cell)
+    rows.push(row)
+  }
+  return rows.filter((r) => r.some((c) => c.trim() !== ''))
+}
+
+export function parseCsv(text: string): ImportResult {
+  const rows = splitCsv(text.replace(/^﻿/, ''))
+  if (!rows.length) return { error: 'Import rejected: the file is empty.' }
+  const header = rows[0].map((h) => h.trim())
+  const missing = ['name', 'quantity'].filter((f) => !header.includes(f))
+  if (missing.length) return { error: `Import rejected: header row is missing ${missing.join(', ')}. Expected: ${FIELDS.join(',')}` }
+  const objects = rows.slice(1).map((cells) => Object.fromEntries(header.map((h, i) => [h, cells[i] ?? ''])))
+  // Row numbers match the line in a spreadsheet (header is row 1).
+  return collect(objects, (i) => `Row ${i + 2}`)
+}
+
+export function totals(items: Item[]) {
+  let count = 0
+  let cost = 0
+  let value = 0
+  for (const it of items) {
+    count += it.quantity
+    cost += it.quantity * it.unitCost
+    value += it.quantity * it.unitValue
+  }
+  return { lines: items.length, count, cost, value, profit: value - cost }
+}
+
+export type SortKey = 'name' | 'category' | 'quantity' | 'unitCost' | 'unitValue' | 'location' | 'profit'
+
+const sortValue = (it: Item, key: SortKey) => (key === 'profit' ? it.quantity * (it.unitValue - it.unitCost) : it[key])
+
+export function filterAndSort(items: Item[], query: string, category: string, key: SortKey, asc: boolean): Item[] {
+  const q = query.trim().toLowerCase()
+  const out = items.filter(
+    (it) =>
+      (!category || it.category === category) &&
+      (!q || [it.name, it.category, it.location, it.notes].some((s) => s.toLowerCase().includes(q))),
+  )
+  out.sort((a, b) => {
+    const x = sortValue(a, key)
+    const y = sortValue(b, key)
+    const d = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))
+    return asc ? d : -d
+  })
+  return out
+}
