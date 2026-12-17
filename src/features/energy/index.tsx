@@ -36,6 +36,7 @@ const Icon = ({ d }: { d: string }) => (
 )
 const X = 'M4 4l8 8M12 4l-8 8'
 const PENCIL = 'M10.5 2.5l3 3L6 13H3v-3z'
+const CHEVRON = 'M6 3.5l4.5 4.5L6 12.5'
 
 export default function Energy() {
   const [machines, setMachines] = useLocalStorage<Machine[]>('energy:machines', [])
@@ -113,29 +114,24 @@ export default function Energy() {
   const empty = machines.length === 0
   const count = (k: Severity) => sorted.filter((m) => severity(status(m)) === k).length
   const dryTonight = count('tonight')
-  const worst = worstFirst(machines)[0]
 
   const storeText = generatorText(reactor.integrity, loss, STORE_POWER_THRESHOLD)
   const boomText = generatorText(reactor.integrity, loss, EXPLODE_THRESHOLD)
-  const genSev = generatorSeverity(reactor.integrity, loss, STORE_POWER_THRESHOLD)
+  // Still the starting values stored on first open (same rule as Tonight): a guess, not the player's generator.
+  const genUnset = reactor.integrity === REACTOR.startIntegrity.value && reactor.baseLoss === REACTOR.baseLossPerNight.value && reactor.upgrades === 0
+  const genSev: Severity = genUnset ? 'unknown' : generatorSeverity(reactor.integrity, loss, STORE_POWER_THRESHOLD)
+  const genWarn = genSev === 'tonight' || genSev === 'soon'
   const boomNights = nightsUntilIntegrity(reactor.integrity, loss, EXPLODE_THRESHOLD)
-  const boomSoon = boomNights !== null && boomNights <= SOON_NIGHTS
+  const boomSoon = !genUnset && boomNights !== null && boomNights <= SOON_NIGHTS
   const genMax = REACTOR.startIntegrity.value
   const storeLine = storeText === 'already' ? 'The generator no longer powers the store' : `The generator stops powering the store ${storeText}`
-  const genNights = nightsUntilIntegrity(reactor.integrity, loss, STORE_POWER_THRESHOLD)
 
   // Headline: the machines' verdict; with no machines, the generator if it is at risk.
   const head: { sev: Severity | 'empty'; text: string } = v
     ? { sev: v.severity, text: v.text }
-    : genSev !== 'ok' ? { sev: genSev, text: `${storeLine}.` } : { sev: 'empty', text: 'Add your machines to find out.' }
-  // Lamp: how many run dry tonight, else the worst machine's nights left (or the generator's, with no machines).
-  const lamp = dryTonight > 0
-    ? { fig: String(dryTonight), sub: 'dry tonight' }
-    : worst
-      ? (() => { const f = nightsFigure(worst); return { fig: f, sub: f === '?' ? 'draw unknown' : f === '∞' ? 'all set' : 'nights left' } })()
-      : genSev !== 'ok' && genNights !== null
-        ? { fig: genNights <= 1 ? '!' : String(genNights), sub: genNights <= 1 ? 'tonight' : 'nights left' }
-        : { fig: '?', sub: '' }
+    : genWarn ? { sev: genSev, text: `${storeLine}.` } : { sev: 'empty', text: 'Add your machines to find out.' }
+  // The hero's one teal action once machines exist: set the first missing draw.
+  const needsDraw = sorted.find((m) => m.draw === null)
 
   const addSelect = (
     <select className="energy-add" aria-label="Add a machine" value="" onChange={(e) => add(e.target.value)}>
@@ -160,23 +156,37 @@ export default function Energy() {
     <div className="energy">
       <h2 className="visually-hidden">Energy</h2>
 
-      {/* The answer first: tinted by the worst thing that happens. */}
-      <section className={`energy-verdict is-${head.sev}`} aria-labelledby="energy-q">
-        <div className="energy-lamp" aria-hidden="true">
-          <span className="big-num">{lamp.fig}</span>
-          {lamp.sub && <small>{lamp.sub}</small>}
+      {/* The answer first, laid out like Tonight's verdict: headline, stickers, one teal button. */}
+      <section className={`win energy-verdict ${head.sev === 'empty' ? 'tone-info' : TONE[head.sev]}`} aria-labelledby="energy-q">
+        <div className="win-title">
+          <span>Will my batteries last the night?</span>
         </div>
-        <div className="energy-answer">
-          <p id="energy-q" className="energy-q">Will my batteries last the night?</p>
-          <p className="energy-a" role="status">{head.text}</p>
-          <p className="energy-tally">
-            {dryTonight > 0 && <span className={STICKER.tonight}>{dryTonight} tonight</span>}
-            {count('soon') > 0 && <span className={STICKER.soon}>{count('soon')} this week</span>}
-            {count('unknown') > 0 && <span className={STICKER.unknown}>{count('unknown')} draw unknown</span>}
-            {count('ok') > 0 && <span className={STICKER.ok}>{count('ok')} fine</span>}
-            {v && genSev !== 'ok' && <span className={STICKER[genSev]}>Store power off {storeText}</span>}
-            {boomSoon && <span className="sticker tone-danger is-filled">Generator explodes {boomText}</span>}
-          </p>
+        <div className="win-body">
+          <h3 className="energy-a" id="energy-q" aria-live="polite">{head.text}</h3>
+          <ul className="energy-tally" aria-label="Status">
+            {dryTonight > 0 && <li className={STICKER.tonight}>{dryTonight} run dry tonight</li>}
+            {count('soon') > 0 && <li className={STICKER.soon}>{count('soon')} this week</li>}
+            {count('unknown') > 0 && <li className={STICKER.unknown}>{count('unknown')} draw unknown</li>}
+            {count('ok') > 0 && <li className={STICKER.ok}>{count('ok')} fine</li>}
+            {v && genWarn && <li className={STICKER[genSev]}>Store power off {storeText}</li>}
+            {genUnset && <li className={STICKER.unknown}>Using a new generator ({genMax})</li>}
+            {boomSoon && <li className={`sticker tone-danger${(boomNights ?? 2) <= 1 ? ' is-filled' : ''}`}>Generator explodes {boomText}</li>}
+          </ul>
+          {empty ? (
+            <div className="energy-go">
+              {bayItems
+                ? <button type="button" className="primary" onClick={fillFromBay} aria-describedby="energy-bay-help">Use my Machine Bay</button>
+                : <a className="primary" href="#bay" aria-describedby="energy-bay-help">Lay out my Machine Bay</a>}
+              <small id="energy-bay-help">
+                {bayItems ? bayHelp : 'Your bay fills this in for you: every powered machine and the kJ its PowerBlocs give.'}
+              </small>
+              {undoStatus}
+            </div>
+          ) : needsDraw && (
+            <div className="energy-go">
+              <button type="button" className="primary" onClick={() => setDraw(needsDraw)}>Set draw for {needsDraw.name}</button>
+            </div>
+          )}
         </div>
       </section>
 
@@ -188,33 +198,16 @@ export default function Energy() {
           </h3>
           {empty ? (
             <div className="win-body energy-start">
-              <p className="energy-start-lead">No machines yet.</p>
-              {bayItems ? (
-                <>
-                  <button type="button" className="primary energy-big" onClick={fillFromBay} aria-describedby="energy-bay-help">
-                    Use my Machine Bay
-                  </button>
-                  <small id="energy-bay-help">{bayHelp}</small>
-                </>
-              ) : (
-                <>
-                  <a className="primary energy-big" href="#bay">Lay out my Machine Bay</a>
-                  <small>Your bay fills this in for you: every powered machine and the kJ its PowerBlocs give.</small>
-                </>
-              )}
-              <div className="energy-or">
-                <span>or add machines one by one</span>
-                {addSelect}
-              </div>
+              <p className="energy-start-lead">No machines yet. Use the button above, or add them one by one.</p>
+              {addSelect}
               <small>Batteries start full at {DEFAULT_CELL} kJ (a basic Energy Cell).</small>
-              {undoStatus}
             </div>
           ) : (
             <div className="win-body">
               <div className="energy-tools">
                 {addSelect}
                 {bayItems && <>
-                  <button type="button" onClick={fillFromBay} aria-describedby="energy-bay-help">Update from my Machine Bay</button>
+                  <button type="button" onClick={fillFromBay} aria-describedby="energy-bay-help">Update from my bay</button>
                   <span id="energy-bay-help" className="visually-hidden">{bayHelp}</span>
                 </>}
                 <button type="button" aria-pressed={editAll} onClick={toggleAll}>Edit all numbers</button>
@@ -249,6 +242,11 @@ export default function Energy() {
                           <span className="energy-name">{m.name}</span>
                           {/* soon and ok rows: the figure and pips already say it */}
                           <span className={sev === 'soon' || sev === 'ok' ? 'visually-hidden' : STICKER[sev]}>{label(s)}</span>
+                          {m.draw === null && !open && (
+                            <button type="button" className="energy-setdraw" onClick={() => setDraw(m)} aria-label={`Set draw for ${m.name}`}>
+                              Set draw
+                            </button>
+                          )}
                         </div>
                         <div className="energy-gauge">
                           <Battery m={m} />
@@ -257,11 +255,6 @@ export default function Energy() {
                           </span>
                         </div>
                         <small className="energy-detail">
-                          {m.draw === null && !open && <>
-                            <button type="button" className="energy-link" onClick={() => setDraw(m)} aria-label={`Set draw for ${m.name}`}>
-                              Set draw
-                            </button>{' '}
-                          </>}
                           {m.charge} of {m.capacity} kJ{m.draw !== null && <>, uses {m.draw}</>}, gets {m.received} a night
                         </small>
                       </div>
@@ -323,9 +316,14 @@ export default function Energy() {
             </div>
             <dl className="energy-gen-facts" aria-live="polite">
               <div><dt>Stops powering the store</dt><dd>{storeText}</dd></div>
-              <div className={boomNights !== null ? 'tone-danger' : undefined}><dt>Explodes</dt><dd>{boomText}</dd></div>
+              <div className={boomNights !== null && !genUnset ? 'tone-danger' : undefined}><dt>Explodes</dt><dd>{boomText}</dd></div>
             </dl>
-            <p className="energy-hint">Powers the whole store, not single machines, while integrity is above {STORE_POWER_THRESHOLD}.</p>
+            <p className="energy-hint">
+              {genUnset
+                ? <><b>These nights are for a new generator at {genMax}.</b> Type your integrity from the game to see yours. </>
+                : <>A new one starts at {genMax}. </>}
+              Powers the whole store, not single machines, while integrity is above {STORE_POWER_THRESHOLD}.
+            </p>
             <details className="energy-more">
               <summary>Generator settings</summary>
               <div className="energy-settings">
@@ -399,7 +397,7 @@ export default function Energy() {
       )}
 
       <details className="win energy-how">
-        <summary className="win-title">How this works / sources</summary>
+        <summary className="win-title"><Icon d={CHEVRON} />How this works / sources</summary>
         <div className="win-body">
           <p className="energy-sources">
             Batteries start full at {DEFAULT_CELL} kJ (a basic Energy Cell). The big figure on each machine is how many
