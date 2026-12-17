@@ -19,9 +19,9 @@ import {
 import type { Overrides } from './search'
 import './reference.css'
 
-// The inline stat row on the card face; the figure in cost and power is coloured by meaning.
+// The inline stat row on the card face; only energy given is coloured (green), prices stay in text colour.
 const ROW_STATS: StatKey[] = ['footprint', 'cost', 'power']
-const FIGURE_TONE: Partial<Record<StatKey, string>> = { cost: 'tone-warn', power: 'tone-ok' }
+const FIGURE_TONE: Partial<Record<StatKey, string>> = { power: 'tone-ok' }
 const SHAPE_PX = 7
 
 const colorStyle = (color: string) => ({ '--cat': color }) as CSSProperties
@@ -145,6 +145,7 @@ function Card({
   return (
     <li className="win ref-card" style={colorStyle(entryColor(entry))}>
       <div className="win-title ref-card-title">
+        <span className="ref-swatch" aria-hidden="true" />
         <h4>{entry.name}</h4>
         {showCategory && <span className="ref-card-cat">{entry.category}</span>}
       </div>
@@ -420,7 +421,7 @@ export default function Reference() {
             aria-label="Search the reference"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search: water, PowerBloc, dream cap, 3 x 3"
+            placeholder="Try PowerBloc, dream cap, 3 x 3"
           />
           <div className="ref-chips" role="group" aria-label="Category" ref={chipsRef}>
             <Chip value="" text="All" n={matching.length} pressed={!filter} onChange={setFilter} />

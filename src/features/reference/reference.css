@@ -76,8 +76,11 @@
   color: var(--ink);
 }
 
+/* dimmed by colour, not opacity, so the label keeps its contrast */
 .ref .ref-chip.is-empty:not([aria-pressed='true']) {
-  opacity: 0.4;
+  border-color: color-mix(in srgb, var(--cat) 30%, var(--surface));
+  background: var(--surface);
+  color: var(--muted);
 }
 
 .ref-chip-n {
@@ -174,7 +177,7 @@
   margin-top: 16px;
 }
 
-/* entry cards: a game window whose title bar is lit in the card's colour */
+/* entry cards: a neutral game window; the card's colour is a small swatch in the title bar */
 .app-main .ref-card {
   display: flex;
   flex-direction: column;
@@ -183,9 +186,7 @@
 }
 
 .ref .ref-card-title {
-  background: var(--cat);
-  color: var(--ink);
-  align-items: baseline;
+  justify-content: flex-start;
   flex-wrap: wrap;
   gap: 2px 8px;
 }
@@ -200,7 +201,14 @@
   text-wrap: balance;
 }
 
+.ref-card-title .ref-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
 .ref-card-cat {
+  margin-left: auto;
   font: 600 0.75rem/1.2 var(--font);
   letter-spacing: 0.03em;
   text-transform: none;
@@ -263,8 +271,7 @@
   color: var(--text);
 }
 
-.ref-fig.tone-ok,
-.ref-fig.tone-warn {
+.ref-fig.tone-ok {
   color: var(--tone);
 }
 
@@ -355,7 +362,7 @@
   margin: auto 0 0;
   padding-top: 8px;
   border-top: 1px solid var(--border);
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   color: var(--muted);
 }
 
@@ -398,9 +405,16 @@
     min-height: 40px;
   }
 
+  /* a 44px tap target that keeps the disclosure triangle */
   .ref-more > summary {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
+    padding-block: 12px;
+    line-height: 20px;
+  }
+
+  /* source links sit close together: pad them to ~32px tall without moving the line */
+  .ref-foot a {
+    display: inline-block;
+    padding-block: 8px;
+    margin-block: -4px;
   }
 }
