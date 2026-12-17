@@ -8,7 +8,7 @@ import { CELL_PRESETS, MACHINE_PRESETS } from './data'
 type Cell = [number, number]
 export interface BayItemLike {
   uid: string; catalogId?: string; name: string; w: number; h: number; x: number; y: number
-  rot: 0 | 1 | 2 | 3; kind: 'bloc' | 'target' | 'other'; cells?: Cell[]
+  rot: 0 | 1 | 2 | 3; kind: 'bloc' | 'target' | 'other'; cells?: Cell[]; need?: number
 }
 interface BayLike { name: string; w: number; h: number; items: BayItemLike[] }
 
@@ -17,7 +17,7 @@ export const KJ_PER_BLOC = 2 // CLAUDE.md: 2 kJ per edge-adjacent PowerBloc (4 w
 /** Grid cells an item occupies, using the bay editor's rotation rule so both tabs agree. */
 export const occupied = (it: BayItemLike): Cell[] => shapeCells(it).map(([x, y]): Cell => [x + it.x, y + it.y])
 
-export interface BayTarget { name: string; kj: number; catalogId?: string }
+export interface BayTarget { name: string; kj: number; catalogId?: string; need?: number }
 
 /** Chargeable items of the active bay with kJ/night from edge-adjacent blocs (each bloc counts once per item). */
 export function bayTargets(items: BayItemLike[], perBloc = KJ_PER_BLOC): BayTarget[] {
@@ -26,7 +26,7 @@ export function bayTargets(items: BayItemLike[], perBloc = KJ_PER_BLOC): BayTarg
   return items.filter((i) => i.kind === 'target').map((t) => {
     const near = new Set(occupied(t).flatMap(([x, y]) => [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].map((c) => key(c as Cell))))
     const kj = perBloc * blocs.filter((b) => [...b].some((c) => near.has(c))).length
-    return t.catalogId ? { name: t.name, kj, catalogId: t.catalogId } : { name: t.name, kj }
+    return { name: t.name, kj, ...(t.catalogId ? { catalogId: t.catalogId } : {}), ...(t.need ? { need: t.need } : {}) }
   })
 }
 
@@ -50,8 +50,9 @@ const lower = (s?: string) => s?.trim().toLowerCase()
  * when it doesn't use power (PowerBlocs, energy cells, seed packs, power/storage items, a sourced "None").
  * Matches the catalog id through the reference data first, then the item's own name.
  */
-export function bayDraw(it: { catalogId?: string; name: string; kind?: string }): number | null | 'skip' {
+export function bayDraw(it: { catalogId?: string; name: string; kind?: string; need?: number }): number | null | 'skip' {
   if (it.kind === 'bloc') return 'skip'
+  if (it.need) return it.need // the machine's own draw, modules included, as the Machine Bay knows it (save or base)
   const entry = ENTRIES.find((e) => e.id === it.catalogId)
   const names = [lower(entry?.name), lower(it.name)]
   const preset = MACHINE_PRESETS.find((p) => names.includes(lower(p.name)))
@@ -80,7 +81,8 @@ export function applyBay(machines: Machine[], targets: BayTarget[], capacity: nu
     const t = left.splice(i, 1)[0]
     // draw 0 is what the old bay fill wrote for every item; replace it with the preset (or unknown).
     const d = bayDraw(t)
-    return { ...m, received: t.kj, ...(m.draw === 0 && d !== 'skip' ? { draw: d } : {}) }
+    // the bay's draw is the save's real figure, so it wins over a typed or preset one
+    return { ...m, received: t.kj, ...((m.draw === 0 || t.need) && d !== 'skip' ? { draw: d } : {}) }
   })
   return [...next, ...left.map((t) => ({
     id: crypto.randomUUID(), name: t.name, capacity, charge: capacity, draw: bayDraw(t) as number | null, received: t.kj,
