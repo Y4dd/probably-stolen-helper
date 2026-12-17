@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLocalStorage } from '../../lib/useLocalStorage'
-import { CELL_PRESETS, CHARGE_SOURCES, MACHINE_PRESETS, REACTOR } from './data'
+import { CELL_PRESETS, CHARGE_SOURCES, MACHINE_PRESETS, POWER_SERVICE_NOTE, REACTOR } from './data'
 import {
   chargeAfter, EXPLODE_THRESHOLD, netPerNight, nightsUntilEmpty, nightsUntilFull,
   nightsUntilIntegrity, reactorLoss, reactorOutput, STORE_POWER_THRESHOLD, type Machine,
@@ -134,7 +134,7 @@ export default function Energy() {
           {CHARGE_SOURCES.map((s) => (
             <li key={s.name}>{s.name}: {s.kj} kJ (<a href={s.source}>source</a>)</li>
           ))}
-          <li>Recharger and PowerBloc only charge while Power Service is paid, and not during blackouts.</li>
+          <li>{POWER_SERVICE_NOTE.note} (<a href={POWER_SERVICE_NOTE.source}>source</a>)</li>
         </ul>
       </details>
 

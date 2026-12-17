@@ -19,7 +19,7 @@ export interface MachinePreset {
 // Recirculating Aquaculture System ("5 kJ and up") are left out.
 export const MACHINE_PRESETS: MachinePreset[] = [
   { name: 'Furnace', draw: 8, note: 'per smelt, 1 smelt per night', source: WIKILY_MACHINES },
-  { name: '3D Printer', draw: 8, note: 'while operating', source: WIKILY_MACHINES },
+  { name: '3D Printer', draw: 8, note: 'while operating', source: TPOSE_POWER },
   { name: 'Cryptographic Desequencer', draw: 10, source: WIKILY_MACHINES },
   { name: 'Recycler', draw: 6, source: WIKILY_MACHINES },
   { name: 'Deconstructor', draw: 12, source: WIKILY_MACHINES },
@@ -69,4 +69,9 @@ export const REACTOR = {
   // Output tiers (0-4: 1, 5-9: 2, 10-14: 3, 15-18: 4) come from one guide only; it says "energy units", read as kJ.
   outputTiersUnverified: { source: PRODIGY_REACTOR },
   repairs: { note: 'Scrap Metal +60; Junk +30 but max integrity -5', source: GAMEWITH_REACTOR },
+}
+
+export const POWER_SERVICE_NOTE = {
+  note: 'Recharger and PowerBloc only charge while Power Service is paid, and not during blackouts.',
+  source: WIKILY_CELLS,
 }
