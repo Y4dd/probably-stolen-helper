@@ -5,6 +5,7 @@ import Chemicals from './features/chemicals'
 import Bay from './features/bay'
 import Energy from './features/energy'
 import Reference from './features/reference'
+import Modules from './features/modules'
 import { SaveLoader } from './lib/save/SaveLoader'
 import { HeaderSearch } from './lib/HeaderSearch'
 import { tabFromHash } from './lib/route'
@@ -16,6 +17,7 @@ const tools = [
   { id: 'inventory', name: 'Inventory', short: 'Items', Component: Inventory },
   { id: 'chemicals', name: 'Chemicals', short: 'Chems', Component: Chemicals },
   { id: 'bay', name: 'Machine Bay', short: 'Bay', Component: Bay },
+  { id: 'modules', name: 'Modules', short: 'Mods', Component: Modules },
   { id: 'energy', name: 'Energy', short: 'Energy', Component: Energy },
   { id: 'reference', name: 'Reference', short: 'Ref', Component: Reference },
 ]

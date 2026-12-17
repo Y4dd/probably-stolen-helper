@@ -501,6 +501,6 @@ html {
 }
 
 /* the body-text measure cap is for prose, not lists inside widgets */
-:where(.win) :where(ul, ol) > li {
+.app-main .win li {
   max-width: none;
 }

@@ -1,0 +1,377 @@
+/* Modules: a machine picker, a planner window in the machine's Bay colour, and the targets beside it. */
+.mod-intro {
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+
+.tone-up { color: var(--ok); }
+.tone-down { color: var(--danger); }
+
+/* machine picker: chips tinted with each machine's Bay colour, filled when chosen */
+.mod-machines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.mod-machine {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in srgb, var(--part) 70%, transparent);
+  background: color-mix(in srgb, var(--part) 14%, var(--surface));
+  color: var(--text);
+  font-weight: 600;
+}
+
+.mod-machine:hover {
+  background: color-mix(in srgb, var(--part) 26%, var(--surface));
+}
+
+.mod-machine[aria-pressed='true'] {
+  background: var(--part);
+  border-color: var(--part);
+  color: var(--ink);
+}
+
+.mod-work {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .mod-work { grid-template-columns: minmax(0, 1fr) 360px; }
+  .mod-goals { position: sticky; top: 16px; }
+}
+
+.mod-title {
+  background: var(--part);
+  color: var(--ink);
+}
+
+.mod-title .win-meta { color: var(--ink); }
+
+/* totals: three stats plus power, each with what it does on this machine */
+.mod-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.mod-total {
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.mod-total.is-off { opacity: 0.6; }
+
+.mod-total dt {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.mod-total dd {
+  margin: 2px 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mod-total dd b {
+  font: 700 1.75rem/1.1 var(--font);
+}
+
+.mod-total small {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.mod-total p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.mod-add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.mod-add span {
+  font-weight: 600;
+}
+
+.mod-add select {
+  min-width: min(100%, 300px);
+}
+
+.mod-empty {
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+
+.mod-slots {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.mod-slot {
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+/* name, chips, then count and remove pinned right; chips drop to a second line when narrow */
+.mod-slot-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.mod-slot-name {
+  font-weight: 700;
+  min-width: 9ch;
+}
+
+.mod-chips {
+  display: inline-flex;
+  gap: 4px;
+  flex: 1;
+  flex-wrap: wrap;
+}
+
+.mod-chip {
+  padding: 1px 7px;
+  border-radius: 5px;
+  font: 700 0.8rem/1.5 var(--font);
+  color: var(--ink);
+}
+
+.mod-chip.is-up { background: var(--ok); }
+.mod-chip.is-down { background: var(--danger); }
+
+.mod-stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
+}
+
+.mod-stepper button {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.mod-stepper span {
+  min-width: 2.5ch;
+  text-align: center;
+  font-weight: 700;
+}
+
+.mod-x {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--muted);
+}
+
+.mod-x:hover { color: var(--danger); }
+
+.mod-slot-more summary {
+  margin-top: 4px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.mod-slot-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 8px;
+}
+
+.mod-slot-fields label {
+  display: grid;
+  gap: 2px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.mod-slot-fields input { width: 6ch; }
+
+.mod-clear { margin-top: 10px; }
+
+/* targets */
+.mod-targets {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.mod-target-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.mod-target-name {
+  font-weight: 600;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.mod-target-need {
+  white-space: nowrap;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.mod-target-need b {
+  font: 700 1.1rem/1 var(--font);
+  color: var(--warn);
+}
+
+.mod-target.is-done .mod-target-need b { color: var(--ok); }
+
+.mod-bar {
+  display: block;
+  height: 6px;
+  margin: 5px 0 3px;
+  border-radius: 3px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.mod-bar i {
+  display: block;
+  height: 100%;
+  background: var(--warn);
+}
+
+.mod-target.is-done .mod-bar i { background: var(--ok); }
+
+.mod-target-how {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.mod-target-how b { color: var(--text); }
+
+.mod-ok {
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.mod-fine,
+.mod-src,
+.mod-note {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.mod-note { color: var(--text); }
+
+.mod-src a { color: var(--link); }
+
+/* guide */
+.mod-guide { margin-top: 16px; }
+
+.mod-table-wrap { overflow-x: auto; }
+
+.mod-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.mod-table th,
+.mod-table td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.mod-table thead th {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.mod-table td:nth-child(2),
+.mod-table td:nth-child(3),
+.mod-table td:nth-child(4),
+.mod-table td:nth-child(5) {
+  font: 700 0.95rem/1.2 var(--font);
+  white-space: nowrap;
+}
+
+.mod-table tbody th {
+  white-space: nowrap;
+}
+
+.mod-table tbody th .sticker { margin-left: 6px; }
+
+.mod-guide-cols {
+  display: grid;
+  gap: 16px;
+  margin-top: 14px;
+}
+
+@media (min-width: 800px) {
+  .mod-guide-cols { grid-template-columns: 1fr 1fr; }
+}
+
+.mod-guide-cols h4 {
+  margin: 0 0 6px;
+}
+
+.mod-list {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 0.9rem;
+}
+
+.mod-list .sticker { margin-left: 6px; }
+
+@media (max-width: 640px) {
+  .mod-where { display: none; }
+  .mod-slot-head { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .mod-chips { grid-row: 2; grid-column: 1 / -1; }
+  .mod-machines {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: -16px;
+    padding-inline: 16px;
+  }
+  .mod-machine { white-space: nowrap; }
+  .mod-stepper button,
+  .mod-x { width: 44px; height: 44px; }
+}
