@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import Tonight from './features/tonight'
 import Inventory from './features/inventory'
 import Chemicals from './features/chemicals'
@@ -15,9 +15,9 @@ import { tabFromHash } from './lib/route'
 const tools = [
   { id: 'tonight', name: 'Tonight', short: 'Tonight', Component: Tonight },
   { id: 'inventory', name: 'Inventory', short: 'Items', Component: Inventory },
-  { id: 'chemicals', name: 'Chemicals', short: 'Chems', Component: Chemicals },
+  { id: 'chemicals', name: 'Chemicals', short: 'Chem', Component: Chemicals },
   { id: 'bay', name: 'Machine Bay', short: 'Bay', Component: Bay },
-  { id: 'modules', name: 'Modules', short: 'Mods', Component: Modules },
+  { id: 'modules', name: 'Modules', short: 'Modules', Component: Modules },
   { id: 'energy', name: 'Energy', short: 'Energy', Component: Energy },
   { id: 'reference', name: 'Reference', short: 'Ref', Component: Reference },
 ]
@@ -56,6 +56,13 @@ export default function App() {
     }
   }, [active])
 
+  // A new tab starts at its top, not at the old tab's scroll position (first render keeps the browser's restore).
+  const shown = useRef(active)
+  useEffect(() => {
+    if (shown.current !== active) window.scrollTo(0, 0)
+    shown.current = active
+  }, [active])
+
   return (
     <>
       <header className="app-header">
@@ -69,7 +76,7 @@ export default function App() {
         {tools.map((t) => (
           <a key={t.id} href={`#${t.id}`} className="app-tab" aria-current={t.id === active ? 'page' : undefined}>
             <span className="app-tab-long">{t.name}</span>
-            <span className="app-tab-short">{t.short}</span>
+            <span className="app-tab-short" aria-hidden="true">{t.short}</span>
           </a>
         ))}
       </nav>

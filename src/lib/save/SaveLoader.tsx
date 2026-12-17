@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react'
 import { STORE_KEY } from '../../features/bay/model'
 import { parseSave, SaveError, type ParsedSave } from './parse'
-import { INVENTORY_KEY, MODULES_KEY, SAVE_FOLDER, SHOP_KEY, SPARES_KEY, toShop, nextBayStore, nextInventory, nextModules, SAVE_KEY, toPieces, undo, write, type SaveRecord, type Snapshot } from './apply'
+import { INVENTORY_KEY, MODULES_KEY, SAVE_FOLDER, SHOP_KEY, SPARES_KEY, toShop, nextBayStore, nextInventory, nextModules, readSaveRecord, SAVE_KEY, toPieces, undo, write, type SaveRecord, type Snapshot } from './apply'
 import { OPEN_EVENT } from './open'
 import './save.css'
 
@@ -20,7 +20,9 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
   const [copied, setCopied] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const chooseRef = useRef<HTMLButtonElement>(null)
+  const toggleRef = useRef<HTMLButtonElement>(null)
   const panelId = useId()
+  const titleId = useId()
   const pathId = useId()
 
   const [focusAsk, setFocusAsk] = useState(0)
@@ -123,23 +125,48 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
     }
   }
 
+  // once a save is in, the header says what it does now (same words as Tonight's footer)
+  const loaded = readSaveRecord(get(SAVE_KEY))
+  const label = loaded ? 'Load a newer save' : 'Load my save'
   const data = save?.data
   const machines = (data?.machines ?? []).filter((m): m is typeof m & { machineId: string } => !!m.machineId)
   const bay = data?.bays[bayIndex]
   const bayLabel = (b: NonNullable<typeof bay>) => `${b.name} (${b.w} x ${b.h}, ${plural(b.items.length, 'item')})`
+  // focus goes back to the header button, not to the now-hidden panel
+  const close = () => {
+    setOpen(false)
+    toggleRef.current?.focus()
+  }
   return (
     <>
-      <button type="button" className="primary save-loader-toggle" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
-        Load my save
+      {/* app chrome, not the page's primary action: slate, so each tool keeps its one teal button */}
+      <button ref={toggleRef} type="button" className="save-loader-toggle" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
+        {label}
       </button>
-      <section id={panelId} className="save-loader" hidden={!open} aria-label="Load my save">
+      <section
+        id={panelId}
+        className="save-loader win"
+        hidden={!open}
+        aria-labelledby={titleId}
+        onKeyDown={(e) => { if (e.key === 'Escape' && !(e.target instanceof HTMLSelectElement)) close() }}
+      >
+        <div className="win-title">
+          <h2 id={titleId} className="save-loader-title">{label}</h2>
+          <button type="button" className="save-loader-close" onClick={close}>Close</button>
+        </div>
+        <div className="win-body">
         <p className="save-loader-row">
-          <button ref={chooseRef} type="button" onClick={() => fileRef.current?.click()}>
+          <button ref={chooseRef} type="button" className="primary" onClick={() => fileRef.current?.click()}>
             Choose save file
           </button>
           <input ref={fileRef} type="file" accept=".es3" hidden onChange={pick} />
           <span className="muted">A file like save_0.es3. It's read in your browser and never uploaded.</span>
         </p>
+        {loaded && !data && (
+          <p className="muted">
+            Last loaded: <b>{loaded.fileName}</b>, {new Date(loaded.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.
+          </p>
+        )}
         <details className="save-loader-where" onToggle={() => setCopied(false)}>
           <summary>Where's my save?</summary>
           <p>Paste this folder into File Explorer's address bar, then pick a file like save_0.es3:</p>
@@ -192,9 +219,7 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
             {done.snap && <button type="button" onClick={revert}>Undo</button>}
           </>}
         </p>
-        <p>
-          <button type="button" onClick={() => setOpen(false)}>Close</button>
-        </p>
+        </div>
       </section>
     </>
   )

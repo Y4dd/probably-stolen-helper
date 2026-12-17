@@ -82,7 +82,7 @@
   --danger: #ff7b70; /* close-button red, runs dry tonight, errors */
   --warn: #f2a33a; /* battery orange: soon */
   --ok: #86e05f; /* battery green */
-  --info: #7fd6cc;
+  --info: #b4c6d4; /* steel: neutral "not known yet" state, kept off teal so only actions glow */
   --unverified: #c9a7e8; /* machine trim lavender */
   --cell: 8px;
   --radius: 8px;
@@ -140,6 +140,13 @@ body {
   min-width: 0;
 }
 
+/* narrow desktop: the search gives up width before "Load my save" drops to its own line */
+@media (max-width: 760px) {
+  .app-search {
+    flex-basis: 11rem;
+  }
+}
+
 .app-search input {
   width: 100%;
   box-sizing: border-box;
@@ -178,20 +185,26 @@ body {
   color: #fff;
 }
 
+/* muted grey fails contrast on the selection grey */
+.app-search-hit[aria-selected='true'] .muted {
+  color: inherit;
+}
+
 .app-tabs {
   display: flex;
+  flex-wrap: wrap; /* large text or zoom wraps instead of overflowing */
   gap: 4px;
   border-bottom: 1px solid var(--border);
   padding-bottom: var(--cell);
 }
 
-/* Tabs: outlined on hover = available, filled yellow = the current one. */
+/* Tabs: outlined on hover = available, filled selection grey = the current one. */
 .app-tab {
   flex: none;
   color: var(--text);
   text-decoration: none;
   border-radius: var(--radius);
-  padding: 6px 14px;
+  padding: 6px clamp(8px, 1.3vw, 14px); /* all seven fit in one row down to the phone breakpoint */
   border: 1.5px solid transparent;
   font: 600 0.95rem/1.3 var(--font);
 }
@@ -214,7 +227,7 @@ body {
   padding: calc(var(--cell) * 3) 0 calc(var(--cell) * 6);
 }
 
-/* Phones: compact header, tabs become a fixed bottom bar in the thumb zone with all six visible. */
+/* Phones: compact header, tabs become a fixed bottom bar in the thumb zone with all seven visible. */
 @media (max-width: 640px) {
   .app-header {
     padding: var(--cell) 0;
@@ -230,6 +243,7 @@ body {
   }
 
   .app-tabs {
+    flex-wrap: nowrap;
     position: fixed;
     z-index: 20;
     left: 0;
@@ -245,14 +259,22 @@ body {
   .app-tab {
     flex: 1 1 0;
     min-width: 0;
-    padding: 10px 2px;
+    box-sizing: border-box;
+    min-height: 44px; /* tap height */
+    padding: 12px 0;
     text-align: center;
-    font-size: 0.8rem;
-    letter-spacing: 0.02em;
+    font-size: 0.75rem;
+    white-space: nowrap;
   }
 
+  /* screen readers still hear the full name; the short word is only drawn */
   .app-tab-long {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .app-tab-short {
@@ -274,7 +296,7 @@ body {
   white-space: nowrap;
 }
 
-/* Headings read like a label's printed fields: condensed caps. */
+/* Headings: Pixelify, balanced. */
 h2,
 h3 {
   font-family: var(--font-head);
@@ -380,6 +402,11 @@ li {
   cursor: not-allowed;
 }
 
+/* opt-out for chips and tiles that disable as a group (e.g. a tray while a solver runs): dim only */
+:where(.no-strike button:disabled, button.no-strike:disabled) {
+  text-decoration: none;
+}
+
 :where(button[type='submit'], button.primary, a.primary) {
   background: var(--accent);
   border-color: var(--accent);
@@ -432,6 +459,7 @@ li {
 
 html {
   scrollbar-color: var(--control) var(--bg);
+  scrollbar-gutter: stable; /* the centred column doesn't jump between short and long tabs */
 }
 
 /* Game-style window: slate panel with a grey title bar. Shared by every page (the Bay uses its own copy, .bay-win).
@@ -503,4 +531,25 @@ html {
 /* the body-text measure cap is for prose, not lists inside widgets */
 .app-main .win li {
   max-width: none;
+}
+
+/* small phones: the seven full-word tab labels still fit at 320px */
+@media (max-width: 359px) {
+  .app-tab {
+    font-size: 0.7rem;
+  }
+}
+
+/* money and prices: text colour, bold. State colours stay for state, not currency. */
+.price {
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* a horizontal chip row that scrolls: the right edge fades so more is visibly there;
+   end padding lets the last chip scroll clear of the fade */
+.scroll-row {
+  overflow-x: auto;
+  padding-inline-end: calc(var(--cell) * 3);
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--cell) * 3), transparent);
 }
