@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react'
 import { STORE_KEY } from '../../features/bay/model'
 import { parseSave, SaveError, type ParsedSave } from './parse'
-import { INVENTORY_KEY, SAVE_FOLDER, nextBayStore, nextInventory, SAVE_KEY, undo, write, type SaveRecord, type Snapshot } from './apply'
+import { INVENTORY_KEY, MODULES_KEY, SAVE_FOLDER, SPARES_KEY, nextBayStore, nextInventory, nextModules, SAVE_KEY, toPieces, undo, write, type SaveRecord, type Snapshot } from './apply'
 import { OPEN_EVENT } from './open'
 import './save.css'
 
@@ -15,6 +15,7 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
   const [save, setSave] = useState<{ file: string; data: ParsedSave } | null>(null)
   const [error, setError] = useState('')
   const [bayIndex, setBayIndex] = useState(0)
+  const [machineIndex, setMachineIndex] = useState(0)
   const [done, setDone] = useState<{ text: string; snap: Snapshot | null } | null>(null)
   const [copied, setCopied] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -44,6 +45,7 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
     setError('')
     setDone(null)
     setBayIndex(0)
+    setMachineIndex(0)
     try {
       setSave({ file: file.name, data: parseSave(await file.text()) })
     } catch (err) {
@@ -84,6 +86,22 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
     apply({ [STORE_KEY]: nextBayStore(get(STORE_KEY), bay) }, `Loaded ${bay.name} into Machine Bay, replacing the bay you had open.`)
   }
 
+  function loadModules() {
+    const m = machines[machineIndex]
+    if (!save || !m) return
+    let prev: unknown = null
+    try {
+      prev = JSON.parse(get('modules:stages') ?? 'null')
+    } catch {
+      // broken value: start over
+    }
+    const stages = { ...(prev && typeof prev === 'object' ? prev : {}), [m.machineId]: m.stage }
+    apply(
+      { [MODULES_KEY]: nextModules(get(MODULES_KEY), m), [SPARES_KEY]: toPieces(save.data.spareModules), 'modules:machine': m.machineId, 'modules:stages': stages },
+      `Loaded the modules in your ${m.name} into Modules, replacing that machine's list.`,
+    )
+  }
+
   function revert() {
     if (!done?.snap) return
     const ok = undo(localStorage, done.snap)
@@ -101,6 +119,7 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
   }
 
   const data = save?.data
+  const machines = (data?.machines ?? []).filter((m): m is typeof m & { machineId: string } => !!m.machineId)
   const bay = data?.bays[bayIndex]
   const bayLabel = (b: NonNullable<typeof bay>) => `${b.name} (${b.w} x ${b.h}, ${plural(b.items.length, 'item')})`
   return (
@@ -131,7 +150,7 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
         {data && (
           <div className="save-loader-found">
             <p>
-              Found {plural(data.inventory.length, 'item')} and {plural(data.bays.length, 'machine bay')} in {save.file}.
+              Found {plural(data.inventory.length, 'item')}, {plural(data.bays.length, 'machine bay')} and {plural(machines.length, 'machine')} with modules in {save.file}.
             </p>
             {data.inventory.length > 0 && (
               <p className="save-loader-row">
@@ -149,6 +168,14 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
                   <span>{bayLabel(bay)}</span>
                 )}
                 <button type="button" onClick={loadBay}>Load this bay</button>
+              </p>
+            )}
+            {machines.length > 0 && (
+              <p className="save-loader-row">
+                <select aria-label="Machine whose modules to load" value={machineIndex} onChange={(e) => setMachineIndex(Number(e.target.value))}>
+                  {machines.map((m, i) => <option key={i} value={i}>{m.name} ({plural(m.modules.length, 'module')})</option>)}
+                </select>
+                <button type="button" onClick={loadModules}>Load its modules</button>
               </p>
             )}
           </div>

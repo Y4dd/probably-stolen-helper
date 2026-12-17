@@ -7,6 +7,10 @@ const shape = (w: number, h: number, x = 0, y = 0, o = 0, data?: number[]) => ({
   itemModifiedShape: { '<minX>k__BackingField': x, '<minY>k__BackingField': y, '<orientation>k__BackingField': o },
 })
 const feat = (id: string) => ({ '<identifier>k__BackingField': id, valueEnabled: true })
+const val = (id: string, v: number | string) => ({ ...feat(id), ...(typeof v === 'number' ? { valueInt: v } : { internalValueString: v }) })
+const mod = (p: number, q: number, ...fx: string[]) => ({
+  _values: [val('MODULE_TYPE', 'MODULE_TYPE_UNIVERSAL'), val('BONUS_PERCENTAGE_PERFORMANCE_INT', p), val('BONUS_PERCENTAGE_QUALITY_INT', q), ...fx.map((f, i) => val(`MODULE_EFFECT${i + 1}_TAG`, f))],
+})
 const item = (uuid: string, identifier: string, name: string, extra: object = {}) => ({
   uuid,
   identifier,
@@ -21,10 +25,13 @@ const item = (uuid: string, identifier: string, name: string, extra: object = {}
 
 const mainInv = {
   saveItems: [
-    item('root', 'save_bag', 'Bag', { childItems: ['bay', 'loose'] }),
+    item('root', 'save_bag', 'Bag', { childItems: ['bay', 'loose', 'spare'] }),
     item('bay', 'machine_bay_ext', 'Machine Bay (Expanded)', { childItems: ['pb', 'hydro', 'cell', 'conv', 'mod'] }),
     item('pb', 'powerblock', 'PowerBloc', shape(2, 2, 0, 0)),
-    item('hydro', 'hydroponic', 'Hydroponic System', { ...shape(3, 4, 2, 0, 3), _keys: [feat('MACHINE')], childItems: ['inner'] }),
+    item('hydro', 'hydroponic', 'Hydroponic System', { ...shape(3, 4, 2, 0, 3), _keys: [feat('MACHINE')], _values: [val('MODULE_UPGRADE_STAGE_INT', 1)], childItems: ['inner', 'm1', 'n1'] }),
+    item('m1', 'system_module_performance', 'Performance Module', { ...shape(3, 2, 2, 0, 1, [1, 1, 1, 0, 0, 1]), ...mod(20, 0, 'MODULE_EFFECT_RECEIVER', 'MODULE_EFFECT_SOMETHING_NEW') }),
+    item('n1', 'node_medium', 'Node', { ...shape(1, 2, 4, 1), ...mod(0, 0, 'NODE_EFFECT_SUPPORT') }),
+    item('spare', 'system_module_quality', 'Quality Module', { ...shape(2, 2), ...mod(0, 8) }),
     item('inner', 'energy_credit', 'Energy Cell', { _keys: [feat('ENERGY_CELL')] }),
     item('cell', 'energy_credit', 'Energy Cell', { ...shape(1, 2, 0, 2, 1), _keys: [feat('ENERGY_CELL')] }),
     item('conv', 'current_converter', 'Current Converter', { ...shape(1, 2, 0, 3), _keys: [feat('power_source_item_energy')] }),
@@ -63,6 +70,18 @@ describe('quoteBareKeys', () => {
 
 describe('parseSave', () => {
   const save = parseSave(fixture())
+
+  it('reads machine modules with their stats, traits and installed cells, and spare modules', () => {
+    expect(save.machines).toHaveLength(1)
+    const m = save.machines[0]
+    expect(m).toMatchObject({ name: 'Hydroponic System', machineId: 'hydroponic-system', stage: 2 })
+    const [perf, node] = m.modules
+    expect(perf).toMatchObject({ kind: 'performance', stats: { p: 20, e: 0, q: 0 }, traits: ['receiver'], unknown: ['MODULE_EFFECT_SOMETHING_NEW'] })
+    // the save turns anticlockwise: an L at 2,0 turned once stands upright with its foot to the right
+    expect([...perf.placed].sort()).toEqual([[2, 0], [2, 1], [2, 2], [3, 0]])
+    expect(node).toMatchObject({ kind: 'node-medium', traits: ['support-node'] })
+    expect(save.spareModules.map((s) => s.kind)).toEqual(['quality'])
+  })
 
   it('reads the version and the nested inventory JSON', () => {
     expect(save.version).toBe('VERSION 100-Rev13')

@@ -139,3 +139,24 @@ unknown shapes. Files are 1-3 MB, which is fine to parse on the main thread (a W
 Not checked or left out: how `childItemInventoryNode` works; the standard Machine Bay's full inner size (6 x 6 is only
 what one bay's contents filled); whether machines really rotate in-game; the unit of the energy values; which value field is the shop price; the Proton path;
 whether older game builds used another layout.
+
+### Machine modules
+
+Checked in December 2026 against three local saves (build `VERSION 100-Rev13`). Field names only.
+
+- A machine is an item with the `MACHINE` key. Its `childItems` are the modules and nodes installed in its module bay,
+  placed with `itemModifiedShape` like any item. **Orientation turns anticlockwise** (row-major mask, then quarter turns
+  counter-clockwise; this is the only reading under which no bay has overlapping modules).
+- The machine's `MODULE_UPGRADE_STAGE_INT` is the number of expansion kits fitted (absent = none). With none, no module
+  ever covers the corners or the plus in the middle of the 7 × 5 bay; with two, corners are used.
+- A module has `MODULE_TYPE` (`MODULE_TYPE_UNIVERSAL` for system modules and nodes; machine-only types such as
+  `MODULE_TYPE_EVAPORATOR`, `MODULE_TYPE_DNA_MANIPULATOR`, `MODULE_TYPE_FURNACE`; `MODULE_TYPE_CHEM` for the chemistry
+  machines' stuck modules).
+- `BONUS_PERCENTAGE_{PERFORMANCE,EFFICIENCY,QUALITY}_INT` = the module's own stats, with shape strength and the
+  multiplying traits already applied (Premium, Inferior, Overvolted, Degrading, Negative Feedback).
+- `TEMP_PERCENTAGE_*_INT` = the game's result for that module as placed, with adjacency (Receiver, mounts, Support Node,
+  Negative Feedback penalties). The helper's layout maths reproduces these values for every working machine checked.
+- `MODULE_EFFECT1_TAG`, `MODULE_EFFECT2_TAG` = traits, e.g. `MODULE_EFFECT_RECEIVER`, `MODULE_EFFECT_OVERVOLTED`
+  (the guides' "Overcharged"), `NODE_EFFECT_SUPPORT`.
+- Game ids: `system_module_performance`, `_efficiancy` (sic), `_quality`, `_overclock`, `_eco`, `_fineness`
+  (Refinement), `_corrupt`, `_ruined` (no stats), `node_medium` (2 × 1).

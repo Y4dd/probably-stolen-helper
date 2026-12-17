@@ -13,6 +13,7 @@ export const SOURCES = {
   },
   psGuide: { title: 'probablystolenguide.com: Machine modules', url: 'https://probablystolenguide.com/guides/machine-modules/' },
   psWiki: { title: 'probablystolens.wiki: Modules guide', url: 'https://probablystolens.wiki/guides/modules-guide' },
+  save: { title: 'Game save files (build 100-Rev13), checked against the game\'s own per-module results', url: 'https://github.com/Y4dd/probably-stolen-helper/blob/main/docs/save-file.md' },
 } as const
 export type SourceKey = keyof typeof SOURCES
 
@@ -39,30 +40,30 @@ export const MODULES: ModuleType[] = [
   { id: 'streamlining', name: 'Streamlining', stats: { p: 8, e: 25, q: -16 }, value: 125, where: 'Not listed', sources: ['gamesgg', 'psgModules'], unverified: true, note: 'Only two guides list it.' },
   { id: 'neural-capped', name: 'Neural Core (Capped)', stats: { p: 100, e: -100, q: 50 }, value: 250, where: 'Engineering crates, Underground Exchange (rare); contraband', sources: ['allthings', 'psGuide'] },
   { id: 'neural-uncapped', name: 'Neural Core (Uncapped)', stats: { p: 200, e: -100, q: 100 }, value: 1500, where: 'Hypertech Smuggler (Wild\'s network); contraband', sources: ['allthings', 'psWiki', 'psGuide'] },
-  { id: 'corrupted', name: 'Corrupted', stats: { p: -8, e: -5, q: 0 }, value: 45, where: 'Stuck in salvaged machines. One Common Electronic Part turns it into a random P, E or Q module', sources: ['allthings', 'psWiki'] },
+  { id: 'corrupted', name: 'Corrupted', stats: { p: 15, e: -15, q: 0 }, value: 45, where: 'Stuck in salvaged machines. One Common Electronic Part turns it into a random P, E or Q module', sources: ['save', 'allthings', 'psWiki'], note: 'Guides list −8 P −5 E; every corrupted module in the saves checked is +15 P −15 E.' },
 ]
 
 // Random traits a module can roll from day 21, up to two per module (allthings, psGuide).
 export type Trait = 'premium' | 'inferior' | 'overcharged' | 'degrading' | 'learning' | 'negative-feedback' | 'top-mount' | 'side-mount' | 'receiver' | 'support-node'
 export const TRAITS: { id: Trait; name: string; text: string; unverified?: boolean }[] = [
   { id: 'premium', name: 'Premium', text: 'Base stats ×1.2, penalties too.' },
-  { id: 'inferior', name: 'Inferior', text: 'Base stats ×0.8.', unverified: true },
-  { id: 'overcharged', name: 'Overcharged', text: 'Base stats ×2. Each use has a 10% chance to ruin it.', unverified: true },
+  { id: 'inferior', name: 'Inferior', text: 'Base stats ×0.8.' },
+  { id: 'overcharged', name: 'Overvolted', text: 'Base stats ×2. Each use has a 10% chance to ruin it. Guides call it Overcharged.' },
   { id: 'degrading', name: 'Degrading', text: 'Base stats ×2 when new, then each positive stat drops 1 per use.' },
   { id: 'learning', name: 'Learning Algorithm', text: 'Grows 1 per use, up to twice its starting stats; penalties climb to 0. Counted here fully trained.' },
-  { id: 'negative-feedback', name: 'Negative Feedback', text: 'Positive stats ×1.25, but takes a quarter of touching modules\' penalties (not counted here).' },
+  { id: 'negative-feedback', name: 'Negative Feedback', text: 'Positive stats ×1.25, but takes a quarter of touching modules\' penalties.' },
   { id: 'top-mount', name: 'Top Mount', text: '+20% of its stats while touching the top edge of the bay.' },
   { id: 'side-mount', name: 'Side Mount', text: '+20% of its stats while touching the left edge (the right edge does nothing).' },
   { id: 'receiver', name: 'Receiver', text: '+10% of its stats for each node it touches.' },
-  { id: 'support-node', name: 'Support Node', text: 'On a node: the node gains 20% of the touching modules\' stats.', unverified: true },
+  { id: 'support-node', name: 'Support Node', text: 'On a node: the node gains 20% of the touching modules\' stats, penalties too.' },
 ]
-export const TRAIT_NOTES = 'Support Node is 20% on allthings.how and "a fifth" elsewhere; neither says whether it rolls on nodes only. Inferior is −19% on allthings.how and −20% elsewhere. Overcharged is "200% higher" on allthings.how and "doubled" on two other guides.'
+export const TRAIT_NOTES = 'Every trait above was checked against save files: the game\'s own per-module results match these rules. Mount and Receiver bonuses scale penalties too.'
 
 export type Shape = 'normal' | 'weak' | 'strong'
 export const SHAPES: { id: Shape; name: string; mult: number; text: string }[] = [
   { id: 'normal', name: 'Normal shape', mult: 1, text: 'Full stats.' },
-  { id: 'weak', name: 'Small shape', mult: 0.75, text: 'Some dropped basic modules have 75% of the stats.' },
-  { id: 'strong', name: 'Big shape', mult: 1.25, text: 'About two in three dropped Overclock, Eco and Refinement modules have 125%.' },
+  { id: 'weak', name: 'Small shape', mult: 0.75, text: 'Basic modules with 3 cells have 75% of the stats (seen in saves).' },
+  { id: 'strong', name: 'Big shape', mult: 1.25, text: 'Advanced modules with 5 cells have 125% (seen in saves).' },
 ]
 
 // One target: a result the player wants, and the stat total (in module %, before machine weighting) that reaches it.
@@ -223,11 +224,13 @@ export const FOOTPRINTS: { id: string; name: string; cells: [number, number][] }
   { id: '2', name: '2 in a line', cells: [[0, 0], [1, 0]] },
   { id: '3', name: '3 in a line', cells: [[0, 0], [1, 0], [2, 0]] },
   { id: '3l', name: '3, corner', cells: [[0, 0], [1, 0], [0, 1]] },
-  { id: '4l', name: '4, L', cells: [[0, 0], [0, 1], [0, 2], [1, 2]] },
+  { id: '4l', name: '4, L', cells: [[0, 0], [1, 0], [2, 0], [2, 1]] }, // as the game stores it; modules turn but never flip
   { id: '4t', name: '4, T', cells: [[0, 0], [1, 0], [2, 0], [1, 1]] },
   { id: '4s', name: '4, S', cells: [[1, 0], [2, 0], [0, 1], [1, 1]] },
   { id: '4', name: '4 in a line', cells: [[0, 0], [1, 0], [2, 0], [3, 0]] },
   { id: '2x2', name: '2 × 2 square', cells: [[0, 0], [1, 0], [0, 1], [1, 1]] },
+  { id: '5p', name: '5, P', cells: [[0, 0], [1, 0], [0, 1], [1, 1], [1, 2]] },
+  { id: '5u', name: '5, U', cells: [[0, 0], [1, 0], [1, 1], [0, 2], [1, 2]] },
 ]
 export const NODES = [
   { id: 'node-small', name: 'Node (Small)', cells: [[0, 0]] as [number, number][] },

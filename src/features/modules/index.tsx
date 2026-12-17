@@ -87,13 +87,18 @@ function TargetRow({ t, total }: { t: Target; total: Stats }) {
 const KIND_NAME = (kind: string) => (kind === 'node-small' ? 'Node (Small)' : kind === 'node-medium' ? 'Node (Medium)' : (moduleById(kind)?.name ?? kind))
 const isNode = (kind: string) => kind.startsWith('node')
 /** Cap colour as in game: red Performance, gold Quality, green Efficiency, purple glitched. */
-function typeColor(kind: string): string {
+function typeColor(kind: string, stats?: Stats): string {
   if (isNode(kind)) return TYPE_COLOR.node
   if (kind === 'corrupted') return TYPE_COLOR.glitched
-  const s = moduleById(kind)?.stats ?? { p: 0, e: 0, q: 0 }
+  const s = stats ?? moduleById(kind)?.stats ?? { p: 0, e: 0, q: 0 }
   const top = KEYS.reduce((a, k) => (s[k] > s[a] ? k : a), 'p' as 'p' | 'e' | 'q')
   return TYPE_COLOR[top]
 }
+/** Name to show: ours for known modules, the game's for others read from a save. */
+const nameOf = (o: { kind: string; name?: string }) => (moduleById(o.kind) || isNode(o.kind) ? KIND_NAME(o.kind) : (o.name ?? o.kind))
+/** Strength follows size in the saves checked: 3-cell basic modules are 75%, 5-cell advanced ones 125%. */
+const strengthFor = (kind: string, cells: number): Piece['shape'] =>
+  ['performance', 'efficiency', 'quality'].includes(kind) && cells === 3 ? 'weak' : ['overclock', 'eco', 'refinement'].includes(kind) && cells === 5 ? 'strong' : 'normal'
 const toPiece = (o: Owned): Piece => ({ ...o, kind: isNode(o.kind) ? 'node' : o.kind })
 
 type Owned = Piece // kind keeps node-small / node-medium for display
@@ -112,7 +117,7 @@ function BayGrid({ mask, layout }: { mask: boolean[][]; layout: Layout }) {
   layout.placed.forEach((p, i) => p.cells.forEach(([x, y]) => owner.set(`${x},${y}`, i)))
   const W = mask[0].length
   return (
-    <div className="mod-bay" style={{ gridTemplateColumns: `repeat(${W}, 1fr)`, '--bw': W } as CSSProperties} role="img" aria-label={`Bay layout: ${layout.placed.map((p) => KIND_NAME(p.piece.kind === 'node' ? (p.piece.cells.length > 1 ? 'node-medium' : 'node-small') : p.piece.kind)).join(', ') || 'empty'}`}>
+    <div className="mod-bay" style={{ gridTemplateColumns: `repeat(${W}, 1fr)`, '--bw': W } as CSSProperties} role="img" aria-label={`Bay layout: ${layout.placed.map((p) => (p.piece.kind === 'node' ? 'Node' : nameOf(p.piece))).join(', ') || 'empty'}`}>
       {mask.flatMap((row, y) =>
         row.map((ok, x) => {
           const i = owner.get(`${x},${y}`)
@@ -125,16 +130,16 @@ function BayGrid({ mask, layout }: { mask: boolean[][]; layout: Layout }) {
           return (
             <span
               key={`${x},${y}`}
-              className={`mod-cell is-piece ${p.piece.kind === 'node' ? 'is-node' : ''} ${same(1, 0) ? 'join-r' : ''} ${same(0, 1) ? 'join-b' : ''}`}
+              className={`mod-cell is-piece ${p.piece.kind === 'node' ? 'is-node' : ''} ${same(1, 0) ? 'join-r' : ''} ${same(0, 1) ? 'join-b' : ''} ${same(1, 0) && same(0, 1) && same(1, 1) ? 'join-rb' : ''}`}
               style={{
-                '--c': typeColor(kind),
+                '--c': typeColor(kind, p.piece.stats),
                 borderTopLeftRadius: same(0, -1) || same(-1, 0) ? 0 : undefined,
                 borderTopRightRadius: same(0, -1) || same(1, 0) ? 0 : undefined,
                 borderBottomLeftRadius: same(0, 1) || same(-1, 0) ? 0 : undefined,
                 borderBottomRightRadius: same(0, 1) || same(1, 0) ? 0 : undefined,
               } as CSSProperties}
             >
-              {first && <b>{p.piece.kind === 'node' ? 'N' : (moduleById(p.piece.kind)?.name ?? '?').slice(0, 2)}</b>}
+              {first && <b>{p.piece.kind === 'node' ? 'N' : nameOf(p.piece).slice(0, 2)}</b>}
             </span>
           )
         }),
@@ -146,13 +151,16 @@ function BayGrid({ mask, layout }: { mask: boolean[][]; layout: Layout }) {
 export default function Modules() {
   const [machineId, setMachineId] = useLocalStorage<string>('modules:machine', MACHINES[0].id)
   const [all, setAll] = useLocalStorage<Record<string, Owned[]>>('modules:owned', {})
-  const [stage, setStage] = useLocalStorage<1 | 2 | 3>('modules:stage', 1)
+  const [stages, setStages] = useLocalStorage<Record<string, 1 | 2 | 3>>('modules:stages', {})
+  const [spares, setSpares] = useLocalStorage<Owned[]>('modules:spares', [])
   const [selected, setSelected] = useState<number | null>(null)
   const [goals, setGoals] = useLocalStorage<Record<string, Goal>>('modules:goal', {})
   const m: Machine = MACHINES.find((x) => x.id === machineId) ?? MACHINES[0]
   const owned = useMemo(() => (Array.isArray(all[m.id]) ? all[m.id] : []), [all, m.id])
   const setOwned = (f: (s: Owned[]) => Owned[]) => setAll({ ...all, [m.id]: f(owned) })
   const edit = (id: number, patch: Partial<Owned>) => setOwned((s) => s.map((x) => (x.id === id ? { ...x, ...patch } : x)))
+  const stage = stages[m.id] ?? 1
+  const setStage = (st: 1 | 2 | 3) => setStages({ ...stages, [m.id]: st })
   const goal: Goal = goals[m.id] ?? m.targets[0]?.stat ?? (m.weight.q > 0 ? 'q' : 'p')
   const evaporator = m.bay === 'evaporator'
   const mask = useMemo(() => bayMask(stage, evaporator), [stage, evaporator])
@@ -164,16 +172,23 @@ export default function Modules() {
   const count = owned.reduce((n, s) => n + s.count, 0)
   const targets = [...m.targets, { label: ACHIEVEMENT.label, stat: 'q' as const, need: ACHIEVEMENT.need }]
   const leftOut = layout.left.reduce<Record<string, number>>((acc, l) => ({ ...acc, [l.piece.id]: (acc[l.piece.id] ?? 0) + 1 }), {})
+  const leftFits = new Set(layout.left.filter((l) => l.fits).map((l) => l.piece.id))
 
   const toggleTrait = (s: Owned, t: Trait) =>
     edit(s.id, { traits: s.traits.includes(t) ? s.traits.filter((x) => x !== t) : [...s.traits, t].slice(0, 2) })
   const add = (kind: string) => {
     const node = NODES.find((n) => n.id === kind)
-    const plain = owned.find((o) => o.kind === kind && o.traits.length === 0 && o.shape === 'normal')
+    const plain = owned.find((o) => o.kind === kind && !o.stats && o.traits.length === 0 && o.shape === 'normal')
     if (plain) return edit(plain.id, { count: plain.count + 1 })
     const id = Math.max(0, ...owned.map((o) => o.id)) + 1
     setOwned((l) => [...l, { id, kind, cells: node ? node.cells : FOOTPRINTS[1].cells, count: 1, shape: 'normal', traits: [] }])
     if (!node) setSelected(id)
+  }
+  /** Moves one spare module from the save into this machine's list. */
+  const takeSpare = (sp: Owned) => {
+    const id = Math.max(0, ...owned.map((o) => o.id)) + 1
+    setOwned((l) => [...l, { ...sp, id, count: 1 }])
+    setSpares(spares.flatMap((x) => (x !== sp ? [x] : x.count > 1 ? [{ ...x, count: x.count - 1 }] : [])))
   }
 
   return (
@@ -196,6 +211,22 @@ export default function Modules() {
             <span className="win-meta">{count} owned</span>
           </h3>
           <div className="win-body">
+            {spares.length > 0 && (
+              <>
+                <p className="mod-step">From your save: spare modules, tap to put one in this machine</p>
+                <ul className="mod-tray" aria-label="Spare modules from your save">
+                  {spares.map((sp, i) => (
+                    <li key={i}>
+                      <button type="button" className="mod-tile" style={{ '--c': typeColor(sp.kind, sp.stats) } as CSSProperties} onClick={() => takeSpare(sp)} aria-label={`Put a spare ${nameOf(sp)} in this machine`}>
+                        <span className="mod-tile-name">{nameOf(sp)}</span>
+                        <span className="mod-tile-stats">{sp.stats ? KEYS.filter((k) => sp.stats![k]).map((k) => `${signed(sp.stats![k])}${k.toUpperCase()}`).join(' ') : ''}</span>
+                        {sp.count > 1 && <b className="mod-tile-have">{sp.count}</b>}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
             <p className="mod-step">1. Tap what you own to add it</p>
             <ul className="mod-tray" aria-label="Add a module or node">
               {[...MODULES.map((x) => x.id), ...NODES.map((n) => n.id)].map((kind) => {
@@ -225,20 +256,21 @@ export default function Modules() {
 
             <p className="mod-step">2. Tap a module to set its shape and traits</p>
             {owned.length === 0 ? (
-              <p className="mod-empty">Nothing added yet.</p>
+              <p className="mod-empty">Nothing added yet. Or open Load my save at the top: it reads the modules already in your machines, with their exact shapes, stats and traits.</p>
             ) : (
               <ul className="mod-slots">
                 {owned.map((s) => {
                   const node = isNode(s.kind)
-                  const name = KIND_NAME(s.kind)
+                  const name = nameOf(s)
+                  const color = typeColor(s.kind, s.stats)
                   const open = selected === s.id
                   const fp = FOOTPRINTS.find((f) => JSON.stringify(f.cells) === JSON.stringify(s.cells))?.id
                   const traitNames = s.traits.map((t) => TRAITS.find((x) => x.id === t)?.name).join(', ')
                   return (
-                    <li key={s.id} className={`mod-slot ${open ? 'is-open' : ''}`} style={{ '--c': typeColor(s.kind) } as CSSProperties}>
+                    <li key={s.id} className={`mod-slot ${open ? 'is-open' : ''}`} style={{ '--c': color } as CSSProperties}>
                       <div className="mod-slot-head">
                         <button type="button" className="mod-slot-pick" aria-expanded={open} onClick={() => setSelected(open ? null : s.id)}>
-                          <Mini cells={s.cells} color={typeColor(s.kind)} />
+                          <Mini cells={s.cells} color={color} />
                           <span className="mod-slot-name">{name}</span>
                           <span className="mod-chips">
                             {!node && <StatChips s={baseStats(toPiece(s))} />}
@@ -257,19 +289,20 @@ export default function Modules() {
                       </div>
                       {open && (
                         <div className="mod-slot-edit">
-                          {!node && (
+                          {s.stats && <p className="mod-fine">Shape, stats and traits come from your save, so they can't be changed here.</p>}
+                          {!node && !s.stats && (
                             <div className="mod-field">
                               <span>Shape</span>
                               <div className="mod-shapes" role="group" aria-label="Shape">
                                 {FOOTPRINTS.map((f) => (
-                                  <button key={f.id} type="button" aria-pressed={fp === f.id} aria-label={f.name} title={f.name} onClick={() => edit(s.id, { cells: f.cells })}>
-                                    <Mini cells={f.cells} color={fp === f.id ? 'var(--ink)' : typeColor(s.kind)} />
+                                  <button key={f.id} type="button" aria-pressed={fp === f.id} aria-label={f.name} title={f.name} onClick={() => edit(s.id, { cells: f.cells, shape: strengthFor(s.kind, f.cells.length) })}>
+                                    <Mini cells={f.cells} color={fp === f.id ? 'var(--ink)' : color} />
                                   </button>
                                 ))}
                               </div>
                             </div>
                           )}
-                          {!node && (
+                          {!node && !s.stats && (
                             <div className="mod-field">
                               <span>Strength</span>
                               <div className="mod-seg" role="group" aria-label="Strength">
@@ -283,7 +316,7 @@ export default function Modules() {
                           )}
                           <div className="mod-field">
                             <span>Traits (up to 2)</span>
-                            <div className="mod-traits" role="group" aria-label="Traits">
+                            {!s.stats && <div className="mod-traits" role="group" aria-label="Traits">
                               {TRAITS.filter((t) => (t.id === 'support-node') === node).map((t) => {
                                 const on = s.traits.includes(t.id)
                                 return (
@@ -292,7 +325,7 @@ export default function Modules() {
                                   </button>
                                 )
                               })}
-                            </div>
+                            </div>}
                             {s.traits.map((t) => <p key={t} className="mod-fine">{TRAITS.find((x) => x.id === t)?.name}: {TRAITS.find((x) => x.id === t)?.text}</p>)}
                           </div>
                         </div>
@@ -340,14 +373,20 @@ export default function Modules() {
                 <p>{m.power} kJ a night without modules.</p>
               </div>
             </dl>
+            {layout.current && (
+              <p className="mod-note">
+                {KEYS.every((k) => layout.current![k] === total[k])
+                  ? 'This is the layout already in your machine: nothing better was found.'
+                  : `In your machine now: ${KEYS.map((k) => `${STAT[k]} ${signed(layout.current![k])}%`).join(', ')}. This layout: ${KEYS.map((k) => `${STAT[k]} ${signed(total[k])}%`).join(', ')}.`}
+              </p>
+            )}
             {layout.left.length > 0 && (
               <p className="mod-note">
                 Left out:{' '}
                 {Object.entries(leftOut)
                   .map(([id, n]) => {
                     const o = owned.find((x) => String(x.id) === id)
-                    const hurts = o && baseStats(toPiece(o))[goal] < 0
-                    return `${n} × ${KIND_NAME(o?.kind ?? '')} (${hurts ? `would lower ${STAT[goal]}` : 'no room left'})`
+                    return `${n} × ${o ? nameOf(o) : '?'} (${leftFits.has(Number(id)) ? 'costs more than it adds' : 'no room left'})`
                   })
                   .join(', ')}
                 .

@@ -2,6 +2,8 @@
 // Pure apart from the Storage passed in, so it is tested without a browser.
 import { newId, type Item } from '../../features/inventory/inventory'
 import { normalizeStore, type Bay } from '../../features/bay/model'
+import type { Piece } from '../../features/modules/layout'
+import type { SaveMachine, SaveModule } from './parse'
 
 export const INVENTORY_KEY = 'inventory:items'
 export const SAVE_KEY = 'app:save'
@@ -33,6 +35,31 @@ export function nextInventory(prevRaw: string | null, items: Item[], mode: 'add'
 export function nextBayStore(prevRaw: string | null, bay: Bay) {
   const store = normalizeStore(parse(prevRaw), () => ({ bays: [bay], active: 0 }))
   return normalizeStore({ ...store, bays: store.bays.map((b, i) => (i === store.active ? bay : b)) })
+}
+
+export const MODULES_KEY = 'modules:owned'
+export const SPARES_KEY = 'modules:spares'
+
+/** Save modules as Modules-tab pieces; identical ones stack. */
+export function toPieces(mods: SaveModule[]): Piece[] {
+  const out: Piece[] = []
+  for (const m of mods) {
+    const p = { id: out.length + 1, kind: m.kind, name: m.name, cells: m.cells, count: 1, shape: 'normal' as const, traits: m.traits as Piece['traits'], stats: m.stats }
+    const same = out.find((o) => JSON.stringify({ ...o, id: 0, count: 0, at: 0 }) === JSON.stringify({ ...p, id: 0, count: 0, at: 0 }))
+    const at = m.placed.length ? [m.placed] : undefined
+    if (same) {
+      same.count++
+      same.at = same.at && at ? [...same.at, ...at] : undefined
+    } else out.push({ ...p, ...(at && { at }) })
+  }
+  return out
+}
+
+/** New "modules:owned" value: this machine's list becomes what is installed in it; other machines keep theirs. */
+export function nextModules(prevRaw: string | null, machine: SaveMachine & { machineId: string }) {
+  const prev = parse(prevRaw)
+  const base = prev && typeof prev === 'object' && !Array.isArray(prev) ? (prev as Record<string, Piece[]>) : {}
+  return { ...base, [machine.machineId]: toPieces(machine.modules) }
 }
 
 /** Writes every value (JSON-encoded) and returns what undo needs. Throws if storage refuses (quota, private mode). */

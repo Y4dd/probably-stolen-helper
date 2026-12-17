@@ -1,9 +1,21 @@
 // Reads a Probably Stolen save (Easy Save 3 .es3 text) into app inventory rows and Machine Bay layouts.
 // Format notes: docs/save-file.md. Only mapped fields leave this module: never player or store names.
 import { newId, type Item } from '../../features/inventory/inventory'
-import type { Bay, BayItem, BayKind } from '../../features/bay/model'
+import { shapeCells, type Bay, type BayItem, type BayKind } from '../../features/bay/model'
+import { MACHINES, TRAITS } from '../../features/modules/data'
 
-export type ParsedSave = { version: string; inventory: Item[]; bays: Bay[] }
+/** A machine module or node as the save stores it. Stats already include strength and the multiplying traits. */
+export type SaveModule = {
+  kind: string // module id from the Modules tab, 'node-small' / 'node-medium', or the game id for others
+  name: string
+  cells: [number, number][] // unrotated footprint
+  placed: [number, number][] // cells inside its machine as installed (empty for spares)
+  stats: { p: number; e: number; q: number }
+  traits: string[] // Modules tab trait ids
+  unknown: string[] // effect tags this helper doesn't know yet
+}
+export type SaveMachine = { name: string; machineId: string | null; stage: 1 | 2 | 3; modules: SaveModule[] }
+export type ParsedSave = { version: string; inventory: Item[]; bays: Bay[]; machines: SaveMachine[]; spareModules: SaveModule[] }
 
 export class SaveError extends Error {}
 
@@ -25,7 +37,7 @@ const INVENTORIES: Record<string, string> = {
   vendingFountainInvJSON: 'Vending fountain',
 }
 
-type Feature = { '<identifier>k__BackingField'?: string }
+type Feature = { '<identifier>k__BackingField'?: string; valueInt?: number; internalValueString?: string }
 type Shape = Record<string, unknown> & { data?: number[] }
 type SaveItem = {
   identifier: string
@@ -37,7 +49,47 @@ type SaveItem = {
   itemModifiedShape?: Shape
   childItems?: string[]
   _keys?: unknown[]
+  _values?: Feature[]
 }
+
+const KINDS: Record<string, string> = {
+  system_module_performance: 'performance',
+  system_module_efficiancy: 'efficiency', // sic, the game's spelling
+  system_module_quality: 'quality',
+  system_module_overclock: 'overclock',
+  system_module_eco: 'eco',
+  system_module_fineness: 'refinement',
+  system_module_corrupt: 'corrupted',
+  node_small: 'node-small',
+  node_medium: 'node-medium',
+}
+const TRAIT_TAGS: Record<string, string> = { overvolted: 'overcharged', support: 'support-node', 'learning-algorithm': 'learning' }
+const value = (it: SaveItem, id: string) => it._values?.find((v) => v['<identifier>k__BackingField'] === id)
+
+/** Reads one module item, or null if it isn't a machine module worth planning with. */
+export function saveModule(it: SaveItem): SaveModule | null {
+  const type = value(it, 'MODULE_TYPE')?.internalValueString
+  if (!type || type === 'MODULE_TYPE_CHEM') return null
+  const stat = (k: string) => Math.trunc(value(it, `BONUS_PERCENTAGE_${k}_INT`)?.valueInt ?? 0)
+  const stats = { p: stat('PERFORMANCE'), e: stat('EFFICIENCY'), q: stat('QUALITY') }
+  const kind = KINDS[it.identifier] ?? it.identifier
+  const node = kind.startsWith('node')
+  if (!node && !stats.p && !stats.e && !stats.q) return null // ruined or junk modules: no stats to plan with
+  const w = Math.max(1, num(it.itemShape, 'width')), h = Math.max(1, num(it.itemShape, 'height'))
+  const data = it.itemShape?.data
+  const cells: [number, number][] = []
+  for (let i = 0; i < w * h; i++) if (!Array.isArray(data) || data.length !== w * h || data[i]) cells.push([i % w, Math.floor(i / w)])
+  const traits: string[] = [], unknown: string[] = []
+  for (const v of it._values ?? []) {
+    if (!/^MODULE_EFFECT\d+_TAG$/.test(v['<identifier>k__BackingField'] ?? '') || !v.internalValueString) continue
+    const t = v.internalValueString.replace(/^(MODULE|NODE)_EFFECT_/, '').toLowerCase().replace(/_/g, '-')
+    const id = TRAIT_TAGS[t] ?? t
+    if (TRAIT_IDS.has(id)) traits.push(id)
+    else unknown.push(v.internalValueString)
+  }
+  return { kind, name: it.name || it.identifier, cells, placed: [], stats, traits, unknown }
+}
+const TRAIT_IDS = new Set(TRAITS.map((t) => t.id as string))
 
 // ES3 writes non-string dictionary keys bare ({12:...}). Quote them, leaving string contents untouched.
 export function quoteBareKeys(text: string): string {
@@ -102,6 +154,23 @@ function bayItem(it: SaveItem, byUuid: Map<string, SaveItem>): BayItem {
   return item
 }
 
+// Modules a player owns: installed or stored in these, not for sale, sold or tutorial props.
+const MODULE_INVENTORIES = new Set(['mainInvJSON', 'backInvJSON', 'hirelingInvJSON'])
+const NOT_OWNED = new Set(['dossier', 'tutorial_book'])
+
+/** Several of the same kind get a number so a picker can tell them apart. */
+function number(list: { name: string }[]) {
+  const total = new Map<string, number>()
+  for (const b of list) total.set(b.name, (total.get(b.name) ?? 0) + 1)
+  const seen = new Map<string, number>()
+  for (const b of list) {
+    if (total.get(b.name)! < 2) continue
+    const n = (seen.get(b.name) ?? 0) + 1
+    seen.set(b.name, n)
+    b.name = `${b.name} ${n}`
+  }
+}
+
 export const footprint = (it: BayItem) => (it.rot % 2 ? { w: it.h, h: it.w } : { w: it.w, h: it.h })
 
 export function parseSave(text: string): ParsedSave {
@@ -128,6 +197,8 @@ export function parseSave(text: string): ParsedSave {
 
   const inventory = new Map<string, Item>()
   const bays: Bay[] = []
+  const machines: SaveMachine[] = []
+  const spareModules: SaveModule[] = []
   for (const [field, label] of Object.entries(INVENTORIES)) {
     const raw = store[field]
     if (typeof raw !== 'string') continue
@@ -144,6 +215,25 @@ export function parseSave(text: string): ParsedSave {
     for (const it of items) {
       const p = parent.get(it.uuid)
       if (!p) continue // inventory root bag, not a real item
+      if (MODULE_INVENTORIES.has(field)) {
+        if (hasKey(it, 'MACHINE')) {
+          const mods = (it.childItems ?? []).flatMap((u) => {
+            const c = byUuid.get(u)
+            const m = c && saveModule(c)
+            if (!m) return []
+            const sh = { w: Math.max(1, num(c.itemShape, 'width')), h: Math.max(1, num(c.itemShape, 'height')), cells: m.cells, rot: ((4 - num(c.itemModifiedShape, 'orientation')) & 3) as BayItem['rot'] } // the save turns modules anticlockwise (checked: no overlaps in any bay)
+            const x = num(c.itemModifiedShape, 'minX'), y = num(c.itemModifiedShape, 'minY')
+            return [{ ...m, placed: shapeCells(sh).map(([a, b]) => [a + x, b + y] as [number, number]) }]
+          })
+          const name = it.name || it.identifier
+          const kits = Math.min(2, Math.max(0, value(it, 'MODULE_UPGRADE_STAGE_INT')?.valueInt ?? 0)) // expansion kits fitted
+          if (mods.length) machines.push({ name, stage: (kits + 1) as 1 | 2 | 3, machineId: MACHINES.find((m) => m.name.toLowerCase() === name.toLowerCase().replace(/^old /, ''))?.id ?? null, modules: mods })
+        } else if (!hasKey(p, 'MACHINE') && !NOT_OWNED.has(p.identifier)) {
+          const m = saveModule(it)
+          // machine-only modules (DNA filter, solvent recovery...) can't go in another machine, so only universal ones are spares
+          if (m && value(it, 'MODULE_TYPE')?.internalValueString === 'MODULE_TYPE_UNIVERSAL') spareModules.push(m)
+        }
+      }
       const location = parent.has(p.uuid) ? p.name || p.identifier : label
       const name = it.name || it.identifier
       const key = `${it.identifier}\n${name}\n${location}`
@@ -174,15 +264,7 @@ export function parseSave(text: string): ParsedSave {
       }
     }
   }
-  // Several bays of the same kind get a number so the picker can tell them apart.
-  const total = new Map<string, number>()
-  for (const b of bays) total.set(b.name, (total.get(b.name) ?? 0) + 1)
-  const seen = new Map<string, number>()
-  for (const b of bays) {
-    if (total.get(b.name)! < 2) continue
-    const n = (seen.get(b.name) ?? 0) + 1
-    seen.set(b.name, n)
-    b.name = `${b.name} ${n}`
-  }
-  return { version, inventory: [...inventory.values()], bays }
+  number(bays)
+  number(machines)
+  return { version, inventory: [...inventory.values()], bays, machines, spareModules }
 }

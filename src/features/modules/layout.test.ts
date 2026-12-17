@@ -11,7 +11,7 @@ describe('bay', () => {
   })
   it('lists distinct rotations', () => {
     expect(orientations([[0, 0], [1, 0]])).toHaveLength(2)
-    expect(orientations([[0, 0], [0, 1], [0, 2], [1, 2]])).toHaveLength(8) // L with mirrors
+    expect(orientations([[0, 0], [0, 1], [0, 2], [1, 2]])).toHaveLength(4) // L: turns, no mirror
     expect(orientations([[0, 0], [1, 0], [0, 1], [1, 1]])).toHaveLength(1)
   })
 })
@@ -44,6 +44,32 @@ describe('adjacency bonuses', () => {
       { piece: sn, copy: 0, cells: [[2, 1]] },
     ])
     expect(r.each[2]).toEqual({ p: -3, e: -6, q: 10 })
+  })
+})
+
+describe('matches the game', () => {
+  // per-module results a real save showed for these placements (stats as the save stores them)
+  it('scales a receiver by its own stats, penalties included', () => {
+    const r = piece('refinement', [[0, 0]], { traits: ['receiver', 'degrading'], stats: { p: -16, e: -30, q: 49 } })
+    const n = piece('node', [[0, 0], [1, 0]])
+    const ev = evaluate([
+      { piece: r, copy: 0, cells: [[2, 3], [3, 3], [2, 4], [3, 4]] },
+      { piece: n, copy: 0, cells: [[2, 2], [3, 2]] },
+      { piece: n, copy: 1, cells: [[4, 3], [4, 4]] },
+    ])
+    expect(ev.each[0]).toEqual({ p: -19, e: -36, q: 58 })
+  })
+  it('gives a support node a fifth of its neighbours, and negative feedback a quarter of their penalties', () => {
+    const sn = piece('node', [[0, 0], [1, 0]], { traits: ['support-node'] })
+    const ev = evaluate([
+      { piece: piece('performance', [[0, 0]], { stats: { p: 16, e: 0, q: 0 } }), copy: 0, cells: [[0, 0]] },
+      { piece: piece('overclock', [[0, 0]], { stats: { p: 45, e: -55, q: 0 } }), copy: 0, cells: [[1, 0]] },
+      { piece: piece('solvent', [[0, 0]], { stats: { p: 0, e: -25, q: 50 } }), copy: 0, cells: [[1, 2]] },
+      { piece: sn, copy: 0, cells: [[0, 1], [1, 1]] },
+      { piece: piece('performance', [[0, 0]], { traits: ['negative-feedback'], stats: { p: 20, e: 0, q: 0 } }), copy: 0, cells: [[2, 0]] },
+    ])
+    expect(ev.each[3]).toEqual({ p: 12, e: -16, q: 10 })
+    expect(ev.each[4]).toEqual({ p: 20, e: -13, q: 0 })
   })
 })
 
