@@ -492,7 +492,8 @@ html {
 }
 
 /* a link styled as the primary button */
-:where(a.primary) {
+:where(a.primary, a.primary:hover) {
+  color: var(--ink);
   display: inline-block;
   padding: 6px 14px;
   border-radius: var(--radius);
