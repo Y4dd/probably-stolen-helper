@@ -1,0 +1,16 @@
+.energy-table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.energy-table th, .energy-table td { border-bottom: 1px solid var(--border); padding: 4px 6px; text-align: left; }
+.energy-table input { width: 5.5em; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 2px 4px; }
+.energy-table input.energy-name { width: 11em; }
+.energy-wrap { overflow-x: auto; }
+.energy-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin: 12px 0; }
+.energy-row label { display: flex; flex-direction: column; font-size: 0.9em; }
+.energy-row input, .energy-row select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 4px 6px; }
+.energy button { font: inherit; color: inherit; background: none; border: 1px solid var(--border); border-radius: 6px; padding: 4px 12px; cursor: pointer; }
+.energy button:hover, .energy button:focus-visible { border-color: var(--accent); }
+.energy-neg { color: var(--accent); font-weight: 600; }
+.energy-panel { border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; margin-top: 24px; }
+.energy-panel dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
+.energy-panel dd { margin: 0; font-weight: 600; }
+.energy small, .energy-sources { color: var(--muted); font-size: 0.85em; }
+.energy a { color: var(--accent); }
