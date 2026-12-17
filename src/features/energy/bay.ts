@@ -56,7 +56,8 @@ export function bayDraw(it: { catalogId?: string; name: string; kind?: string })
   const names = [lower(entry?.name), lower(it.name)]
   const preset = MACHINE_PRESETS.find((p) => names.includes(lower(p.name)))
   if (preset) return preset.draw
-  if (it.catalogId === 'energy-cell' || CELL_PRESETS.some((c) => names.includes(lower(c.name)))) return 'skip'
+  // Save imports name loose cells e.g. 'Energy Cell Item', so match cell words, not only exact preset names.
+  if (it.catalogId === 'energy-cell' || CELL_PRESETS.some((c) => names.includes(lower(c.name))) || /energy cell|battery|power cell/i.test(it.name)) return 'skip'
   if (it.catalogId === 'my-seed' || /\bseed/i.test(it.name)) return 'skip'
   if (lower(it.name) === 'powerbloc') return 'skip'
   const power = entry?.stats.power
@@ -71,9 +72,15 @@ export function bayDraw(it: { catalogId?: string; name: string; kind?: string })
  */
 export function applyBay(machines: Machine[], targets: BayTarget[], capacity: number): Machine[] {
   const left = targets.filter((t) => bayDraw(t) !== 'skip')
-  const next = machines.map((m) => {
+  // Rows like "Energy Cell" with draw 0 came from the old bay fill; cells use no power, so drop them.
+  const kept = machines.filter((m) => !(m.draw === 0 && bayDraw({ name: m.name }) === 'skip'))
+  const next = kept.map((m) => {
     const i = left.findIndex((t) => lower(t.name) === lower(m.name))
-    return i < 0 ? m : { ...m, received: left.splice(i, 1)[0].kj }
+    if (i < 0) return m
+    const t = left.splice(i, 1)[0]
+    // draw 0 is what the old bay fill wrote for every item; replace it with the preset (or unknown).
+    const d = bayDraw(t)
+    return { ...m, received: t.kj, ...(m.draw === 0 && d !== 'skip' ? { draw: d } : {}) }
   })
   return [...next, ...left.map((t) => ({
     id: crypto.randomUUID(), name: t.name, capacity, charge: capacity, draw: bayDraw(t) as number | null, received: t.kj,

@@ -92,7 +92,24 @@ describe('bay kJ', () => {
   })
 })
 
+describe('applyBay repairs rows from the old fill', () => {
+  it('replaces draw 0 with the preset or unknown, and drops 0-draw cell rows', () => {
+    const out = applyBay(
+      [m('1', { name: 'Evaporator', draw: 0 }), m('2', { name: 'Filter', draw: 0 }), m('3', { name: 'Energy Cell', draw: 0 })],
+      [{ name: 'Evaporator', kj: 2 }, { name: 'Filter', kj: 4, catalogId: 'my-filter' }],
+      100,
+    )
+    expect(out.map((x) => [x.name, x.draw])).toEqual([['Evaporator', 6], ['Filter', null]])
+  })
+})
+
 describe('bayDraw', () => {
+  it('handles the save importer shape (game identifier as catalogId, display name)', () => {
+    expect(bayDraw({ catalogId: 'powerblock', name: 'PowerBloc', kind: 'bloc' })).toBe('skip')
+    expect(bayDraw({ catalogId: 'energy_cell_item', name: 'Energy Cell Item', kind: 'target' })).toBe('skip')
+    expect(bayDraw({ catalogId: 'hydroponics_system', name: 'Hydroponic System', kind: 'target' })).toBe(8)
+    expect(bayDraw({ catalogId: 'some_new_machine', name: 'Some New Machine', kind: 'target' })).toBeNull()
+  })
   it('uses preset draws by catalog id or name', () => {
     expect(bayDraw({ catalogId: 'desequencer', name: 'whatever' })).toBe(10) // reference name -> preset
     expect(bayDraw({ name: 'hydroponic system' })).toBe(8)
