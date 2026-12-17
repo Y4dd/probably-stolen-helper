@@ -1,79 +1,287 @@
-.bay-grids {
+.bay {
+  --bay-cell: 30px;
+}
+
+.bay button,
+.bay select,
+.bay input {
+  font: inherit;
+  color: inherit;
+}
+
+.bay button {
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  background: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.bay button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.bay :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.bay .bay-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.bay-top {
   display: flex;
   flex-wrap: wrap;
-  gap: 24px;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.bay-top input[type='number'],
+.bay-more input[type='number'] {
+  width: 4.5em;
+}
+
+.bay-kj {
+  margin: 0 0 0 auto;
+}
+
+.bay-kj strong {
+  font-size: 1.6rem;
+  color: var(--accent);
+}
+
+.bay-proposal,
+.bay-selpanel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 12px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+}
+
+.bay-proposal p {
+  margin: 0;
+}
+
+.bay-main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  margin-top: 16px;
   align-items: flex-start;
 }
 
-.bay-grid {
-  border-collapse: collapse;
-  border: 2px solid var(--text);
-  font-size: 0.65rem;
+.bay-palette {
+  flex: 0 1 230px;
+  user-select: none;
 }
 
-.bay-grid caption {
-  font-weight: 600;
-  font-size: 0.95rem;
-  text-align: left;
-  padding-bottom: 6px;
+.bay-palette h3 {
+  font-size: 1rem;
+  margin: 0 0 8px;
 }
 
-.bay-grid td {
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  text-align: center;
-  border: 1px solid var(--border);
-}
-
-/* Category colors are tinted against --bg so they read in light and dark mode. */
-.bay-bloc { background: color-mix(in srgb, #e0a800 55%, var(--bg)); }
-.bay-machine { background: color-mix(in srgb, #2f80c0 40%, var(--bg)); }
-.bay-cell { background: color-mix(in srgb, #2fa060 45%, var(--bg)); }
-.bay-spare { background: color-mix(in srgb, #8a8a8a 45%, var(--bg)); }
-.bay-clutter { background: color-mix(in srgb, #a070c0 25%, var(--bg)); }
-.bay-empty { background: transparent; }
-
-.bay-legend {
+.bay-palette ul {
   list-style: none;
   padding: 0;
-  margin: 16px 0;
+  margin: 0 0 8px;
+}
+
+.bay .bay-pal {
+  width: 100%;
+  text-align: left;
+  margin: 2px 0;
+  padding: 3px 8px;
+  touch-action: none;
+  cursor: grab;
+}
+
+.bay-dim {
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+.bay-board {
+  flex: 1 1 300px;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 2px;
+}
+
+.bay-grid {
+  position: relative;
+  box-sizing: content-box;
+  border: 2px solid var(--text);
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(to right, var(--border) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+  background-size: var(--bay-cell) var(--bay-cell);
+  user-select: none;
+  touch-action: none;
+}
+
+.bay .bay-item {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid var(--text);
+  border-radius: 3px;
+  overflow: hidden;
+  font-size: 0.7rem;
+  line-height: 1.1;
+  touch-action: none;
+  cursor: grab;
+}
+
+.bay .bay-item:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.bay .bay-item.bay-masked {
+  border: none;
+  background: none;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.bay-mask,
+.bay-ghost {
+  position: absolute;
+  inset: 0;
+}
+
+.bay-ghost {
+  inset: auto;
+  pointer-events: none;
+}
+
+.bay-cellpart {
+  position: absolute;
+  width: var(--bay-cell);
+  height: var(--bay-cell);
+  box-sizing: border-box;
+  pointer-events: auto;
+  background: inherit;
+}
+
+.bay-masked .bay-mask .bay-cellpart {
+  background: var(--bay-fill);
+  outline: 1px solid var(--text);
+  outline-offset: -1px;
+}
+
+.bay-label {
+  position: relative;
+  display: block;
+  padding: 2px;
+  pointer-events: none;
+  word-break: break-word;
+}
+
+/* Kind colors are tinted against --bg so they read in light and dark mode. */
+.bay-k-bloc { --bay-fill: color-mix(in srgb, #e0a800 60%, var(--bg)); }
+.bay-k-target { --bay-fill: color-mix(in srgb, #2f80c0 30%, var(--bg)); }
+.bay-k-other { --bay-fill: color-mix(in srgb, #8a8a8a 25%, var(--bg)); }
+.bay-k-target.bay-charged { --bay-fill: color-mix(in srgb, #2fa060 55%, var(--bg)); }
+
+.bay .bay-item,
+.bay-swatch {
+  background: var(--bay-fill);
+}
+
+.bay-charged {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, #2fa060 85%, var(--text));
+}
+
+.bay-masked.bay-charged {
+  box-shadow: none;
+}
+
+.bay .bay-item.bay-selected {
+  outline: 3px solid var(--accent);
+  outline-offset: 0;
+  z-index: 1;
+}
+
+.bay-lifted {
+  opacity: 0.35;
+}
+
+.bay-ghost .bay-cellpart {
+  opacity: 0.6;
+}
+
+.bay-ok .bay-cellpart {
+  background: color-mix(in srgb, #2fa060 60%, var(--bg));
+}
+
+.bay-bad .bay-cellpart {
+  background: repeating-linear-gradient(45deg, #c0392b 0 4px, color-mix(in srgb, #c0392b 30%, var(--bg)) 4px 8px);
+}
+
+.bay-status {
+  min-height: 1.5em;
+  margin: 6px 0;
+}
+
+.bay-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  list-style: none;
+  padding: 0;
+  font-size: 0.9rem;
 }
 
 .bay-legend li {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 4px 0;
+  gap: 6px;
 }
 
 .bay-swatch {
   display: inline-block;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   border: 1px solid var(--text);
+  vertical-align: middle;
   flex: none;
 }
 
-.bay-controls {
+.bay-more {
+  margin: 16px 0;
+}
+
+.bay-more summary {
+  cursor: pointer;
+}
+
+.bay-more-body {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.bay-more fieldset {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 20px;
   align-items: center;
+  gap: 8px 14px;
   border: 1px solid var(--border);
   border-radius: 6px;
 }
 
-.bay-controls input[type='number'] {
-  width: 7em;
-}
-
-.bay-controls button {
-  font: inherit;
-  padding: 6px 14px;
-  border: 1px solid var(--accent);
-  color: var(--accent);
-  background: none;
-  border-radius: 6px;
-  cursor: pointer;
+.bay-more fieldset p {
+  flex-basis: 100%;
+  margin: 0;
 }

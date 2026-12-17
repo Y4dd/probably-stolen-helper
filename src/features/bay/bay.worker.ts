@@ -5,7 +5,7 @@ self.onmessage = (e: MessageEvent<Omit<AnnealOptions, 'onProgress'>>) => {
   const res = anneal({
     ...e.data,
     progressEvery: 20_000,
-    onProgress: (it, kj, layout) => postMessage({ type: 'progress', it, kj, layout }),
+    onProgress: (it, kj) => postMessage({ type: 'progress', it, kj }),
   })
   postMessage({ type: 'done', it: e.data.iterations, ...res })
 }
