@@ -1,7 +1,7 @@
 // Reads a Probably Stolen save (Easy Save 3 .es3 text) into app inventory rows and Machine Bay layouts.
 // Format notes: docs/save-file.md. Only mapped fields leave this module: never player or store names.
 import { newId, type Item } from '../../features/inventory/inventory'
-import type { Bay, BayItem, BayKind } from './bayTypes'
+import type { Bay, BayItem, BayKind } from '../../features/bay/model'
 
 export type ParsedSave = { version: string; inventory: Item[]; bays: Bay[] }
 

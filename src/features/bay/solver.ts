@@ -34,7 +34,7 @@ function placements(it: BayItem, W: number, H: number): Placement[] {
   return [...seen.values()]
 }
 
-export const EFFORT = { quick: 300_000, normal: 1_000_000, thorough: 3_000_000 } as const
+export const EFFORT = { quick: 1_000_000, normal: 3_000_000, thorough: 10_000_000 } as const
 
 export type AnnealOptions = {
   bay: Bay // must be a valid layout (no overlaps, in bounds)

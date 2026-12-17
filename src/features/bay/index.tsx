@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { useLocalStorage } from '../../lib/useLocalStorage'
+import { SaveImport } from '../../lib/save/SaveImport'
 import {
   canPlace, CATALOG, defaultStore, dims, firstFree, fromCatalog, MAX_SIZE, newUid, normalizeStore, PRESETS,
   scoreBay, shapeCells, STORE_KEY, type Bay, type BayItem, type BayStore, type CatalogItem, type PlaceProblem, type Rot,
@@ -350,6 +351,8 @@ export default function BayEditor() {
         <li><span className="bay-swatch bay-k-target" aria-hidden="true" /> Chargeable, not touching a PowerBloc</li>
         <li><span className="bay-swatch bay-k-other" aria-hidden="true" /> Never charged</li>
       </ul>
+
+      <SaveImport onImportBay={(b) => save(b, `Loaded ${b.name} from your save. Undo brings back your previous layout.`)} />
 
       <details className="bay-more">
         <summary>More options</summary>

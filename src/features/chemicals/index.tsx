@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { useLocalStorage } from '../../lib/useLocalStorage'
 import { inventoryAmounts, isEntry, listText, migrateList, runsFor, shoppingList, type ListEntry } from './calc'
 import { SEED_RECIPES, type Recipe } from './recipes'
+import Extraction from './Extraction'
 import './chemicals.css'
 
 // Read-only peek at a key: useLocalStorage would write it back.
@@ -175,6 +176,8 @@ export default function Chemicals() {
           </>
         )}
       </section>
+
+      <Extraction />
 
       <details className="chemicals-more">
         <summary>More options: edit recipes, sources</summary>

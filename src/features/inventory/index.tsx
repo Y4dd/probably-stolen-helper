@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useLocalStorage } from '../../lib/useLocalStorage'
+import { SaveImport } from '../../lib/save/SaveImport'
 import { CATALOG, findCatalogItem, searchCatalog } from './catalog'
 import {
   addOrMerge,
@@ -328,10 +329,14 @@ export default function Inventory() {
         </>
       )}
 
+      <SaveImport
+        onImportInventory={(added, mode) =>
+          commit(mode === 'replace' ? added : [...items, ...added], `Imported ${added.length} items from your save.`)
+        }
+      />
+
       <details className="inventory-more">
         <summary>More options</summary>
-
-        {/* LEAD: mount the "Import from save file" component here (it can use items / commit from this scope). */}
 
         <section aria-labelledby="inventory-io-h">
           <h3 id="inventory-io-h">Export and import a file</h3>

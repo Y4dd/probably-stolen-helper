@@ -1,6 +1,6 @@
 import { useId, useState, type ChangeEvent } from 'react'
 import type { Item } from '../../features/inventory/inventory'
-import type { Bay } from './bayTypes'
+import type { Bay } from '../../features/bay/model'
 import { parseSave, SaveError, type ParsedSave } from './parse'
 import './save.css'
 

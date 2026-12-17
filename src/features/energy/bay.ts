@@ -1,6 +1,7 @@
 // Reads the bay feature's saved layout ("bay:layout") and works out kJ/night per chargeable item.
-// Types mirror the shared contract in src/features/bay/model.ts (structural copy so this works before that file lands).
+// BayItemLike is the subset of the bay model's BayItem this tab needs.
 import type { Machine } from './projection'
+import { shapeCells } from '../bay/model'
 
 type Cell = [number, number]
 export interface BayItemLike {
@@ -11,16 +12,8 @@ interface BayLike { name: string; w: number; h: number; items: BayItemLike[] }
 
 export const KJ_PER_BLOC = 2 // CLAUDE.md: 2 kJ per edge-adjacent PowerBloc (4 with Commercial Grade PSU, not modelled here)
 
-/** Grid cells an item occupies. Rotation is clockwise per step (only matters for masked, non-rectangular items). */
-export function occupied(it: BayItemLike): Cell[] {
-  const base: Cell[] = it.cells?.length
-    ? it.cells
-    : Array.from({ length: it.w * it.h }, (_, i) => [i % it.w, Math.floor(i / it.w)] as Cell)
-  const { w, h } = it
-  const rotate = ([x, y]: Cell): Cell =>
-    it.rot === 1 ? [h - 1 - y, x] : it.rot === 2 ? [w - 1 - x, h - 1 - y] : it.rot === 3 ? [y, w - 1 - x] : [x, y]
-  return base.map((c) => { const [x, y] = rotate(c); return [x + it.x, y + it.y] })
-}
+/** Grid cells an item occupies, using the bay editor's rotation rule so both tabs agree. */
+export const occupied = (it: BayItemLike): Cell[] => shapeCells(it).map(([x, y]): Cell => [x + it.x, y + it.y])
 
 /** Chargeable items of the active bay with kJ/night from edge-adjacent blocs (each bloc counts once per item). */
 export function bayTargets(items: BayItemLike[], perBloc = KJ_PER_BLOC): { name: string; kj: number }[] {
