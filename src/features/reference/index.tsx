@@ -1,9 +1,18 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocalStorage } from '../../lib/useLocalStorage'
-import { CATEGORIES, ENTRIES, SOURCES, STAT_KEYS, STAT_LABELS } from './data'
+import { ENTRIES, SOURCES, STAT_KEYS, STAT_LABELS } from './data'
 import type { Entry, SourceKey, Stat, StatKey } from './data'
-import { applyOverrides, filterEntries, overrideKey } from './search'
-import type { Overrides } from './search'
+import {
+  applyOverrides,
+  filterEntries,
+  MACHINE_CATEGORIES,
+  overrideKey,
+  queryFromHash,
+  searchGuides,
+  TYPES,
+  typeOfFilter,
+} from './search'
+import type { Overrides, TypeName } from './search'
 import './reference.css'
 
 // Shown on the card itself; the rest sit behind the per-card details toggle.
@@ -165,17 +174,64 @@ function Card({
   )
 }
 
+const TYPE_NAMES = Object.keys(TYPES) as TypeName[]
+
+// A single-choice row of pressed buttons, the same pattern as before so keyboard and screen-reader use don't change.
+function ChoiceRow({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string
+  options: { value: string; text: string }[]
+  value: string
+  onChange: (v: string) => void
+}) {
+  return (
+    <div className="reference-chips" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button
+          key={o.value || 'all'}
+          type="button"
+          className="reference-chip"
+          aria-pressed={value === o.value}
+          onClick={() => onChange(o.value)}
+        >
+          {o.text}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export default function Reference() {
   const [query, setQuery] = useLocalStorage('reference:query', '')
-  const [category, setCategory] = useLocalStorage('reference:category', '')
+  // '' (all), a Type name, or one machine category; older saves hold a single category and still work.
+  const [filter, setFilter] = useLocalStorage('reference:category', '')
   const [overrides, setOverrides] = useLocalStorage<Overrides>('reference:overrides', {})
   // One-step undo for "Use sourced values", the only action here that throws data away.
   const [undo, setUndo] = useState<{ name: string; prev: Overrides } | null>(null)
 
+  // A deep link (#reference?q=...) beats whatever was stored, on mount and when the header search changes it later.
+  useEffect(() => {
+    const apply = () => {
+      const q = queryFromHash(window.location.hash)
+      if (q === null) return
+      setQuery(q)
+      setFilter('')
+    }
+    apply()
+    window.addEventListener('hashchange', apply)
+    return () => window.removeEventListener('hashchange', apply)
+  }, [setQuery, setFilter])
+
+  const type = typeOfFilter(filter)
   const shown = useMemo(
-    () => filterEntries(applyOverrides(ENTRIES, overrides), query, category),
-    [overrides, query, category],
+    () => filterEntries(applyOverrides(ENTRIES, overrides), query, filter),
+    [overrides, query, filter],
   )
+  const guides = useMemo(() => searchGuides(query), [query])
 
   const reset = (entry: Entry) => {
     setUndo({ name: entry.name, prev: overrides })
@@ -186,33 +242,40 @@ export default function Reference() {
     })
   }
 
-  const chips = ['', ...CATEGORIES]
+  const clear = () => {
+    setQuery('')
+    setFilter('')
+  }
 
   return (
     <>
+      <h2>Reference</h2>
+      <p className="reference-intro">Machines, items, vendors and salvage from community guides, with sources.</p>
       <input
         type="search"
         className="reference-search"
         aria-label="Search the reference"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search, e.g. water, PowerBloc, 3 x 3"
+        placeholder="Search, e.g. water, PowerBloc, dream cap"
       />
-      <div className="reference-chips" role="group" aria-label="Category">
-        {chips.map((c) => (
-          <button
-            key={c || 'all'}
-            type="button"
-            className="reference-chip"
-            aria-pressed={category === c}
-            onClick={() => setCategory(c)}
-          >
-            {c || 'All'}
-          </button>
-        ))}
-      </div>
+      <ChoiceRow
+        label="Type"
+        options={[{ value: '', text: 'All' }, ...TYPE_NAMES.map((t) => ({ value: t, text: t }))]}
+        value={type}
+        onChange={setFilter}
+      />
+      {type === 'Machines' && (
+        <ChoiceRow
+          label="Kind of machine"
+          options={[{ value: 'Machines', text: 'All machines' }, ...MACHINE_CATEGORIES.map((c) => ({ value: c, text: c }))]}
+          value={filter}
+          onChange={setFilter}
+        />
+      )}
       <p role="status" className="reference-muted reference-count">
         {shown.length === ENTRIES.length ? `${shown.length} entries` : `${shown.length} of ${ENTRIES.length} entries`}
+        {guides.length > 0 && ` · ${guides.length} in Chemicals`}
         {undo && (
           <>
             {' '}
@@ -230,22 +293,31 @@ export default function Reference() {
           </>
         )}
       </p>
+      {guides.length > 0 && (
+        <section className="reference-guides" aria-labelledby="reference-guides-h">
+          <h3 id="reference-guides-h">Recipes and how-tos</h3>
+          <ul>
+            {guides.map((g) => (
+              <li key={g.id}>
+                <a href={g.href}>{g.title}</a>
+                <span className="reference-muted"> (Chemicals tab)</span>
+                <p className="reference-desc">{g.summary}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {shown.length === 0 ? (
-        <p>
-          Nothing matches.{' '}
-          {(query || category) && (
-            <button
-              type="button"
-              className="reference-link"
-              onClick={() => {
-                setQuery('')
-                setCategory('')
-              }}
-            >
-              Clear search
-            </button>
-          )}
-        </p>
+        guides.length === 0 && (
+          <p>
+            Nothing matches. Try <a href="#chemicals">Chemicals</a> for recipes.{' '}
+            {(query || filter) && (
+              <button type="button" className="reference-link" onClick={clear}>
+                Clear search
+              </button>
+            )}
+          </p>
+        )
       ) : (
         <ul className="reference-list">
           {shown.map((e) => (
@@ -254,7 +326,7 @@ export default function Reference() {
         </ul>
       )}
       <details className="reference-about">
-        <summary>About this data</summary>
+        <summary>How this works / sources</summary>
         <p className="reference-muted">
           Collected from community guides. Footprints are inventory cells (width x height); power is kJ per night unless
           stated. Values change between patches: anything marked unverified has sources that disagree. Open an entry to see
