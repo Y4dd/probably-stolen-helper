@@ -198,3 +198,45 @@ export function addOrMerge(items: Item[], input: ItemInput, id: string): { items
 // (stored as true/false; null means they never touched it).
 export const showMoney = (choice: boolean | null, items: Item[]) =>
   choice ?? items.some((it) => it.unitCost > 0 || it.unitValue > 0)
+
+// One bright fill per category (dark --ink text on top), so the same kind of thing looks the same everywhere.
+// Pure green is left out: green means "good" in this app. Energy cells keep the Bay's battery orange.
+const CATEGORY_FIXED: Record<string, string> = {
+  machines: '#62a8ff', // blue
+  'energy cells': '#ffad4a', // battery orange, as in the Bay
+  chemicals: '#b49cff', // lavender
+  seeds: '#d9c84a', // mustard
+  salvage: '#e0a77a', // tan
+  tools: '#7fd0ff', // sky
+  misc: '#a9b6c4', // steel
+}
+const CATEGORY_HUES = ['#ff7eb6', '#8f9bff', '#ff8a65', '#e58fe0', '#ffc75a', '#f5a3a3', '#4fd8c8']
+
+// Blank category gets null (drawn as an outline). Anything else not fixed hashes to a stable hue.
+export function categoryColor(category: string): string | null {
+  const c = category.trim().toLowerCase()
+  if (!c) return null
+  if (CATEGORY_FIXED[c]) return CATEGORY_FIXED[c]
+  let h = 0
+  for (const ch of c) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return CATEGORY_HUES[h % CATEGORY_HUES.length]
+}
+
+// How full storage is against the player's own limit: ok below 75%, warn from 75%, danger from 90% (or over).
+export function fillTone(used: number, limit: number | null): 'ok' | 'warn' | 'danger' | null {
+  if (!limit || limit <= 0) return null
+  const r = used / limit
+  return r >= 0.9 ? 'danger' : r >= 0.75 ? 'warn' : 'ok'
+}
+
+// Item counts per category, biggest first, for the coloured usage bar and the category filters.
+export function byCategory(items: Item[]): { category: string; count: number; lines: number }[] {
+  const m = new Map<string, { category: string; count: number; lines: number }>()
+  for (const it of items) {
+    const row = m.get(it.category) ?? { category: it.category, count: 0, lines: 0 }
+    row.count += it.quantity
+    row.lines++
+    m.set(it.category, row)
+  }
+  return [...m.values()].sort((a, b) => b.count - a.count || a.category.localeCompare(b.category))
+}

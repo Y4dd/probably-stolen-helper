@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addOrMerge, filterAndSort, parseCsv, parseJson, showMoney, toCsv, toJson, totals, type Item } from './inventory'
+import { addOrMerge, byCategory, categoryColor, fillTone, filterAndSort, parseCsv, parseJson, showMoney, toCsv, toJson, totals, type Item } from './inventory'
 
 const items: Item[] = [
   { id: 'a', name: 'Grow tube', category: 'Machines', quantity: 2, unitCost: 100, unitValue: 150, location: 'Machine Bay', notes: '' },
@@ -87,5 +87,28 @@ describe('showMoney', () => {
     expect(showMoney(null, [{ ...base, unitCost: 2 }])).toBe(true)
     expect(showMoney(false, [{ ...base, unitCost: 2 }])).toBe(false)
     expect(showMoney(true, [])).toBe(true)
+  })
+})
+
+describe('categoryColor, fillTone, byCategory', () => {
+  it('gives fixed and stable colours, none for blank', () => {
+    expect(categoryColor('Energy cells')).toBe('#ffad4a')
+    expect(categoryColor(' machines ')).toBe(categoryColor('Machines'))
+    expect(categoryColor('Power')).toBe(categoryColor('Power'))
+    expect(categoryColor('')).toBeNull()
+  })
+  it('turns orange then red as storage fills', () => {
+    expect(fillTone(10, null)).toBeNull()
+    expect(fillTone(10, 0)).toBeNull()
+    expect(fillTone(74, 100)).toBe('ok')
+    expect(fillTone(75, 100)).toBe('warn')
+    expect(fillTone(90, 100)).toBe('danger')
+    expect(fillTone(120, 100)).toBe('danger')
+  })
+  it('groups counts by category, biggest first', () => {
+    expect(byCategory(items)).toEqual([
+      { category: 'Energy cells', count: 3, lines: 1 },
+      { category: 'Machines', count: 2, lines: 1 },
+    ])
   })
 })

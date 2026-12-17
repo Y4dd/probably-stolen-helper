@@ -1,10 +1,13 @@
-import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useId, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from 'react'
 import { useLocalStorage } from '../../lib/useLocalStorage'
 import { CATALOG, findCatalogItem, searchCatalog } from './catalog'
 import {
   addOrMerge,
+  byCategory,
+  categoryColor,
   DEFAULT_CATEGORIES,
   DEFAULT_LOCATIONS,
+  fillTone,
   filterAndSort,
   newId,
   parseCsv,
@@ -19,13 +22,15 @@ import {
 } from './inventory'
 import './inventory.css'
 
+const ADD_ID = 'inventory-add-name'
 const money = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 })
+const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
 
 const columns: { key: SortKey; label: string; numeric?: boolean }[] = [
-  { key: 'name', label: 'Name' },
+  { key: 'name', label: 'Item' },
   { key: 'quantity', label: 'Qty', numeric: true },
   { key: 'unitValue', label: 'Worth each', numeric: true },
-  { key: 'location', label: 'Location' },
+  { key: 'location', label: 'Where' },
 ]
 
 function download(name: string, text: string, type: string) {
@@ -37,11 +42,21 @@ function download(name: string, text: string, type: string) {
   URL.revokeObjectURL(url)
 }
 
-// The one primary action: type or pick a game item, press Enter.
-function AddBox({ onAdd, trackMoney, onMoney }: {
+const catStyle = (category: string) => {
+  const c = categoryColor(category)
+  return c ? ({ '--cat': c } as CSSProperties) : undefined
+}
+
+// Category as a small bright tag; a blank category is an outline so it still reads as 'none'.
+function CatTag({ category }: { category: string }) {
+  return <span className={`inv-cat${categoryColor(category) ? '' : ' inv-cat-none'}`} style={catStyle(category)}>{category || 'No category'}</span>
+}
+
+// The one primary action: type a game item, press Enter. The top suggestion is highlighted, so Enter adds it;
+// Escape closes the list so Enter adds the name exactly as typed.
+function AddBox({ onAdd, trackMoney }: {
   onAdd: (raw: Record<string, string>) => string | null
   trackMoney: boolean
-  onMoney: (on: boolean) => void
 }) {
   const id = useId()
   const [text, setText] = useState('')
@@ -49,32 +64,30 @@ function AddBox({ onAdd, trackMoney, onMoney }: {
   const [cost, setCost] = useState('')
   const [value, setValue] = useState('')
   const [open, setOpen] = useState(false)
-  const [active, setActive] = useState(-1)
+  const [active, setActive] = useState(0)
   const [error, setError] = useState('')
   const matches = open ? searchCatalog(CATALOG, text) : []
+  const hit = matches[active]
   const known = findCatalogItem(CATALOG, text)
 
   function pick(name: string) {
     setText(name)
     setOpen(false)
-    setActive(-1)
   }
 
   function onKey(e: KeyboardEvent) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
-      setOpen(true)
+      if (!open) return setOpen(true)
       const n = matches.length
       if (n) setActive((i) => (e.key === 'ArrowDown' ? (i + 1) % n : i <= 0 ? n - 1 : i - 1))
-    } else if (e.key === 'Enter' && open && active >= 0 && matches[active]) {
-      e.preventDefault() // pick the highlighted suggestion; the next Enter adds it
-      pick(matches[active].name)
     } else if (e.key === 'Escape') setOpen(false)
   }
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    const err = onAdd({ name: text, category: known?.category ?? '', quantity: qty,
+    const name = hit ? hit.name : text
+    const err = onAdd({ name, category: findCatalogItem(CATALOG, name)?.category ?? '', quantity: qty,
       unitCost: trackMoney ? cost : '', unitValue: trackMoney ? value : '' })
     setError(err ?? '')
     if (err) return
@@ -85,49 +98,48 @@ function AddBox({ onAdd, trackMoney, onMoney }: {
     setOpen(false)
   }
 
+  const hint = hit ? <>Enter adds <strong>{hit.name}</strong>. Esc adds what you typed.</>
+    : text.trim() ? (known ? `Game item, ${known.category}.` : 'Not in the game list: it is added as typed.')
+      : 'Suggestions come from the game items as you type.'
+
   return (
-    <form onSubmit={submit} className="inventory-add" aria-label="Add item">
-      <div className="inventory-combo">
-        <label htmlFor={`${id}-name`}>Item</label>
+    <form onSubmit={submit} className="inv-add" aria-label="Add item">
+      <div className="inv-combo">
+        <label htmlFor={ADD_ID}>Item</label>
         <input
-          id={`${id}-name`}
+          id={ADD_ID}
           role="combobox"
           aria-expanded={matches.length > 0}
           aria-controls={`${id}-list`}
           aria-autocomplete="list"
-          aria-activedescendant={active >= 0 && matches[active] ? `${id}-opt-${active}` : undefined}
+          aria-activedescendant={hit ? `${id}-opt-${active}` : undefined}
+          aria-describedby={`${id}-hint`}
           autoComplete="off"
-          placeholder="Start typing, e.g. PowerBloc"
+          placeholder="Type an item, e.g. PowerBloc"
           value={text}
-          onChange={(e) => { setText(e.target.value); setOpen(true); setActive(-1) }}
+          onChange={(e) => { setText(e.target.value); setOpen(true); setActive(0) }}
           onKeyDown={onKey}
           onBlur={() => setOpen(false)}
         />
-        <ul id={`${id}-list`} role="listbox" aria-label="Game items" className="inventory-suggest" hidden={!matches.length}>
+        <ul id={`${id}-list`} role="listbox" aria-label="Game items" className="inv-suggest" hidden={!matches.length}>
           {matches.map((m, i) => (
             <li key={m.name} id={`${id}-opt-${i}`} role="option" aria-selected={i === active}
-              onMouseDown={(e) => { e.preventDefault(); pick(m.name) }}>
-              {m.name} <span className="muted">{m.category}</span>
+              onMouseDown={(e) => { e.preventDefault(); pick(m.name) }} onMouseEnter={() => setActive(i)}>
+              <span className="inv-suggest-name">{m.name}</span> <CatTag category={m.category} />
             </li>
           ))}
         </ul>
-        <span className="inventory-hint muted" aria-live="polite">
-          {text.trim() ? (known ? `Category: ${known.category}` : 'Not in the game list: added as typed') : ' '}
-        </span>
+        <span id={`${id}-hint`} className="inv-hint" aria-live="polite">{hint}</span>
       </div>
-      <label className="inventory-small">Qty<input type="number" min="0" step="1" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
+      <label className="inv-small">Qty<input type="number" min="0" step="1" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
       {trackMoney && <>
-        <label className="inventory-small">Paid each
+        <label className="inv-small">Paid each
           <input type="number" placeholder="optional" min="0" step="any" value={cost} onChange={(e) => setCost(e.target.value)} /></label>
-        <label className="inventory-small">Worth each
+        <label className="inv-small">Worth each
           <input type="number" placeholder="optional" min="0" step="any" value={value} onChange={(e) => setValue(e.target.value)} /></label>
       </>}
-      <button type="submit" className="inventory-primary">Add</button>
-      <label className="inventory-check inventory-wide inventory-money-toggle">
-        <input type="checkbox" checked={trackMoney} onChange={(e) => onMoney(e.target.checked)} />
-        Track money (what you paid and what things are worth)
-      </label>
-      {error && <p role="alert" className="inventory-error inventory-wide">{error}</p>}
+      <button type="submit" className="inv-add-btn">Add</button>
+      {error && <p role="alert" className="inv-error inv-wide">{error}</p>}
     </form>
   )
 }
@@ -145,7 +157,7 @@ function EditCell({ value, label, numeric, list, onSave }: {
   const closing = useRef(false) // the input's blur after Enter/Escape unmounts it must not save again
   if (draft === null) {
     return (
-      <button type="button" className="inventory-cell" aria-label={`${label}: ${value === '' ? 'empty' : value}. Edit`}
+      <button type="button" className="inv-cell" aria-label={`${label}: ${value === '' ? 'empty' : value}. Edit`}
         onClick={() => { closing.current = false; setDraft(String(value)); setError('') }}>
         {value === '' ? <span className="muted">add</span> : numeric ? money(Number(value)) : value}
       </button>
@@ -162,7 +174,7 @@ function EditCell({ value, label, numeric, list, onSave }: {
   }
   return (
     <>
-      <input autoFocus aria-label={label} className="inventory-cell-input" list={list}
+      <input autoFocus aria-label={label} className="inv-cell-input" list={list}
         type={numeric ? 'number' : 'text'} min={numeric ? 0 : undefined} step={numeric ? 'any' : undefined}
         value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={save}
         onKeyDown={(e) => {
@@ -172,7 +184,7 @@ function EditCell({ value, label, numeric, list, onSave }: {
             setDraft(null)
           }
         }} />
-      {error && <span role="alert" className="inventory-error">{error}</span>}
+      {error && <span role="alert" className="inv-error">{error}</span>}
     </>
   )
 }
@@ -180,7 +192,10 @@ function EditCell({ value, label, numeric, list, onSave }: {
 export default function Inventory() {
   const [items, setItems] = useLocalStorage<Item[]>('inventory:items', [])
   const [categories, setCategories] = useLocalStorage<string[]>('inventory:categories', DEFAULT_CATEGORIES)
+  // The player's own limit on how many items they want to hold; the game's real storage sizes aren't sourced.
+  const [limit, setLimit] = useLocalStorage<number | null>('inventory:capacity', null)
   const [query, setQuery] = useState('')
+  const [catFilter, setCatFilter] = useState<string | null>(null)
   const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: 'name', asc: true })
   const [open, setOpen] = useState<string | null>(null)
   const [undo, setUndo] = useState<{ text: string; prev: Item[] } | null>(null)
@@ -195,9 +210,14 @@ export default function Inventory() {
   const allCategories = [...new Set([...categories, ...items.map((it) => it.category).filter(Boolean)])]
   const locations = [...new Set([...DEFAULT_LOCATIONS, ...items.map((it) => it.location).filter(Boolean)])]
   const sortKey = !trackMoney && sort.key === 'unitValue' ? 'name' : sort.key
-  const shown = filterAndSort(items, query, '', sortKey, sort.asc)
+  const groups = byCategory(items)
+  const filter = catFilter !== null && groups.some((g) => g.category === catFilter) ? catFilter : null
+  // filterAndSort treats '' as "any category", so the blank category is filtered here instead
+  const shown = filterAndSort(items, query, filter ?? '', sortKey, sort.asc).filter((it) => filter !== '' || !it.category)
   const all = totals(items)
   const view = totals(shown)
+  const tone = fillTone(all.count, limit)
+  const full = limit ? Math.min(1, all.count / limit) : 1
 
   // Every change goes through here; only adds and deletes offer Undo, anything else drops the old snapshot.
   function commit(next: Item[], undoText?: string) {
@@ -244,143 +264,216 @@ export default function Inventory() {
   }
 
   const sortBy = (key: SortKey) => setSort(sort.key === key ? { key, asc: !sort.asc } : { key, asc: true })
+  const filtered = shown.length !== items.length
 
   return (
     <div className="inventory">
-      <h2>Inventory</h2>
-      <p className="muted inventory-intro">What you own, saved in this browser.</p>
+      <h2 className="visually-hidden">Inventory</h2>
 
-      <AddBox onAdd={add} trackMoney={trackMoney} onMoney={setMoneyChoice} />
+      <section className="win inv-addwin" aria-labelledby="inv-add-title">
+        <div className="win-title"><span id="inv-add-title">Add to storage</span><span className="win-meta">type, then Enter</span></div>
+        <div className="win-body"><AddBox onAdd={add} trackMoney={trackMoney} /></div>
+      </section>
 
-      <p role="status" className="inventory-undo">
-        {undo && <>{undo.text} <button type="button" onClick={() => { setItems(undo.prev); setUndo(null) }}>Undo</button></>}
+      <p role="status" className="inv-undo">
+        {undo && <>{undo.text} <button type="button" className="inv-link" onClick={() => { setItems(undo.prev); setUndo(null) }}>Undo</button></>}
       </p>
 
-      {items.length === 0 ? (
-        <p className="muted inventory-empty">Nothing here yet. Add an item above, or use Load my save at the top of the page.</p>
-      ) : (
-        <>
-          <div className="inventory-row inventory-toolbar">
-            <p className="inventory-summary">
-              <strong>{all.count}</strong> {all.count === 1 ? 'item' : 'items'} in {all.lines} {all.lines === 1 ? 'line' : 'lines'}
-              {trackMoney && <>
-                {' '}· worth <strong>{money(all.value)}</strong> · paid {money(all.cost)} · profit{' '}
-                <span className={all.profit < 0 ? 'inventory-neg' : ''}>{money(all.profit)}</span>
-              </>}
-              {shown.length !== items.length &&
-                <span className="muted"> (showing {shown.length} lines{trackMoney && `, worth ${money(view.value)}`})</span>}
+      <div className="inv-work">
+        <section className="win inv-sum" aria-labelledby="inv-sum-title">
+          <div className="win-title"><span id="inv-sum-title">Storage</span>
+            {tone && <span className={`sticker tone-${tone}${tone !== 'ok' ? ' is-filled' : ''}`}>{tone === 'ok' ? 'Room left' : tone === 'warn' ? 'Filling up' : all.count > limit! ? 'Over limit' : 'Nearly full'}</span>}
+          </div>
+          <div className="win-body">
+            <p className="inv-count">
+              <span className={`big-num inv-tone-${all.count ? tone ?? 'none' : 'zero'}`}>{all.count.toLocaleString()}</span>
+              {limit ? <span className="inv-of">of {limit.toLocaleString()} items</span> : <span className="inv-of">{all.count === 1 ? 'item' : 'items'}</span>}
+              <span className="inv-sub">in {plural(all.lines, 'line')}{limit ? `, ${Math.max(0, limit - all.count).toLocaleString()} space left` : ''}</span>
             </p>
-            <label className="inventory-filter">
-              <span className="inventory-visually-hidden">Filter the list</span>
-              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter…" />
+            <div className={`inv-bar${limit ? ` inv-bar-limit inv-bar-${tone}` : ''}`} aria-hidden="true">
+              <span className="inv-bar-fill" style={{ width: `${full * 100}%` }}>
+                {groups.map((g) => <span key={g.category} style={{ flexGrow: g.count, ...catStyle(g.category) }} className={filter !== null && filter !== g.category ? 'inv-bar-dim' : undefined} />)}
+              </span>
+            </div>
+            <label className="inv-limit">Your space limit
+              <input type="number" min="1" step="1" placeholder='none' value={limit ?? ''}
+                onChange={(e) => { const n = Math.floor(Number(e.target.value)); setLimit(e.target.value && n > 0 ? n : null) }} />
+              <span className="inv-hint">Optional. Set how many items you can hold and the bar turns orange, then red, as it fills.</span>
+            </label>
+
+            {groups.length > 0 && <>
+              <h3 className="inv-h">By category</h3>
+              <ul className="inv-cats" aria-label="Filter by category">
+                {groups.map((g) => (
+                  <li key={g.category}>
+                    <button type="button" aria-pressed={filter === g.category} style={catStyle(g.category)}
+                      onClick={() => setCatFilter(filter === g.category ? null : g.category)}>
+                      <span className={`inv-swatch${g.category ? '' : ' inv-swatch-none'}`} aria-hidden="true" />
+                      <span className="inv-cats-name">{g.category || 'No category'}</span>
+                      <span className="inv-cats-n">{g.count.toLocaleString()}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {filter !== null && <button type="button" className="inv-link" onClick={() => setCatFilter(null)}>Show all categories</button>}
+            </>}
+
+            <h3 className="inv-h">Money</h3>
+            {trackMoney && items.length > 0 && (
+              <dl className="inv-money">
+                <div><dt>Worth</dt><dd className="inv-worth">{money(all.value)}</dd></div>
+                <div><dt>Paid</dt><dd>{money(all.cost)}</dd></div>
+                <div><dt>Profit</dt><dd className={all.profit < 0 ? 'inv-neg' : 'inv-pos'}>{money(all.profit)}</dd></div>
+              </dl>
+            )}
+            <label className="inv-check">
+              <input type="checkbox" checked={trackMoney} onChange={(e) => setMoneyChoice(e.target.checked)} />
+              Track what you paid and what things are worth
             </label>
           </div>
-          <datalist id="inventory-locations">{locations.map((l) => <option key={l} value={l} />)}</datalist>
-          <datalist id="inventory-categories">{allCategories.map((c) => <option key={c} value={c} />)}</datalist>
-          <div className="inventory-scroll">
-            <table className="inventory-table">
-              <caption className="inventory-visually-hidden">
-                Inventory items, sorted by {sortKey} {sort.asc ? 'ascending' : 'descending'}. Click a name for more details.
-              </caption>
-              <thead>
-                <tr>
-                  {cols.map((c) => (
-                    <th key={c.key} scope="col" className={c.numeric ? 'inventory-num' : ''}
-                      aria-sort={sortKey === c.key ? (sort.asc ? 'ascending' : 'descending') : 'none'}>
-                      <button type="button" onClick={() => sortBy(c.key)}>
-                        {c.label}{sortKey === c.key ? (sort.asc ? ' ▲' : ' ▼') : ''}
-                      </button>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((it) => {
-                  const expanded = open === it.id
-                  const profit = it.quantity * (it.unitValue - it.unitCost)
-                  return [
-                    <tr key={it.id} className={expanded ? 'inventory-open' : ''}>
-                      <th scope="row">
-                        <button type="button" className="inventory-expand" aria-expanded={expanded}
-                          aria-controls={`inventory-more-${it.id}`} onClick={() => setOpen(expanded ? null : it.id)}>
-                          <span aria-hidden="true">{expanded ? '▾' : '▸'}</span> {it.name}
-                        </button>
-                      </th>
-                      <td className="inventory-num inventory-qty">
-                        <button type="button" aria-label={`One fewer ${it.name}`} disabled={it.quantity <= 0}
-                          onClick={() => update(it, 'quantity', it.quantity - 1)}>−</button>
-                        <EditCell value={it.quantity} label={`Quantity of ${it.name}`} onSave={(v) => update(it, 'quantity', v)} />
-                        <button type="button" aria-label={`One more ${it.name}`}
-                          onClick={() => update(it, 'quantity', it.quantity + 1)}>+</button>
-                      </td>
-                      {trackMoney && (
-                        <td className="inventory-num">
-                          <EditCell value={it.unitValue || ''} numeric label={`Worth each of ${it.name}`}
-                            onSave={(v) => update(it, 'unitValue', v)} />
-                        </td>
-                      )}
-                      <td>
-                        <EditCell value={it.location} list="inventory-locations" label={`Location of ${it.name}`}
-                          onSave={(v) => update(it, 'location', v)} />
-                      </td>
-                    </tr>,
-                    expanded && (
-                      <tr key={`${it.id}-more`} id={`inventory-more-${it.id}`} className="inventory-details">
-                        <td colSpan={cols.length}>
-                          <dl>
-                            <div><dt>Name</dt><dd><EditCell value={it.name} label="Name" onSave={(v) => update(it, 'name', v)} /></dd></div>
-                            <div><dt>Category</dt><dd><EditCell value={it.category} list="inventory-categories" label={`Category of ${it.name}`}
-                              onSave={(v) => update(it, 'category', v)} /></dd></div>
-                            {trackMoney && <>
-                              <div><dt>Paid each</dt><dd><EditCell value={it.unitCost || ''} numeric label={`Paid each for ${it.name}`}
-                                onSave={(v) => update(it, 'unitCost', v)} /></dd></div>
-                              <div><dt>Profit (all)</dt><dd className={profit < 0 ? 'inventory-neg' : ''}>{money(profit)}</dd></div>
-                            </>}
-                            <div className="inventory-wide"><dt>Notes</dt><dd><EditCell value={it.notes} label={`Notes for ${it.name}`}
-                              onSave={(v) => update(it, 'notes', v)} /></dd></div>
-                          </dl>
-                          <button type="button" className="inventory-delete" onClick={() => remove(it)}>Delete {it.name}</button>
-                        </td>
-                      </tr>
-                    ),
-                  ]
-                })}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
+        </section>
 
-      <details className="inventory-more inventory-io">
+        <section className="win inv-list" aria-labelledby="inv-list-title">
+          <div className="win-title">
+            <span id="inv-list-title">Items</span>
+            {items.length > 0 && <span className="win-meta inv-meta"><b className={`inv-tone-${tone ?? 'none'}`}>{all.count.toLocaleString()}</b>{limit ? ` / ${limit.toLocaleString()}` : ' items'}</span>}
+            {items.length > 0 && (
+              <label className="inv-filter">
+                <span className="visually-hidden">Filter the list</span>
+                <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter…" />
+              </label>
+            )}
+          </div>
+          {items.length === 0 ? (
+            <div className="win-body inv-empty">
+              <p className="inv-empty-head">Storage is empty</p>
+              <p>Type an item in <strong>Add to storage</strong> and press Enter, or press <strong>Load my save</strong> at the
+                top of the page to bring in everything you own in the game.</p>
+              <button type="button" className="primary" onClick={() => document.getElementById(ADD_ID)?.focus()}>Add an item</button>
+            </div>
+          ) : (
+            <>
+              {filtered && (
+                <p className="inv-showing">
+                  Showing {plural(shown.length, 'line')} ({plural(view.count, 'item')}{trackMoney && `, worth ${money(view.value)}`}) of {all.lines}.
+                </p>
+              )}
+              <datalist id="inventory-locations">{locations.map((l) => <option key={l} value={l} />)}</datalist>
+              <datalist id="inventory-categories">{allCategories.map((c) => <option key={c} value={c} />)}</datalist>
+              <div className="inv-scroll">
+                <table className="inv-table">
+                  <caption className="visually-hidden">
+                    Inventory items, sorted by {sortKey} {sort.asc ? 'ascending' : 'descending'}. Open an item for more details.
+                  </caption>
+                  <thead>
+                    <tr>
+                      {cols.map((c) => (
+                        <th key={c.key} scope="col" className={`${c.numeric ? 'inv-num' : ''} inv-col-${c.key}`}
+                          aria-sort={sortKey === c.key ? (sort.asc ? 'ascending' : 'descending') : 'none'}>
+                          <button type="button" onClick={() => sortBy(c.key)}>
+                            {c.label}{sortKey === c.key ? (sort.asc ? ' ▲' : ' ▼') : ''}
+                          </button>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shown.map((it) => {
+                      const expanded = open === it.id
+                      const profit = it.quantity * (it.unitValue - it.unitCost)
+                      return [
+                        <tr key={it.id} className={`inv-row${expanded ? ' inv-open' : ''}${it.quantity === 0 ? ' inv-zero' : ''}`} style={catStyle(it.category)}>
+                          <th scope="row"><span className="inv-namecell">
+                            <button type="button" className="inv-expand" aria-expanded={expanded}
+                              aria-controls={`inventory-more-${it.id}`} onClick={() => setOpen(expanded ? null : it.id)}>
+                              <span className="inv-chev" aria-hidden="true">{expanded ? '▾' : '▸'}</span>
+                              <span className="inv-name">{it.name}</span>
+                            </button>
+                            <CatTag category={it.category} />
+                          </span></th>
+                          <td className="inv-num inv-qty">
+                            <span className="inv-step">
+                              <button type="button" aria-label={`One fewer ${it.name}`} disabled={it.quantity <= 0}
+                                onClick={() => update(it, 'quantity', it.quantity - 1)}>−</button>
+                              <EditCell value={it.quantity} label={`Quantity of ${it.name}`} onSave={(v) => update(it, 'quantity', v)} />
+                              <button type="button" aria-label={`One more ${it.name}`}
+                                onClick={() => update(it, 'quantity', it.quantity + 1)}>+</button>
+                            </span>
+                          </td>
+                          {trackMoney && (
+                            <td className="inv-num">
+                              <EditCell value={it.unitValue || ''} numeric label={`Worth each of ${it.name}`}
+                                onSave={(v) => update(it, 'unitValue', v)} />
+                            </td>
+                          )}
+                          <td className="inv-where">
+                            <EditCell value={it.location} list="inventory-locations" label={`Location of ${it.name}`}
+                              onSave={(v) => update(it, 'location', v)} />
+                          </td>
+                        </tr>,
+                        expanded && (
+                          <tr key={`${it.id}-more`} id={`inventory-more-${it.id}`} className="inv-details" style={catStyle(it.category)}>
+                            <td colSpan={cols.length}>
+                              <dl>
+                                <div><dt>Name</dt><dd><EditCell value={it.name} label="Name" onSave={(v) => update(it, 'name', v)} /></dd></div>
+                                <div><dt>Category</dt><dd><EditCell value={it.category} list="inventory-categories" label={`Category of ${it.name}`}
+                                  onSave={(v) => update(it, 'category', v)} /></dd></div>
+                                <div className="inv-where-more"><dt>Where</dt><dd><EditCell value={it.location} list="inventory-locations"
+                                  label={`Location of ${it.name}`} onSave={(v) => update(it, 'location', v)} /></dd></div>
+                                {trackMoney && <>
+                                  <div><dt>Paid each</dt><dd><EditCell value={it.unitCost || ''} numeric label={`Paid each for ${it.name}`}
+                                    onSave={(v) => update(it, 'unitCost', v)} /></dd></div>
+                                  <div><dt>Profit (all)</dt><dd className={profit < 0 ? 'inv-neg' : 'inv-pos'}>{money(profit)}</dd></div>
+                                </>}
+                                <div className="inv-wide"><dt>Notes</dt><dd><EditCell value={it.notes} label={`Notes for ${it.name}`}
+                                  onSave={(v) => update(it, 'notes', v)} /></dd></div>
+                              </dl>
+                              <button type="button" className="inv-delete" onClick={() => remove(it)}>Delete {it.name}</button>
+                            </td>
+                          </tr>
+                        ),
+                      ]
+                    })}
+                  </tbody>
+                </table>
+                {shown.length === 0 && <p className="inv-showing">Nothing matches. Clear the filter to see everything.</p>}
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+
+      <details className="inv-more">
         <summary>Import / export</summary>
-        <div className="inventory-row">
+        <div className="inv-flex">
           <button type="button" disabled={!items.length} onClick={() => download('inventory.json', toJson(items), 'application/json')}>Export JSON</button>
           <button type="button" disabled={!items.length} onClick={() => download('inventory.csv', toCsv(items), 'text/csv')}>Export CSV</button>
-          <label>Import file (.json or .csv)
+          <label className="inv-file">Import file (.json or .csv)
             <input type="file" accept=".json,.csv,application/json,text/csv"
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f) }} />
           </label>
-          <label className="inventory-check">
+          <label className="inv-check">
             <input type="checkbox" checked={replaceOnImport} onChange={(e) => setReplaceOnImport(e.target.checked)} />
             Replace my list (otherwise add to it)
           </label>
         </div>
         <p className="muted">CSV columns: name, category, quantity, unitCost, unitValue, location, notes. Only name and quantity are required. A file with any bad row is rejected whole and your list is left untouched.</p>
-        {importMsg && <p role="status" className={importMsg.ok ? '' : 'inventory-error'}>{importMsg.text}</p>}
+        {importMsg && <p role="status" className={importMsg.ok ? '' : 'inv-error'}>{importMsg.text}</p>}
       </details>
 
-      <details className="inventory-more inventory-categories">
+      <details className="inv-more">
         <summary>Edit categories</summary>
         <p className="muted">Suggested when you edit an item's category. Game items fill their own category automatically. Removing one does not change items that use it.</p>
-        <ul className="inventory-chips">
+        <ul className="inv-chips">
           {categories.map((c) => (
-            <li key={c}>
+            <li key={c} style={catStyle(c)}>
+              <span className="inv-swatch" aria-hidden="true" />
               {c}
               <button type="button" aria-label={`Remove category ${c}`} onClick={() => setCategories(categories.filter((x) => x !== c))}>×</button>
             </li>
           ))}
         </ul>
-        <form onSubmit={addCategory} className="inventory-row">
+        <form onSubmit={addCategory} className="inv-flex">
           <label>New category<input value={newCategory} onChange={(e) => setNewCategory(e.target.value)} /></label>
           <button type="submit">Add category</button>
           <button type="button" onClick={() => setCategories(DEFAULT_CATEGORIES)}>Reset to defaults</button>
