@@ -36,7 +36,6 @@ const Icon = ({ d }: { d: string }) => (
 )
 const X = 'M4 4l8 8M12 4l-8 8'
 const PENCIL = 'M10.5 2.5l3 3L6 13H3v-3z'
-const CHEVRON = 'M6 3.5l4.5 4.5L6 12.5'
 
 export default function Energy() {
   const [machines, setMachines] = useLocalStorage<Machine[]>('energy:machines', [])
@@ -175,7 +174,7 @@ export default function Energy() {
           {empty ? (
             <div className="energy-go">
               {bayItems
-                ? <button type="button" className="primary" onClick={fillFromBay} aria-describedby="energy-bay-help">Use my Machine Bay</button>
+                ? <button type="button" className="primary" onClick={fillFromBay} aria-describedby="energy-bay-help">Use my bay</button>
                 : <a className="primary" href="#bay" aria-describedby="energy-bay-help">Lay out my Machine Bay</a>}
               <small id="energy-bay-help">
                 {bayItems ? bayHelp : 'Your bay fills this in for you: every powered machine and the kJ its PowerBlocs give.'}
@@ -184,14 +183,14 @@ export default function Energy() {
             </div>
           ) : needsDraw && (
             <div className="energy-go">
-              <button type="button" className="primary" onClick={() => setDraw(needsDraw)}>Set draw for {needsDraw.name}</button>
+              <button type="button" className="primary" onClick={() => setDraw(needsDraw)}>Set power use for {needsDraw.name}</button>
             </div>
           )}
         </div>
       </section>
 
       <div className="energy-grid">
-        <section className="win energy-monitor" aria-labelledby="energy-machines">
+        <section className={`win energy-monitor${empty ? ' is-empty' : ''}`} aria-labelledby="energy-machines">
           <h3 className="win-title" id="energy-machines">
             <span>Power monitor</span>
             {!empty && <span className="win-meta">{machines.length} {plural(machines.length, 'machine')}, worst first</span>}
@@ -207,7 +206,7 @@ export default function Energy() {
               <div className="energy-tools">
                 {addSelect}
                 {bayItems && <>
-                  <button type="button" onClick={fillFromBay} aria-describedby="energy-bay-help">Update from my bay</button>
+                  <button type="button" onClick={fillFromBay} aria-describedby="energy-bay-help">Use my bay again</button>
                   <span id="energy-bay-help" className="visually-hidden">{bayHelp}</span>
                 </>}
                 <button type="button" aria-pressed={editAll} onClick={toggleAll}>Edit all numbers</button>
@@ -243,8 +242,8 @@ export default function Energy() {
                           {/* soon and ok rows: the figure and pips already say it */}
                           <span className={sev === 'soon' || sev === 'ok' ? 'visually-hidden' : STICKER[sev]}>{label(s)}</span>
                           {m.draw === null && !open && (
-                            <button type="button" className="energy-setdraw" onClick={() => setDraw(m)} aria-label={`Set draw for ${m.name}`}>
-                              Set draw
+                            <button type="button" className="energy-setdraw" onClick={() => setDraw(m)} aria-label={`Set power use for ${m.name}`}>
+                              Set power use
                             </button>
                           )}
                         </div>
@@ -396,9 +395,9 @@ export default function Energy() {
         </section>
       )}
 
-      <details className="win energy-how">
-        <summary className="win-title"><Icon d={CHEVRON} />How this works / sources</summary>
-        <div className="win-body">
+      <details className="disclosure energy-how">
+        <summary>How this works / sources</summary>
+        <div>
           <p className="energy-sources">
             Batteries start full at {DEFAULT_CELL} kJ (a basic Energy Cell). The big figure on each machine is how many
             nights until its battery is empty; the pips show its charge, with the faded ones used up tonight. Each

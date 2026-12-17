@@ -8,11 +8,6 @@
   color: var(--muted);
 }
 
-.ref-intro {
-  margin: 0 0 12px;
-  color: var(--muted);
-}
-
 /* finder: stays at the top while the catalogue scrolls under it */
 .ref-finder {
   position: sticky;
@@ -39,7 +34,7 @@
   border-color: var(--accent);
 }
 
-/* chips: tinted with their colour when off, filled with dark ink when on, dimmed when the search leaves none */
+/* chips: the shared .chip (global selected state), dimmed when the search leaves none */
 .ref-chips {
   position: relative;
   display: flex;
@@ -48,37 +43,12 @@
 }
 
 .ref .ref-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 11px;
-  border: 1.5px solid color-mix(in srgb, var(--cat) 75%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--cat) 16%, var(--surface));
-  color: var(--text);
-  font-size: 0.875rem;
   white-space: nowrap;
-}
-
-.ref .ref-chip:hover {
-  border-color: var(--cat);
-  background: color-mix(in srgb, var(--cat) 28%, var(--surface));
-}
-
-.ref .ref-chip.is-neutral {
-  --cat: var(--muted);
-  background: var(--surface);
-}
-
-.ref .ref-chip[aria-pressed='true'] {
-  background: var(--cat);
-  border-color: var(--cat);
-  color: var(--ink);
 }
 
 /* dimmed by colour, not opacity, so the label keeps its contrast */
 .ref .ref-chip.is-empty:not([aria-pressed='true']) {
-  border-color: color-mix(in srgb, var(--cat) 30%, var(--surface));
+  border-color: color-mix(in srgb, var(--chip, var(--control)) 30%, var(--surface));
   background: var(--surface);
   color: var(--muted);
 }
@@ -376,10 +346,6 @@
 
 .ref-foot a:hover {
   color: var(--link);
-}
-
-.ref-about {
-  margin-top: 28px;
 }
 
 @media (max-width: 640px) {

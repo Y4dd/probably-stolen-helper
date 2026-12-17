@@ -136,12 +136,16 @@ export default function Modules() {
 
   return (
     <div className="mod">
-      <h2>Modules</h2>
-      <p className="mod-intro">Pick a machine and add the modules you own. You get the best way to lay them out, and what each upgrade still needs.</p>
+      <h2 className="visually-hidden">Modules</h2>
+      <p className="page-lead">
+        {view === 'shop'
+          ? 'Rank your machines and give each a goal. One plan then shares all your modules, spares included, across the shop.'
+          : 'Pick a machine and add the modules you own. You get the best way to lay them out, and what each upgrade still needs.'}
+      </p>
 
       <div className="mod-seg mod-view" role="group" aria-label="View">
-        <button type="button" aria-pressed={view === 'one'} onClick={() => setView('one')}>One machine</button>
-        <button type="button" aria-pressed={view === 'shop'} onClick={() => setView('shop')}>Whole shop</button>
+        <button type="button" className="chip" aria-pressed={view === 'one'} onClick={() => setView('one')}>One machine</button>
+        <button type="button" className="chip" aria-pressed={view === 'shop'} onClick={() => setView('shop')}>Whole shop</button>
       </div>
       {view === 'shop' ? (
         <section className="win" aria-labelledby="shop-h">
@@ -151,7 +155,7 @@ export default function Modules() {
       ) : (<>
       <nav className="mod-machines" aria-label="Machine">
         {MACHINES.map((x) => (
-          <button key={x.id} type="button" className="mod-machine" aria-pressed={x.id === m.id} style={swatch(x.name)} onClick={() => setMachineId(x.id)}>
+          <button key={x.id} type="button" className="chip mod-machine" aria-pressed={x.id === m.id} style={swatch(x.name)} onClick={() => setMachineId(x.id)}>
             {x.name}
           </button>
         ))}
@@ -247,7 +251,7 @@ export default function Modules() {
                               <span>Shape</span>
                               <div className="mod-shapes" role="group" aria-label="Shape">
                                 {FOOTPRINTS.map((f) => (
-                                  <button key={f.id} type="button" aria-pressed={fp === f.id} aria-label={f.name} title={f.name} onClick={() => edit(s.id, { cells: f.cells, shape: strengthFor(s.kind, f.cells.length) })}>
+                                  <button key={f.id} type="button" style={{ '--chip': color } as CSSProperties} aria-pressed={fp === f.id} aria-label={f.name} title={f.name} onClick={() => edit(s.id, { cells: f.cells, shape: strengthFor(s.kind, f.cells.length) })}>
                                     <Mini cells={f.cells} color={fp === f.id ? 'var(--ink)' : color} />
                                   </button>
                                 ))}
@@ -259,7 +263,7 @@ export default function Modules() {
                               <span>Strength</span>
                               <div className="mod-seg" role="group" aria-label="Strength">
                                 {SHAPES.map((x) => (
-                                  <button key={x.id} type="button" aria-pressed={s.shape === x.id} title={x.text} onClick={() => edit(s.id, { shape: x.id })}>
+                                  <button key={x.id} type="button" className="chip" aria-pressed={s.shape === x.id} title={x.text} onClick={() => edit(s.id, { shape: x.id })}>
                                     {Math.round(x.mult * 100)}%
                                   </button>
                                 ))}
@@ -272,7 +276,7 @@ export default function Modules() {
                               {TRAITS.filter((t) => (t.id === 'support-node') === node).map((t) => {
                                 const on = s.traits.includes(t.id)
                                 return (
-                                  <button key={t.id} type="button" aria-pressed={on} title={t.text} disabled={!on && s.traits.length >= 2} onClick={() => toggleTrait(s, t.id)}>
+                                  <button key={t.id} type="button" className="chip" aria-pressed={on} title={t.text} disabled={!on && s.traits.length >= 2} onClick={() => toggleTrait(s, t.id)}>
                                     {t.name}
                                   </button>
                                 )
@@ -300,7 +304,7 @@ export default function Modules() {
             <div className="mod-goal" role="group" aria-label="Make the most of">
               <span>Make the most of</span>
               {KEYS.filter((k) => m.weight[k] > 0).map((k) => (
-                <button key={k} type="button" aria-pressed={goal === k} onClick={() => setGoals({ ...goals, [m.id]: k })} style={{ '--c': TYPE_COLOR[k] } as CSSProperties}>
+                <button key={k} type="button" className="chip" aria-pressed={goal === k} onClick={() => setGoals({ ...goals, [m.id]: k })} style={{ '--chip': TYPE_COLOR[k], '--chip-ink': 'var(--ink)' } as CSSProperties}>
                   {STAT[k]}
                 </button>
               ))}
@@ -309,7 +313,7 @@ export default function Modules() {
               <div className="mod-seg" role="group" aria-label="Bay size">
                 <span>Bay size</span>
                 {([1, 2, 3] as const).map((st) => (
-                  <button key={st} type="button" aria-pressed={stage === st} onClick={() => setStage(st)}>
+                  <button key={st} type="button" className="chip" aria-pressed={stage === st} onClick={() => setStage(st)}>
                     {[26, 31, 35][st - 1]} cells
                   </button>
                 ))}
@@ -398,14 +402,9 @@ export default function Modules() {
       </section>
       </>)}
 
-      <details className="win mod-guide">
-        <summary className="win-title">
-          <span>Module guide: stats, where to buy, traits</span>
-          <svg className="mod-caret" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-            <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </summary>
-        <div className="win-body">
+      <details className="disclosure">
+        <summary>Module guide: stats, where to buy, traits</summary>
+        <div>
           <div className="mod-table-wrap">
             <table className="mod-table">
               <thead>

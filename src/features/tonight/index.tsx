@@ -41,7 +41,7 @@ function Card({ title, href, tone, figure, unit, children }: {
 }) {
   const id = useId()
   return (
-    <section className={`win tonight-card tone-${tone}${figure === undefined ? ' is-empty' : ''}`} aria-labelledby={id}>
+    <section className={`win tonight-card tone-${tone}`} aria-labelledby={id}>
       <h3 className="win-title" id={id}><a href={href}>{title}</a></h3>
       <div className="win-body">
         {figure !== undefined && (
@@ -68,7 +68,7 @@ export default function Tonight() {
   // The save already filled the bay, so the fallback step is to pull power from it (Energy's first button does that).
   const fromBay = h.next?.label === 'Add your machines' && !!t.bay && !t.bay.example
   const title = fromBay ? 'No warnings yet. Check power from your bay to be sure.' : h.title
-  const next = fromBay ? { label: 'Check power from my bay', href: '#energy' } : h.next
+  const next = fromBay ? { label: 'Check power', href: '#energy' } : h.next
   const spareList = read('modules:spares')
   const spares = Array.isArray(spareList) ? spareList.reduce((n: number, p) => n + (typeof p?.count === 'number' ? p.count : 1), 0) : 0
   const b = t.battery
@@ -76,6 +76,9 @@ export default function Tonight() {
   // when the verdict already names the riskiest battery, the Power card shows the other facts
   const aboutBatteries = !!b && !t.generator?.tonight && (b.kind === 'tonight' || b.kind === 'soon')
   const batTone: Tone = !b || noDraw ? 'info' : b.kind === 'tonight' ? 'danger' : b.kind === 'soon' ? 'warn' : 'ok'
+  // the verdict button already goes to Energy, so the Power card doesn't repeat it
+  const powerStep = next?.href !== '#energy' && <Step href="#energy">{noDraw ? 'Set power use' : 'Check power'}</Step>
+  const status = (text: string) => <p className="tonight-status">{text}</p>
 
   const gen = t.generator && (
     <dl className="tonight-facts">
@@ -90,15 +93,13 @@ export default function Tonight() {
   const cards: { key: string; node: ReactNode }[] = [
     !b ? {
       key: 'power',
-      node: next?.href === '#energy'
-        ? <Card title="Power" href="#energy" tone="info"><p className="tonight-status">Not checked yet</p>{gen}<Step href="#energy">Check power</Step></Card>
-        : <Card title="Power" href="#energy" tone="info"><Step href="#energy">Add your machines</Step>{gen}</Card>,
+      node: <Card title="Power" href="#energy" tone="info">{status('Not checked yet')}{gen}{powerStep}</Card>,
     } : noDraw ? {
       key: 'power',
       node: (
         <Card title="Power" href="#energy" tone={t.generator?.tonight ? 'danger' : 'info'} figure="?" unit="draw not set">
           {gen}
-          <Step href="#energy">Set how much power they use</Step>
+          {powerStep}
         </Card>
       ),
     } : aboutBatteries && t.risk ? {
@@ -112,7 +113,7 @@ export default function Tonight() {
             </dl>
           )}
           {gen}
-          <Step href="#energy">See your batteries</Step>
+          {powerStep}
         </Card>
       ),
     } : {
@@ -130,14 +131,14 @@ export default function Tonight() {
           }
         >
           {gen}
-          {(b.urgent || t.generator?.tonight) && <Step href="#energy">Open Energy</Step>}
+          {powerStep}
         </Card>
       ),
     },
 
     t.buy === null ? {
       key: 'buy',
-      node: <Card title="To buy" href="#chemicals" tone="info"><Step href="#chemicals">Pick what to cook</Step></Card>,
+      node: <Card title="To buy" href="#chemicals" tone="info">{status('Nothing picked yet')}<Step href="#chemicals">Pick what to make</Step></Card>,
     } : top.length === 0 ? {
       key: 'buy',
       node: <Card title="To buy" href="#chemicals" tone="ok" figure={0} unit="to buy: you have everything your plan needs" />,
@@ -155,7 +156,7 @@ export default function Tonight() {
 
     !t.bay ? {
       key: 'bay',
-      node: <Card title="Machine Bay" href="#bay" tone="info"><Step href="#bay">Lay out your bay</Step></Card>,
+      node: <Card title="Machine Bay" href="#bay" tone="info">{status('Not laid out yet')}<Step href="#bay">Lay out your bay</Step></Card>,
     } : t.bay.example ? {
       key: 'bay',
       node: (
@@ -195,7 +196,7 @@ export default function Tonight() {
       ),
     } : {
       key: 'inv',
-      node: <Card title="Inventory" href="#inventory" tone="info"><Step href="#inventory">Add items</Step></Card>,
+      node: <Card title="Inventory" href="#inventory" tone="info">{status('Nothing added yet')}<Step href="#inventory">Add items</Step></Card>,
     },
   ]
 
@@ -208,7 +209,7 @@ export default function Tonight() {
     ),
   } : {
     key: 'modules',
-    node: <Card title="Modules" href="#modules" tone="info"><Step href="#modules">Plan your modules</Step></Card>,
+    node: <Card title="Modules" href="#modules" tone="info">{status('No spare modules')}<Step href="#modules">Plan your modules</Step></Card>,
   })
 
   return (

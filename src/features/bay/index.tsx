@@ -295,7 +295,8 @@ export default function BayEditor() {
         </div>
       )}
 
-      <section className="bay-win bay-bench" aria-label="Bay controls and parts">
+      <section className="bay-win bay-bench" aria-labelledby="bay-parts-title">
+        <div className="bay-wt"><span id="bay-parts-title">Parts</span></div>
         <div className="bay-wb bay-top">
           <label>
             <span className="visually-hidden">Bay size</span>
@@ -327,7 +328,7 @@ export default function BayEditor() {
           </label>
           <span className="bay-top-end">
             {undo && !locked && <button type="button" onClick={() => { setRaw(undo); setUndo(null); setHint('Undone.'); setSelected(null) }}>Undo</button>}
-            <label className="bay-longer">
+            <label className="bay-longer bay-check">
               <input type="checkbox" checked={effort === 'thorough'} disabled={locked} onChange={(e) => setEffort(e.target.checked ? 'thorough' : 'normal')} /> Search longer
             </label>
             {progress ? (
@@ -416,7 +417,7 @@ export default function BayEditor() {
               <div className="bay-selpanel" role="group" aria-label={`Selected: ${sel.name}`}>
                 <span><strong>{sel.name}</strong> <span className="bay-dim">{sel.w} x {sel.h}{shownCharged.get(sel.uid) ? `, +${shownCharged.get(sel.uid)! * 2} kJ` : ''}</span></span>
                 {sel.kind !== 'bloc' && sel.catalogId !== 'energy-cell' && (
-                  <label>
+                  <label className="bay-check">
                     <input type="checkbox" checked={sel.kind === 'target'} onChange={(e) => save({ ...bay, items: bay.items.map((o) => (o.uid === sel.uid ? { ...o, kind: e.target.checked ? 'target' : 'other' } : o)) })} />{' '}
                     Has an energy cell
                   </label>
@@ -444,7 +445,15 @@ export default function BayEditor() {
           <div className="bay-wt"><span id="bay-res-title">{proposal ? 'Proposed layout' : 'Where your kJ comes from'}</span></div>
           <div className="bay-wb">
             <p className="bay-res-total"><strong>{res.kj}</strong> kJ per night{res.charged.length > 0 && <> from {res.charged.length} charged item{res.charged.length > 1 ? 's' : ''}</>}</p>
-            {(() => { const f = fedKj(shown); return f.need > 0 && <p className="bay-dim">Machines get <b>{f.fed}</b> of the {f.need} kJ they draw a night. Auto-arrange feeds them first.</p> })()}
+            {(() => {
+              const f = fedKj(shown), short = f.need - f.fed
+              return f.need > 0 && (
+                <p className={`bay-fed ${short > 0 ? 'tone-warn' : 'tone-ok'}`}>
+                  <span className={`sticker ${short > 0 ? 'tone-warn' : 'tone-ok'}`}>{short > 0 ? `Short ${short} kJ` : 'All fed'}</span>{' '}
+                  Machines get <b>{f.fed}</b> of the {f.need} kJ they draw a night.{short > 0 && <span className="bay-dim"> Auto-arrange feeds them first.</span>}
+                </p>
+              )
+            })()}
             {res.charged.length > 0 && (
               <div className="bay-res-bar" aria-hidden="true">
                 {res.charged.map((r) => <span key={r.item.uid} style={{ flexGrow: r.kj, '--part': partColor(r.item.catalogId) } as CSSProperties} className={selected === r.item.uid || hover === r.item.uid ? 'on' : ''} />)}
@@ -514,7 +523,7 @@ export default function BayEditor() {
         </section>
       </div>
 
-      <details className="bay-more">
+      <details className="disclosure">
         <summary>Custom item</summary>
         <form
           onSubmit={(e) => {
@@ -532,13 +541,13 @@ export default function BayEditor() {
             <label>Name <input value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} placeholder="Custom item" /></label>
             <label>Width <input type="number" min={1} max={MAX_SIZE} value={custom.w} onChange={(e) => setCustom({ ...custom, w: Number(e.target.value) })} /></label>
             <label>Height <input type="number" min={1} max={MAX_SIZE} value={custom.h} onChange={(e) => setCustom({ ...custom, h: Number(e.target.value) })} /></label>
-            <label><input type="checkbox" checked={custom.chargeable} onChange={(e) => setCustom({ ...custom, chargeable: e.target.checked })} /> Chargeable</label>
+            <label className="bay-check"><input type="checkbox" checked={custom.chargeable} onChange={(e) => setCustom({ ...custom, chargeable: e.target.checked })} /> Chargeable</label>
             <button type="submit">Add to bay</button>
           </fieldset>
         </form>
       </details>
 
-      <details className="bay-more">
+      <details className="disclosure">
         <summary>Reset / example</summary>
         <fieldset disabled={locked}>
           <legend>Start over</legend>
@@ -547,7 +556,7 @@ export default function BayEditor() {
         </fieldset>
       </details>
 
-      <details className="bay-more bay-help">
+      <details className="disclosure">
         <summary>How this works</summary>
         <p>
           Each PowerBloc gives 2 kJ a night to every chargeable item touching its sides (corners don&apos;t count).{' '}

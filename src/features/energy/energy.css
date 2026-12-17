@@ -48,13 +48,24 @@
 .energy-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
 .energy .energy-add { width: 17rem; max-width: 100%; color: var(--text); border-color: var(--control); background: var(--surface-2); }
 .energy input, .energy select { max-width: 100%; box-sizing: border-box; }
-/* pressed = selection grey; teal stays for the one primary action */
-.energy button[aria-pressed='true'] { background: var(--select); border-color: var(--select); color: #fff; }
 .energy-undo { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--muted); font-size: 0.85rem; }
 
-/* empty state: push the bay */
-.energy-start { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 18px 16px; }
-.energy-start-lead { margin: 0; font-weight: 600; }
+/* empty state: the monitor fills the row beside the generator, with a dashed slot where machines will go */
+.energy-monitor.is-empty { align-self: stretch; display: flex; flex-direction: column; }
+.energy-start {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px;
+  padding: 24px 16px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  text-align: center;
+}
+.energy-start-lead { margin: 0; font-weight: 700; }
 
 /* machine rows */
 .energy-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -180,11 +191,8 @@ th .energy-swatch { margin-right: 6px; }
 .energy-sim .is-empty { color: var(--danger); font-weight: 700; }
 
 .energy-more summary { padding: 4px 0; }
-.energy-how summary.win-title { color: var(--text); list-style: none; justify-content: flex-start; }
-.energy-how summary.win-title::-webkit-details-marker { display: none; }
-.energy-how summary svg { flex: none; transition: transform 0.15s ease-out; }
-.energy-how[open] summary svg { transform: rotate(90deg); }
-@media (prefers-reduced-motion: reduce) { .energy-how summary svg { transition: none; } }
+/* the page's flex gap already spaces it */
+.energy > .disclosure { margin-top: 0; }
 .energy-how h4 { margin: 12px 0 4px; }
 .energy a:not(.primary) { color: var(--link); }
 

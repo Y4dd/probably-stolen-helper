@@ -2,7 +2,6 @@
    Recipe colours (--c) tie a recipe to its ingredients; state colours say buy (orange), make (teal), have (green). */
 .chemicals { --c: var(--control); }
 .chemicals :where(li) { max-width: none; }
-.chem-lead { margin: 0 0 16px; }
 .chem-fine { color: var(--muted); font-size: 0.85rem; line-height: 1.35; }
 .chem-c-warn { color: var(--warn); }
 .chem-c-info { color: var(--info); }
@@ -12,7 +11,6 @@
 .chem-work { display: grid; gap: 16px; align-items: start; }
 @media (min-width: 900px) {
   .chem-work { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .chem-lead-jump { display: none; }
 }
 .chem-wide { margin-top: 16px; }
 
@@ -279,9 +277,7 @@
   .chemicals .chem-stepper input, .chemicals .chem-item-have input { min-height: 44px; box-sizing: border-box; }
 }
 
-/* advanced: recipes and sources */
-.chem-more { margin-top: 16px; }
-.chem-more + .chem-more { margin-top: 8px; }
+/* advanced: recipes and sources (in the footer disclosures) */
 .chem-edit-list li {
   display: flex;
   flex-wrap: wrap;

@@ -153,10 +153,6 @@
   padding: 10px 12px 12px;
 }
 
-.tonight-card.is-empty .win-body {
-  padding: 6px 12px;
-}
-
 .tonight-fig {
   display: flex;
   align-items: baseline;
@@ -184,7 +180,7 @@
   margin: 0;
 }
 
-/* the bay's name under its figure, and a plain status where there is nothing to count yet */
+/* the bay's name under its figure */
 .tonight-card .tonight-fine {
   margin: -4px 0 6px;
   font-size: 0.85rem;
@@ -192,10 +188,8 @@
   overflow-wrap: anywhere;
 }
 
+/* a plain status where there is nothing to count yet */
 .tonight-status {
-  display: flex;
-  align-items: center;
-  min-height: 32px;
   color: var(--muted);
 }
 
@@ -218,10 +212,6 @@
   align-self: flex-start;
   margin-top: auto;
   padding-top: 6px;
-}
-
-.tonight-card.is-empty .tonight-step {
-  padding-top: 0;
 }
 
 .tonight-arrow {

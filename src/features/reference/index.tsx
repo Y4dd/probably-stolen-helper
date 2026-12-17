@@ -300,8 +300,8 @@ function Chip({
   return (
     <button
       type="button"
-      className={`ref-chip${cat ? '' : ' is-neutral'}${n ? '' : ' is-empty'}`}
-      style={cat ? colorStyle(CATEGORY_COLOR[cat]) : undefined}
+      className={`chip ref-chip${n ? '' : ' is-empty'}`}
+      style={cat ? ({ '--chip': CATEGORY_COLOR[cat], '--chip-ink': 'var(--ink)' } as CSSProperties) : undefined}
       aria-pressed={pressed}
       onClick={() => onChange(value)}
     >
@@ -410,8 +410,8 @@ export default function Reference() {
 
   return (
     <div className="ref">
-      <h2>Reference</h2>
-      <p className="ref-intro">Machines, items, vendors and salvage from community guides, every value with its source.</p>
+      <h2 className="visually-hidden">Reference</h2>
+      <p className="page-lead">Machines, items, vendors and salvage from community guides, every value with its source.</p>
 
       <section className="win ref-finder" aria-label="Search and filter">
         <div className="win-body">
@@ -516,11 +516,11 @@ export default function Reference() {
         ))
       )}
 
-      <details className="ref-about">
+      <details className="disclosure">
         <summary>How this works / sources</summary>
         <p className="ref-muted">
           Collected from community guides. Footprints are inventory cells (width × height); power is kJ per night unless
-          stated. Machines you can place in the Machine Bay keep their Bay colour here. Values change between patches:
+          stated; prices are in Credits, as the guides give them. Machines you can place in the Machine Bay keep their Bay colour here. Values change between patches:
           anything marked unverified has sources that disagree. Open an entry's notes to see why, or correct a value for
           yourself (saved in this browser).
         </p>

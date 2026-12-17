@@ -58,6 +58,12 @@ function download(name: string, text: string, type: string) {
   URL.revokeObjectURL(url)
 }
 
+// a coloured filter chip: fills with its category colour and Ink text when pressed (shared .chip)
+const chipStyle = (category: string) => {
+  const c = categoryColor(category)
+  return c ? ({ '--chip': c, '--chip-ink': 'var(--ink)' } as CSSProperties) : undefined
+}
+
 const catStyle = (category: string) => {
   const c = categoryColor(category)
   return c ? ({ '--cat': c } as CSSProperties) : undefined
@@ -76,9 +82,10 @@ function Money({ n, signed }: { n: number; signed?: boolean }) {
 }
 
 // The one primary action: type a game item, press Enter. See enterPick for which suggestion Enter takes.
-function AddBox({ onAdd, trackMoney }: {
+function AddBox({ onAdd, trackMoney, onTrackMoney }: {
   onAdd: (raw: Record<string, string>) => string | null
   trackMoney: boolean
+  onTrackMoney: () => void
 }) {
   const id = useId()
   const [text, setText] = useState('')
@@ -167,6 +174,7 @@ function AddBox({ onAdd, trackMoney }: {
           <input type="number" placeholder="optional" min="0" step="any" value={value} onChange={(e) => setValue(e.target.value)} /></label>
       </>}
       <button type="submit" className="inv-add-btn">Add</button>
+      {!trackMoney && <button type="button" className="inv-link inv-wide inv-addprice" onClick={onTrackMoney}>Add what you paid and what it's worth</button>}
       {error && <p role="alert" className="inv-error inv-wide">{error}</p>}
     </form>
   )
@@ -275,6 +283,7 @@ export default function Inventory() {
   const tone = fillTone(all.count, limit)
   const full = limit ? Math.min(1, all.count / limit) : 1
   const toneClass = tone ? `tone-${tone} inv-toned` : ''
+  const toneSticker = tone && <span className={`sticker tone-${tone}${tone !== 'ok' ? ' is-filled' : ''}`}>{tone === 'ok' ? 'Room left' : tone === 'warn' ? 'Filling up' : all.count > limit! ? 'Over limit' : 'Nearly full'}</span>
 
   // Every change goes through here; only adds and deletes offer Undo, anything else drops the old snapshot.
   function commit(next: Item[], undoText?: string) {
@@ -343,13 +352,13 @@ export default function Inventory() {
 
       <section className="win is-open inv-addwin" aria-labelledby="inv-add-title">
         <div className="win-title"><span id="inv-add-title">Add to storage</span><span className="win-meta">type, then Enter</span></div>
-        <div className="win-body"><AddBox onAdd={add} trackMoney={trackMoney} /></div>
+        <div className="win-body"><AddBox onAdd={add} trackMoney={trackMoney} onTrackMoney={() => setMoneyChoice(true)} /></div>
       </section>
 
       <div className="inv-work">
         <section className={`win inv-sum${items.length ? '' : ' inv-sum-empty'}`} aria-labelledby="inv-sum-title">
           <div className="win-title"><span id="inv-sum-title">Storage</span>
-            {tone && <span className={`sticker tone-${tone}${tone !== 'ok' ? ' is-filled' : ''}`}>{tone === 'ok' ? 'Room left' : tone === 'warn' ? 'Filling up' : all.count > limit! ? 'Over limit' : 'Nearly full'}</span>}
+            {toneSticker}
           </div>
           <div className="win-body">
             {items.length > 0 && <>
@@ -410,15 +419,20 @@ export default function Inventory() {
           ) : (
             <>
               {groups.length > 1 && (
-                <div className="inv-chiprow" role="group" aria-label="Show category">
-                  <button type="button" className="inv-chip inv-chip-all" aria-pressed={filter === null} onClick={() => setCatFilter(null)}>All <span className="inv-chip-n">{all.count.toLocaleString()}</span></button>
+                <div className="inv-chiprow scroll-row" role="group" aria-label="Show category">
+                  <button type="button" className="chip" aria-pressed={filter === null} onClick={() => setCatFilter(null)}>All <span className="inv-chip-n">{all.count.toLocaleString()}</span></button>
                   {groups.map((g) => (
-                    <button key={g.category} type="button" className={`inv-chip${g.category ? '' : ' inv-chip-none'}`} style={catStyle(g.category)}
+                    <button key={g.category} type="button" className="chip" style={chipStyle(g.category)}
                       aria-pressed={filter === g.category} onClick={() => setCatFilter(filter === g.category ? null : g.category)}>
                       {g.category || 'No category'} <span className="inv-chip-n">{g.count.toLocaleString()}</span>
                     </button>
                   ))}
                 </div>
+              )}
+              {!filtered && (
+                <p className="inv-sumline">
+                  <b className={toneClass}>{all.count.toLocaleString()}</b> {limit ? `of ${limit.toLocaleString()} items` : all.count === 1 ? 'item' : 'items'}, {plural(all.lines, 'different item')}{hasWorth && <>, worth {money(all.value)}</>} {toneSticker}
+                </p>
               )}
               {hasWhere && (
                 <div className="inv-viewrow">
@@ -549,7 +563,7 @@ export default function Inventory() {
         </section>
       </div>
 
-      <details className="inv-more">
+      <details className="disclosure">
         <summary>Import / export</summary>
         <div className="inv-flex">
           <button type="button" disabled={!items.length} onClick={() => download('inventory.json', toJson(items), 'application/json')}>Export JSON</button>
@@ -567,7 +581,7 @@ export default function Inventory() {
         {importMsg && <p role="status" className={importMsg.ok ? '' : 'inv-error'}>{importMsg.text}</p>}
       </details>
 
-      <details className="inv-more">
+      <details className="disclosure">
         <summary>Edit categories</summary>
         <p className="muted">Suggested when you edit an item's category. Game items fill their own category automatically. Removing one does not change items that use it.</p>
         <ul className="inv-chips">

@@ -160,15 +160,14 @@ export default function Chemicals() {
 
   return (
     <div className="chemicals">
-      <h2>Chemicals</h2>
-      <p className="muted chem-lead">
-        Pick what to make. You get what to buy, what to make yourself, and the steps.
-        {/* wide screens already show the alcohol card beside the list, so CSS hides this jump there */}
-        {make.length === 0 && <span className="chem-lead-jump">{' '}Already have mush?{' '}
+      <h2 className="visually-hidden">Chemicals</h2>
+      <p className="page-lead">
+        Pick what to make for a shopping list and the steps
+        {make.length === 0 && <>, or{' '}
           <button type="button" className="chem-link"
             onClick={() => { calcRef.current?.scrollIntoView({ block: 'start' }); calcRef.current?.focus({ preventScroll: true }) }}>
-            Work out the alcohol
-          </button></span>}
+            work out the alcohol
+          </button>{' '}for mush you already have</>}.
       </p>
 
       <div className="chem-work">
@@ -311,7 +310,7 @@ export default function Chemicals() {
       {make.length === 0 && <div ref={calcRef} tabIndex={-1} className="chem-calc"><Extraction /></div>}
 
 
-      <details className="chem-more">
+      <details className="disclosure">
         <summary>Edit recipes</summary>
         <ul className="chem-edit-list">
           {recipes.map((r) => (
@@ -337,7 +336,7 @@ export default function Chemicals() {
         {draft && <Editor key={draft.id} initial={draft} onSave={save} onCancel={() => setDraft(null)} />}
       </details>
 
-      <details className="chem-more">
+      <details className="disclosure">
         <summary>How this works / sources</summary>
         <ul>
           <li>Amounts are the minimum the Chem Finisher needs per item; the share of the main chemical decides the purity grade.</li>

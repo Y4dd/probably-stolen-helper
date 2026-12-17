@@ -83,8 +83,9 @@ export default function ShopView() {
             <li key={m.key} className={`shop-machine is-${mode}`}>
               <div className="shop-head">
                 <span className="shop-rank">{i + 1}</span>
-                <b className="shop-name">{m.name}</b>
-                <span className="shop-count">{m.pieces.length} module{m.pieces.length === 1 ? '' : 's'}</span>
+                <span className="shop-title">
+                  <b className="shop-name">{m.name}</b> <span className="shop-count">{m.pieces.length} module{m.pieces.length === 1 ? '' : 's'}</span>
+                </span>
                 <span className="shop-order">
                   <button type="button" aria-label={`Move ${m.name} up`} disabled={i === 0} onClick={() => move(i, -1)}><Chevron up /></button>
                   <button type="button" aria-label={`Move ${m.name} down`} disabled={i === list.length - 1} onClick={() => move(i, 1)}><Chevron /></button>
@@ -94,15 +95,24 @@ export default function ShopView() {
                 <div className="shop-controls">
                   <div className="mod-seg" role="group" aria-label={`What to do with ${m.name}`}>
                     {MODES.map((x) => (
-                      <button key={x.id} type="button" aria-pressed={mode === x.id} title={x.help} onClick={() => change({ mode: { ...prefs.mode, [m.key]: x.id } })}>
+                      <button key={x.id} type="button" className="chip" aria-pressed={mode === x.id} title={x.help} onClick={() => change({ mode: { ...prefs.mode, [m.key]: x.id } })}>
                         {x.label}
                       </button>
                     ))}
                   </div>
                   {mode === 'plan' && (
+                    <div className="mod-goal" role="group" aria-label={`Goal for ${m.name}`}>
+                      {KEYS.filter((k) => info.weight[k] > 0).map((k) => (
+                        <button key={k} type="button" className="chip" aria-pressed={goal === k} style={{ '--chip': TYPE_COLOR[k], '--chip-ink': 'var(--ink)' } as CSSProperties} onClick={() => change({ goal: { ...prefs.goal, [m.key]: k } })}>
+                          {STAT[k]}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {mode === 'plan' && (
                     <div className="mod-seg" role="group" aria-label={`How much ${m.name} gets`}>
-                      <button type="button" aria-pressed={amount === 'share'} title="Takes turns with the other machines" onClick={() => change({ amount: { ...prefs.amount, [m.key]: 'share' } })}>Share</button>
-                      <button type="button" aria-pressed={amount === 'max'} title="Picks before the sharing machines, as much as helps" onClick={() => change({ amount: { ...prefs.amount, [m.key]: 'max' } })}>Max it</button>
+                      <button type="button" className="chip" aria-pressed={amount === 'share'} title="Takes turns with the other machines" onClick={() => change({ amount: { ...prefs.amount, [m.key]: 'share' } })}>Share</button>
+                      <button type="button" className="chip" aria-pressed={amount === 'max'} title="Picks before the sharing machines, as much as helps" onClick={() => change({ amount: { ...prefs.amount, [m.key]: 'max' } })}>Max it</button>
                       <label className={`shop-target ${typeof amount === 'number' ? 'is-on' : ''}`}>
                         Up to
                         <input
@@ -111,17 +121,8 @@ export default function ShopView() {
                           aria-label={`Target ${STAT[goal]} for ${m.name}`}
                           onChange={(e) => change({ amount: { ...prefs.amount, [m.key]: e.target.value ? Math.max(1, Number(e.target.value)) : 'share' } })}
                         />
-                        % {STAT[goal]}
+                        %
                       </label>
-                    </div>
-                  )}
-                  {mode === 'plan' && (
-                    <div className="mod-goal" role="group" aria-label={`Goal for ${m.name}`}>
-                      {KEYS.filter((k) => info.weight[k] > 0).map((k) => (
-                        <button key={k} type="button" aria-pressed={goal === k} style={{ '--c': TYPE_COLOR[k] } as CSSProperties} onClick={() => change({ goal: { ...prefs.goal, [m.key]: k } })}>
-                          {STAT[k]}
-                        </button>
-                      ))}
                     </div>
                   )}
                 </div>
