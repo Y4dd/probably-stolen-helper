@@ -332,6 +332,13 @@ li {
 .sticker.tone-ok { --tone: var(--ok); }
 .sticker.tone-info { --tone: var(--info); }
 .sticker.tone-unverified { --tone: var(--unverified); }
+.sticker.tone-plain { --tone: var(--muted); }
+
+/* tone helpers for numbers and meta: color: var(--tone) */
+.tone-ok { --tone: var(--ok); }
+.tone-warn { --tone: var(--warn); }
+.tone-danger { --tone: var(--danger); }
+.tone-info { --tone: var(--info); }
 
 /* Shared base styles for every feature. :where() keeps specificity at zero so feature classes win. */
 :focus-visible {
@@ -373,7 +380,7 @@ li {
   cursor: not-allowed;
 }
 
-:where(button[type='submit'], button.primary) {
+:where(button[type='submit'], button.primary, a.primary) {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--ink);
@@ -381,7 +388,7 @@ li {
   box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.25);
 }
 
-:where(button[type='submit'], button.primary):where(:hover:not(:disabled)) {
+:where(button[type='submit'], button.primary, a.primary):where(:hover:not(:disabled)) {
   background: color-mix(in srgb, var(--accent) 85%, white);
   border-color: color-mix(in srgb, var(--accent) 85%, white);
 }
@@ -458,10 +465,20 @@ html {
   text-transform: none;
 }
 
+/* set --tone on the b (or .win-meta) to recolour: green by default */
 .win-meta b {
   font: 700 1.25rem/1 var(--font);
-  color: var(--ok);
+  color: var(--tone, var(--ok));
   margin-right: 2px;
+}
+
+/* a window that holds a dropdown: let it spill out */
+.win.is-open {
+  overflow: visible;
+}
+
+.win.is-open > .win-title {
+  border-radius: calc(var(--radius) + 2px) calc(var(--radius) + 2px) 0 0;
 }
 
 .win-body {
@@ -472,4 +489,17 @@ html {
 .big-num {
   font: 700 2.25rem/1 var(--font);
   margin-right: 4px;
+}
+
+/* a link styled as the primary button */
+:where(a.primary) {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: var(--radius);
+  text-decoration: none;
+}
+
+/* the body-text measure cap is for prose, not lists inside widgets */
+:where(.win) :where(ul, ol) > li {
+  max-width: none;
 }
