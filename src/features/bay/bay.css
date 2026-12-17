@@ -628,3 +628,5 @@
 .bay-item.bay-small.bay-charged {
   white-space: nowrap;
 }
+.bay-res-kj small { font-weight: 400; opacity: 0.8; }
+.bay-short { color: var(--warn); }

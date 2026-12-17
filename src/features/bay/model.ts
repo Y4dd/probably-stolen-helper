@@ -2,6 +2,7 @@
 // Scoring rules: https://gamerblurb.com/guides/probably-stolen-power-bloc-guide (2 kJ per adjacent target per night,
 // side contact only, blocs stack, same container). A target touching one bloc on several cells counts once (assumed).
 import { ENTRIES } from '../reference/data'
+import { MACHINES } from '../modules/data'
 import { CUR } from './layouts'
 
 export type BayKind = 'bloc' | 'target' | 'other' // bloc = PowerBloc; target = chargeable (machine with a cell, loose energy cell)
@@ -16,6 +17,7 @@ export type BayItem = {
   rot: 0 | 1 | 2 | 3 // quarter turns clockwise; 1 and 3 swap width and height
   kind: BayKind
   cells?: [number, number][] // optional unrotated mask for non-rectangular items, relative to top-left
+  need?: number // kJ the machine draws a night; charging these comes first
 }
 export type Bay = { name: string; w: number; h: number; items: BayItem[] }
 export type BayStore = { bays: Bay[]; active: number } // value of "bay:layout"
@@ -64,7 +66,26 @@ export function canPlace(bay: Bay, item: BayItem, ignoreUid = item.uid): PlacePr
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]]
 
 // kJ/night plus, per target uid, how many PowerBlocs charge it.
-export function scoreBay(bay: Pick<Bay, 'items'>): { kj: number; charged: Map<string, number> } {
+/** Search score in pair units: every pair counts, and pairs that cover a machine's power need count three times. */
+export function bayValue(items: BayItem[], charged: Map<string, number>) {
+  let pairs = 0, covered = 0
+  for (const it of items) {
+    const n = charged.get(it.uid) ?? 0
+    pairs += n
+    if (it.need) covered += Math.min(n, Math.ceil(it.need / KJ_PER_PAIR))
+  }
+  return pairs + 2 * covered
+}
+
+/** kJ a night that reaches machines' needs, and the total they need. */
+export function fedKj(items: BayItem[]) {
+  const { charged } = scoreBay({ items })
+  let fed = 0, need = 0
+  for (const it of items) if (it.need) { need += it.need; fed += Math.min(it.need, (charged.get(it.uid) ?? 0) * KJ_PER_PAIR) }
+  return { fed, need }
+}
+
+export function scoreBay(bay: Pick<Bay, 'items'>): { kj: number; value: number; charged: Map<string, number> } {
   const own = new Map<string, BayItem>()
   for (const it of bay.items) for (const [x, y] of cellsOf(it)) own.set(x + ',' + y, it)
   const charged = new Map<string, number>()
@@ -80,7 +101,7 @@ export function scoreBay(bay: Pick<Bay, 'items'>): { kj: number; charged: Map<st
     pairs += seen.size
     for (const u of seen) charged.set(u, (charged.get(u) ?? 0) + 1)
   }
-  return { kj: pairs * KJ_PER_PAIR, charged }
+  return { kj: pairs * KJ_PER_PAIR, value: bayValue(bay.items, charged), charged }
 }
 
 // First free spot scanning rows top to bottom, trying both orientations. null = no room.
@@ -106,6 +127,7 @@ export type CatalogItem = {
   kind: BayKind
   cells?: [number, number][]
   group: 'basic' | 'yours' | 'machines'
+  need?: number
 }
 
 const refFootprint = (id: string) => {
@@ -131,7 +153,8 @@ export const CATALOG: CatalogItem[] = [
   // Machines from the reference data; Power/Storage items are added below as not chargeable.
   ...ENTRIES.filter((e) => !['Power', 'Storage', 'Item', 'Salvage', 'Vendor'].includes(e.category)).flatMap((e) => {
     const f = refFootprint(e.id)
-    return f ? [{ catalogId: e.id, name: e.name, ...f, kind: 'target' as const, group: 'machines' as const }] : []
+    const need = MACHINES.find((m) => m.name === e.name)?.power // base draw, no modules
+    return f ? [{ catalogId: e.id, name: e.name, ...f, kind: 'target' as const, group: 'machines' as const, ...(need ? { need } : {}) }] : []
   }),
   // Power and storage items with a footprint; not charged (converters per CLAUDE.md; the rest unverified).
   ...['reactor', 'recharger', 'current-converter', 'storage-coordinator'].flatMap((id) => {
@@ -151,6 +174,7 @@ export const fromCatalog = (c: CatalogItem): BayItem => ({
   rot: 0,
   kind: c.kind,
   ...(c.cells ? { cells: c.cells } : {}),
+  ...(c.need ? { need: c.need } : {}),
 })
 
 // Grid presets. Sizes from https://wikily.gg/probably-stolen/storage-bays ("Machine Bay 6 x 8",
@@ -215,6 +239,7 @@ function cleanItem(v: unknown): BayItem | null {
     name: typeof o.name === 'string' && o.name ? o.name : 'Item',
     w, h, x: o.x as number, y: o.y as number, rot: o.rot as Rot, kind: o.kind as BayKind,
     ...(cells ? { cells } : {}),
+    ...(int(o.need, 0, 999) ? { need: o.need as number } : {}),
   }
 }
 

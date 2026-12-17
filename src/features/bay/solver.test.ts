@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { anneal } from './solver'
+import { anneal, suggest } from './solver'
 import { canPlace, defaultStore, scoreBay, type Bay, type BayItem } from './model'
 
 const valid = (bay: Bay, items: BayItem[]) => {
@@ -33,8 +33,29 @@ describe('bay solver', () => {
     expect(kj).toBe(4)
   })
 
+  it('values feeding a machine its power above topping up a cell', () => {
+    const it1 = (uid: string, kind: BayItem['kind'], x: number, need?: number): BayItem => ({ uid, catalogId: uid, name: uid, w: 1, h: 1, x, y: 0, rot: 0, kind, ...(need ? { need } : {}) })
+    const feedsCell = { items: [it1('cell', 'target', 0), it1('bloc', 'bloc', 1), it1('gap', 'other', 2), it1('machine', 'target', 3, 4)] }
+    const feedsMachine = { items: [it1('cell', 'target', 0), it1('gap', 'other', 1), it1('bloc', 'bloc', 2), it1('machine', 'target', 3, 4)] }
+    expect(scoreBay(feedsCell).kj).toBe(scoreBay(feedsMachine).kj)
+    expect(scoreBay(feedsMachine).value).toBeGreaterThan(scoreBay(feedsCell).value)
+    // the annealer's own score follows the same rule
+    const r = anneal({ bay: { name: 't', w: 4, h: 1, ...feedsCell }, seed: 3, iterations: 20_000 })
+    expect(r.value).toBe(scoreBay({ items: r.items }).value)
+  })
   it('returns the layout unchanged when there is nothing to charge', () => {
     const bay: Bay = { name: 't', w: 3, h: 3, items: [] }
-    expect(anneal({ bay, seed: 1, iterations: 1000 })).toEqual({ kj: 0, items: [] })
+    expect(anneal({ bay, seed: 1, iterations: 1000 })).toEqual({ kj: 0, value: 0, items: [] })
+  })
+  it('suggests a PowerBloc when one more would charge something, and never an item removal that gains nothing', () => {
+    const one = (uid: string, kind: BayItem['kind'], x: number, w: number, h: number): BayItem => ({ uid, catalogId: uid, name: uid, w, h, x, y: 0, rot: 0, kind })
+    // in two rows a 2 x 2 bloc feeds at most four 1 x 2 cells (laid flat, two each side); a second bloc feeds the fifth and shares two
+    const cells = ['a', 'b', 'c', 'd', 'e'].map((id, i) => one(id, 'target', 2 + 2 * i, 1, 2))
+    const bay: Bay = { name: 't', w: 16, h: 2, items: [one('bloc', 'bloc', 0, 2, 2), ...cells, one('junk', 'other', 13, 1, 1)] }
+    const r = suggest(bay, 1, 30_000)
+    expect(r.base.kj).toBe(8)
+    expect(r.list.map((x) => x.text)).toContain('Add a PowerBloc')
+    expect(r.list.map((x) => x.text)).not.toContain('Take out junk')
+    expect(r.list.every((x) => x.gainKj >= 4 || x.gainFed > 0)).toBe(true)
   })
 })

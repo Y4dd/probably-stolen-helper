@@ -12,7 +12,8 @@ export function powerUse(m: Machine, t: Stats): number {
     const pct = t.e + t.p
     return Math.max(1, m.power - (pct > 0 ? Math.ceil((pct * m.power) / 200) : Math.floor((pct * m.power) / 200)))
   }
-  return Math.max(1, m.power - Math.floor((t.e * m.power) / 100))
+  // truncates toward zero both ways: saves show 4 kJ at -55% drawing 6 and 8 kJ at -45% drawing 11 (machinery_drawn_power)
+  return Math.max(1, m.power - Math.trunc((t.e * m.power) / 100))
 }
 
 /** Targets are in module % before weighting, as the guides give them. */

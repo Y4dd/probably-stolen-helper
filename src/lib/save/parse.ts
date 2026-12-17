@@ -146,6 +146,9 @@ function bayItem(it: SaveItem, byUuid: Map<string, SaveItem>): BayItem {
     rot: (num(it.itemModifiedShape, 'orientation') & 3) as BayItem['rot'],
     kind,
   }
+  // what the machine draws a night, modules included, as the game saved it
+  const need = value(it, 'machinery_drawn_power')?.valueInt
+  if (kind === 'target' && hasKey(it, 'MACHINE') && typeof need === 'number' && need > 0) item.need = need
   // Mask is row-major, width x height (inferred from L-shaped module masks; no masked item was seen in a bay).
   const data = it.itemShape?.data
   if (Array.isArray(data) && data.length === w * h && data.includes(0)) {

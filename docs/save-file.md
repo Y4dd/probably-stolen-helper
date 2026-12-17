@@ -95,6 +95,10 @@ The root of `mainInvJSON` is a single `save_bag` item. Every other item is reach
   As a fallback it can use the children's extent as a lower bound.
 - Cells installed in a machine show up as that machine's own `childItems` (e.g. an `energy_credit` inside a `hydroponic`).
   So the optimizer can tell "machine with a cell" from the save **(inferred)**. `energy_credit` carries the `ENERGY_CELL` key.
+- Machine power: machines carry `MACHINERY_DRAWN_POWER_BASE` (kJ a night with no modules), `machinery_drawn_power`
+  (what it draws with its modules) and `TOTAL_PERCENTAGE_POWER_BONUS_INT` (the summed Efficiency %). Checked on five machines:
+  drawn = base − trunc(base × Efficiency ÷ 100), truncated toward zero for penalties too. Also present, meaning unchecked:
+  `machinery_received_power`, `is_machinery_powered`.
 - Energy: cells and current converters both carry `power_source_item_energy` and `power_source_item_max_energy` as `valueInt`.
   Their unit (kJ?) is **unverified**. Converters aren't charged by PowerBlocs (`CLAUDE.md`). They have `CURRENT_CONVERTER_TAG` and no
   `ENERGY_CELL`, so classify charge targets by tag or identifier, not by whether energy fields are present.

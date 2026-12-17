@@ -1,7 +1,7 @@
 // Simulated annealing over any bay size and item list (TypeScript port of solver/sa.py, generalized).
 // Maximizes distinct (PowerBloc, target) side-adjacent pairs; scoring rules are in model.ts.
 // Starts from the current layout, so the result is never worse than what the user has. Every item may rotate.
-import { dims, KJ_PER_PAIR, scoreBay, shapeCells, type Bay, type BayItem, type Rot } from './model'
+import { CATALOG, dims, fedKj, firstFree, fromCatalog, scoreBay, shapeCells, type Bay, type BayItem, type Rot } from './model'
 
 type Placement = { cells: number[]; x: number; y: number; rot: Rot }
 
@@ -40,16 +40,16 @@ export type AnnealOptions = {
   bay: Bay // must be a valid layout (no overlaps, in bounds)
   seed: number
   iterations: number
-  onProgress?: (it: number, bestKj: number, items: BayItem[]) => void
+  onProgress?: (it: number, bestKj: number, items: BayItem[], value: number) => void
   progressEvery?: number
 }
 
-export function anneal(o: AnnealOptions): { kj: number; items: BayItem[] } {
+export function anneal(o: AnnealOptions): { kj: number; value: number; items: BayItem[] } {
   const { w: W, h: H, items } = o.bay
   const N = items.length
   const kinds = items.map((it) => it.kind)
   const blocs = kinds.flatMap((k, i) => (k === 'bloc' ? [i] : []))
-  if (N < 2 || !blocs.length || !kinds.includes('target')) return { kj: scoreBay(o.bay).kj, items }
+  if (N < 2 || !blocs.length || !kinds.includes('target')) { const s = scoreBay(o.bay); return { kj: s.kj, value: s.value, items } }
 
   const rand = mulberry32(o.seed)
   const randInt = (n: number) => Math.floor(rand() * n)
@@ -85,8 +85,12 @@ export function anneal(o: AnnealOptions): { kj: number; items: BayItem[] } {
     return p
   })
 
+  // pairs, plus 2 more for each pair that covers a machine's need (same rule as bayValue in model.ts)
+  const cap = items.map((it) => (it.need ? Math.ceil(it.need / 2) : 0)) // 2 kJ per pair
+  const hits = new Int32Array(N)
   const score = () => {
     let tot = 0
+    hits.fill(0)
     const seen = new Set<number>()
     for (const b of blocs) {
       seen.clear()
@@ -95,6 +99,7 @@ export function anneal(o: AnnealOptions): { kj: number; items: BayItem[] } {
         if (g >= 0 && kinds[g] === 'target') seen.add(g)
       }
       tot += seen.size
+      for (const g of seen) if (hits[g]++ < cap[g]) tot += 2
     }
     return tot
   }
@@ -149,7 +154,39 @@ export function anneal(o: AnnealOptions): { kj: number; items: BayItem[] } {
       else restore()
     }
     if (cur > best) { best = cur; bestSt = [...state] }
-    if (o.onProgress && (it + 1) % every === 0) o.onProgress(it + 1, best * KJ_PER_PAIR, toItems(bestSt))
+    if (o.onProgress && (it + 1) % every === 0) o.onProgress(it + 1, scoreBay({ items: toItems(bestSt) }).kj, toItems(bestSt), best)
   }
-  return { kj: best * KJ_PER_PAIR, items: toItems(bestSt) }
+  const out = toItems(bestSt)
+  return { kj: scoreBay({ items: out }).kj, value: best, items: out }
+}
+
+export type Suggestion = { text: string; items: BayItem[]; kj: number; gainKj: number; gainFed: number }
+/** Gains below this many kJ a night aren't worth a change (two more PowerBloc sides). */
+export const NOTICEABLE_KJ = 4
+
+/**
+ * What-ifs: add a PowerBloc or an Energy Cell, or take out one of each kind of item that takes no charge.
+ * Each starts from the arranged layout and is arranged again, so a gain comes from the change, not from rearranging.
+ */
+export function suggest(bay: Bay, seed: number, iterations: number): { base: { kj: number; items: BayItem[] }; list: Suggestion[] } {
+  const base = anneal({ bay, seed, iterations })
+  const fed0 = fedKj(base.items).fed
+  const tries: { text: string; items: BayItem[] }[] = []
+  for (const id of ['powerbloc', 'energy-cell']) {
+    const c = CATALOG.find((k) => k.catalogId === id)!
+    const spot = firstFree({ ...bay, items: base.items }, fromCatalog(c))
+    if (spot) tries.push({ text: id === 'powerbloc' ? 'Add a PowerBloc' : 'Add an Energy Cell', items: [...base.items, spot] })
+  }
+  const seen = new Set<string>()
+  for (const it of base.items) {
+    if (it.kind !== 'other' || seen.has(it.catalogId)) continue
+    seen.add(it.catalogId)
+    tries.push({ text: `Take out ${it.name}`, items: base.items.filter((x) => x !== it) })
+  }
+  const list = tries.flatMap((t) => {
+    const r = anneal({ bay: { ...bay, items: t.items }, seed, iterations: Math.ceil(iterations / 3) })
+    const gainKj = r.kj - base.kj, gainFed = fedKj(r.items).fed - fed0
+    return gainFed > 0 || gainKj >= NOTICEABLE_KJ ? [{ text: t.text, items: r.items, kj: r.kj, gainKj, gainFed }] : []
+  })
+  return { base, list: list.sort((a, b) => b.gainFed - a.gainFed || b.gainKj - a.gainKj).slice(0, 4) }
 }

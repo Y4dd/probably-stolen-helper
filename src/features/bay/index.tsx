@@ -2,16 +2,16 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type Keyboard
 import { useLocalStorage } from '../../lib/useLocalStorage'
 import {
   canPlace, CATALOG, defaultStore, dims, firstFree, fromCatalog, isExample, MAX_SIZE, newUid, normalizeStore, PRESETS,
-  scoreBay, shapeCells, STORE_KEY, type Bay, type BayItem, type BayStore, type CatalogItem, type PlaceProblem, type Rot,
+  fedKj, scoreBay, shapeCells, STORE_KEY, type Bay, type BayItem, type BayStore, type CatalogItem, type PlaceProblem, type Rot,
 } from './model'
-import { EFFORT } from './solver'
+import { EFFORT, NOTICEABLE_KJ, type Suggestion } from './solver'
 import { MY_ITEMS, paletteGroups, shortLabel } from './palette'
 import { results } from './results'
 import { partColor } from './parts'
 import './bay.css'
 
 type Drag = { item: BayItem; fromGrid: boolean; ox: number; oy: number; sx: number; sy: number; px: number; py: number; moved: boolean; at?: { inside: boolean; x: number; y: number } }
-type Proposal = { items: BayItem[]; kj: number; from: number }
+type Proposal = { items: BayItem[]; kj: number; from: number; value: number; fromValue: number; text?: string }
 
 const turn = (it: BayItem): BayItem => ({ ...it, rot: ((it.rot + 1) % 4) as Rot })
 const why = (p: PlaceProblem) => (p.reason === 'out' ? "That doesn't fit inside the bay." : `That spot overlaps ${p.with.name}.`)
@@ -50,7 +50,8 @@ export default function BayEditor() {
   const justDragged = useRef(false)
   const focusNext = useRef<string | null>(null)
 
-  const { kj } = useMemo(() => scoreBay(bay), [bay])
+  const { kj, value } = useMemo(() => scoreBay(bay), [bay])
+  const [ideas, setIdeas] = useState<{ for: Bay; list: Suggestion[] | null } | null>(null)
   const locked = !!progress || !!proposal
   const sel = bay.items.find((i) => i.uid === selected)
 
@@ -210,7 +211,7 @@ export default function BayEditor() {
   const finish = (msg: string) => {
     stop()
     const b = best.current
-    if (b && b.kj > b.from) setProposal(b)
+    if (b && b.value > b.fromValue) setProposal(b)
     else setHint(msg)
   }
   const arrange = () => {
@@ -221,15 +222,31 @@ export default function BayEditor() {
     setProgress({ it: 0, total, kj })
     setHint('')
     best.current = null
-    w.onmessage = (e: MessageEvent<{ type: string; it: number; kj: number; items: BayItem[] }>) => {
+    w.onmessage = (e: MessageEvent<{ type: string; it: number; kj: number; value: number; items: BayItem[] }>) => {
       const m = e.data
-      if (!best.current || m.kj > best.current.kj) best.current = { items: m.items, kj: m.kj, from: kj }
+      if (!best.current || m.value > best.current.value) best.current = { items: m.items, kj: m.kj, from: kj, value: m.value, fromValue: value }
       if (m.type === 'progress') return setProgress({ it: m.it, total, kj: m.kj })
       finish(`Your layout is already the best one found (${kj} kJ per night). Try again for another attempt.`)
     }
     w.onerror = () => { stop(); setHint('Auto-arrange failed to run in this browser.') }
     w.postMessage({ bay, seed: Math.floor(Math.random() * 2 ** 31), iterations: total })
   }
+  // what-ifs: add a bloc or a cell, or take out an item that takes no charge
+  const findIdeas = () => {
+    stop()
+    const w = new Worker(new URL('./bay.worker.ts', import.meta.url), { type: 'module' })
+    worker.current = w
+    const forBay = bay
+    setIdeas({ for: forBay, list: null })
+    w.onmessage = (e: MessageEvent<{ list: Suggestion[] }>) => { w.terminate(); worker.current = null; setIdeas({ for: forBay, list: e.data.list }) }
+    w.onerror = () => { w.terminate(); setIdeas(null); setHint('Suggestions failed to run in this browser.') }
+    w.postMessage({ mode: 'suggest', bay, seed: Math.floor(Math.random() * 2 ** 31), iterations: EFFORT.normal / 3 })
+  }
+  const showIdea = (s: Suggestion) => {
+    const gains = [s.gainKj > 0 && `${s.gainKj} kJ more`, s.gainFed > 0 && `${s.gainFed} kJ more to machines`].filter(Boolean).join(' and ')
+    setProposal({ items: s.items, kj: s.kj, from: kj, value: 0, fromValue: 0, text: `${s.text}: ${s.kj} kJ per night, ${gains} than the best arrangement of what you have now. It is shown below.` })
+  }
+  const fedNow = fedKj(bay.items)
 
   const shown = proposal ? proposal.items : bay.items
   const res = useMemo(() => results({ items: shown }), [shown])
@@ -339,7 +356,11 @@ export default function BayEditor() {
       )}
       {proposal && (
         <div className="bay-proposal" role="group" aria-label="Auto-arrange result">
-          <p>Found a layout with <strong>{proposal.kj} kJ</strong> per night, {proposal.kj - proposal.from} more than yours. It is shown below.</p>
+          {proposal.text ? <p>{proposal.text}</p> : <p>
+            Found a layout with <strong>{proposal.kj} kJ</strong> per night
+            {proposal.kj > proposal.from ? <>, {proposal.kj - proposal.from} more than yours</> : proposal.kj < proposal.from ? <>, {proposal.from - proposal.kj} less than yours</> : ''}
+            {(() => { const g = fedKj(proposal.items).fed - fedNow.fed; return g > 0 ? <>, and machines get {g} kJ more of the power they draw</> : null })()}. It is shown below.
+          </p>}
           <button type="button" className="bay-primary" onClick={() => { save({ ...bay, items: proposal.items }, `Applied: ${proposal.kj} kJ per night.`); setProposal(null) }}>Apply</button>
           <button type="button" onClick={() => setProposal(null)}>Keep mine</button>
         </div>
@@ -416,6 +437,7 @@ export default function BayEditor() {
           <div className="bay-wt"><span id="bay-res-title">{proposal ? 'Proposed layout' : 'Where your kJ comes from'}</span></div>
           <div className="bay-wb">
             <p className="bay-res-total"><strong>{res.kj}</strong> kJ per night{res.charged.length > 0 && <> from {res.charged.length} charged item{res.charged.length > 1 ? 's' : ''}</>}</p>
+            {(() => { const f = fedKj(shown); return f.need > 0 && <p className="bay-dim">Machines get <b>{f.fed}</b> of the {f.need} kJ they draw a night. Auto-arrange feeds them first.</p> })()}
             {res.charged.length > 0 && (
               <div className="bay-res-bar" aria-hidden="true">
                 {res.charged.map((r) => <span key={r.item.uid} style={{ flexGrow: r.kj, '--part': partColor(r.item.catalogId) } as CSSProperties} className={selected === r.item.uid || hover === r.item.uid ? 'on' : ''} />)}
@@ -429,7 +451,7 @@ export default function BayEditor() {
                       {pips(r.blocs)}
                       <span className="bay-res-swatch" style={{ '--part': partColor(r.item.catalogId) } as CSSProperties} aria-hidden="true" />
                       <span className="bay-res-name">{r.item.name}{dupNo(r.item)}</span>
-                      <span className="bay-res-kj">+{r.kj} kJ</span>
+                      <span className="bay-res-kj">+{r.kj} kJ{r.item.need ? <small className={r.kj < r.item.need ? 'bay-short' : ''}> of {r.item.need}</small> : null}</span>
                       <span className="visually-hidden">, touching {r.blocs} PowerBloc{r.blocs > 1 ? 's' : ''}</span>
                     </button>
                   </li>
@@ -444,7 +466,7 @@ export default function BayEditor() {
                 <ul className="bay-res-list bay-res-idle">
                   {res.uncharged.map((it) => (
                     <li key={it.uid}><button type="button" onClick={() => pick(it.uid)} disabled={locked}>
-                      <span className="sticker tone-warn">Not charged</span><span className="bay-res-name">{it.name}{dupNo(it)}</span>
+                      <span className="sticker tone-warn">Not charged</span><span className="bay-res-name">{it.name}{dupNo(it)}</span>{it.need ? <span className="bay-res-kj bay-short">needs {it.need} kJ</span> : null}
                     </button></li>
                   ))}
                   {res.idleBlocs.map((it) => (
@@ -454,6 +476,28 @@ export default function BayEditor() {
                   ))}
                 </ul>
                 <p className="bay-dim">Each PowerBloc side that touches a chargeable item adds 2 kJ. {canArrange && 'Auto-arrange tries every move for you.'}</p>
+              </>
+            )}
+            {canArrange && !proposal && (
+              <>
+                <h3 className="bay-res-h">Changes worth making</h3>
+                {ideas?.for !== bay ? (
+                  <button type="button" onClick={findIdeas} disabled={locked}>Find improvements</button>
+                ) : ideas.list === null ? (
+                  <p className="bay-dim" aria-live="polite">Trying additions and removals...</p>
+                ) : ideas.list.length ? (
+                  <ul className="bay-res-list">
+                    {ideas.list.map((s) => (
+                      <li key={s.text}><button type="button" onClick={() => showIdea(s)}>
+                        <span className="bay-res-name">{s.text}</span>
+                        <span className="bay-res-kj">{s.gainKj > 0 ? `+${s.gainKj} kJ` : ''}{s.gainFed > 0 ? `${s.gainKj > 0 ? ', ' : ''}+${s.gainFed} to machines` : ''}</span>
+                      </button></li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="bay-dim" aria-live="polite">No single addition or removal adds {NOTICEABLE_KJ} kJ or more, or feeds a machine more.</p>
+                )}
+                {ideas?.for === bay && ideas.list && <p className="bay-dim">Each one is compared with the best arrangement of what you have now. Tap one to see it on the bay.</p>}
               </>
             )}
           </div>

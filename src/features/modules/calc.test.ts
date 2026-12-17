@@ -13,7 +13,8 @@ describe('power', () => {
   })
   it('never goes below 1 and rises with penalties', () => {
     expect(powerUse(machine('alarm-system'), { p: 0, e: 400, q: 0 })).toBe(1)
-    expect(powerUse(machine('furnace'), { p: 0, e: -44, q: 0 })).toBe(12)
+    expect(powerUse(machine('furnace'), { p: 0, e: -44, q: 0 })).toBe(11)
+    expect(powerUse(machine('water-purifier'), { p: 0, e: -160, q: 0 })).toBe(10) // matches a real save
   })
 })
 
