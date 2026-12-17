@@ -1,9 +1,9 @@
-import { Fragment, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 import { useLocalStorage } from '../../lib/useLocalStorage'
-import { inventoryAmounts, isEntry, listText, migrateList, runsFor, shoppingList, type ListEntry } from './calc'
+import { inventoryAmounts, isEntry, listText, migrateList, runsFor, shoppingList, type ListEntry, type ShopRow } from './calc'
 import { SEED_RECIPES, type Recipe } from './recipes'
 import Extraction, { MakeSteps } from './Extraction'
-import { chainFor } from './chain'
+import { chainBuys, rowChain, type ChainBuy } from './chain'
 import './chemicals.css'
 
 // Read-only peek at a key: useLocalStorage would write it back.
@@ -19,6 +19,21 @@ function readKey(key: string): unknown {
 const host = (url: string) => {
   try { return new URL(url, location.href).hostname } catch { return url }
 }
+
+// One fixed colour per starter recipe, spread round the hue wheel (green and teal are left out: they mean
+// "have" and "make"). Bright fills take dark --ink text. Same colour in the picker, your list and the shopping list.
+const RECIPE_COLORS: Record<string, string> = {
+  'dream-dust': '#62a8ff', // blue
+  'nightmare-dust': '#b49cff', // violet
+  'caffeine-pill': '#e0a77a', // coffee tan
+  'zyanide-pill': '#a9b6c4', // steel
+  'birth-control-pill': '#ff7eb6', // pink
+  'phanta-pill': '#ff8a65', // coral
+  'nomore-injector': '#e6eaee', // clinical white
+  gunpowder: '#d9c84a', // sulphur yellow
+}
+// recipes you add yourself cycle through these
+const SPARE_COLORS = ['#62a8ff', '#d9c84a', '#ff7eb6', '#b49cff', '#ff8a65', '#a9b6c4', '#e0a77a', '#e6eaee']
 
 const blank = (): Recipe => ({
   id: crypto.randomUUID(), name: '', machine: '', ingredients: [{ name: '', amount: 0, unit: 'ml' }],
@@ -37,28 +52,37 @@ export default function Chemicals() {
   const [savedOnHand, setOnHand] = useLocalStorage<Record<string, number | null>>('chemicals:onHand', {})
   const onHand = savedOnHand && typeof savedOnHand === 'object' ? savedOnHand : {}
   const [inventory] = useState(() => inventoryAmounts(readKey('inventory:items'))) // tabs remount on switch
-  const [addId, setAddId] = useState(recipes[0]?.id ?? '')
-  const [addCount, setAddCount] = useState(1)
   const [copied, setCopied] = useState<'' | 'ok' | 'failed'>('')
   const [draft, setDraft] = useState<Recipe | null>(null)
   const ids = useId()
 
+  const shopRef = useRef<HTMLElement>(null)
+  const [shopInView, setShopInView] = useState(true)
+  useEffect(() => {
+    const el = shopRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    // the bottom margin leaves out the strip behind the phone tab bar and the jump bar
+    const io = new IntersectionObserver(([e]) => setShopInView(e.isIntersecting), { rootMargin: '0px 0px -130px 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+
   const rows = shoppingList(recipes, list, inventory, onHand)
-  const text = listText(rows, (n) => !!chainFor(n))
+  const extraBuy = chainBuys(rows)
+  const text = listText(rows, (r) => !!rowChain(r), extraBuy.map((b) => b.line))
   const byId = (id: string) => recipes.find((r) => r.id === id)
+  const recipeColor = (id: string) => {
+    const i = recipes.findIndex((r) => r.id === id)
+    return RECIPE_COLORS[id] ?? SPARE_COLORS[Math.max(0, i) % SPARE_COLORS.length]
+  }
+  const ingredientColor = (name: string) =>
+    recipeColor(recipes.find((r) => r.ingredients.some((i) => i.name === name))?.id ?? '')
 
   function addRecipe(id: string, count: number) {
     setList(list.some((x) => x.recipeId === id)
       ? list.map((x) => (x.recipeId === id ? { ...x, count: (x.count > 0 ? x.count : 0) + count } : x))
       : [...list, { recipeId: id, count }])
     setCopied('')
-  }
-  function add(e: React.FormEvent) {
-    e.preventDefault()
-    const id = (byId(addId) ?? recipes[0])?.id
-    if (!id || !(addCount > 0)) return
-    addRecipe(id, addCount)
-    setAddCount(1)
   }
   function setCount(id: string, count: number) {
     setList(list.map((x) => (x.recipeId === id ? { ...x, count } : x)))
@@ -85,153 +109,226 @@ export default function Chemicals() {
     if (confirm('Replace all recipes with the starter set? Your own recipes will be lost.')) setRecipes(SEED_RECIPES)
   }
 
+  const buy = rows.filter((r) => r.short > 0 && !rowChain(r))
+  const make = rows.filter((r) => r.short > 0 && rowChain(r))
+  const enough = rows.filter((r) => r.short <= 0)
+  const buyCount = buy.length + extraBuy.length
+  const swatch = (color: string) => <i className="chem-sw" style={{ '--c': color } as CSSProperties} aria-hidden="true" />
+
+  function shopRow(row: ShopRow, tone: 'warn' | 'info' | 'ok') {
+    return (
+      <li key={`${row.name}|${row.unit}`} className={`chem-item is-${tone}`}>
+        <span className="chem-item-name">
+          <span>{swatch(ingredientColor(row.name))}{row.name}</span>
+          <span className="chem-fine">need {row.needed} {row.unit}</span>
+        </span>
+        <span className="chem-item-amt">
+          {tone === 'ok' ? <span className="sticker tone-ok">enough</span> : <><b>{row.short}</b> {row.unit}</>}
+        </span>
+        <span className="chem-item-have">
+          <label>
+            Have{' '}
+            <input type="number" min="0" step="any" aria-label={`${row.name} you have (${row.unit})`}
+              value={row.overridden ? row.onHand : ''} placeholder={row.inventory === null ? '–' : String(row.inventory)}
+              onChange={(e) => setHave(row.name, e.target.valueAsNumber)} />
+          </label>
+          {row.overridden ? <span className="chem-fine">typed by you</span>
+            : row.inventory !== null && <a className="chem-fine" href="#inventory">{row.inventory} from Inventory</a>}
+        </span>
+      </li>
+    )
+  }
+  function chainRow(b: ChainBuy) {
+    const first = b.forName.split(', ')[0]
+    return (
+      <li key={`${b.name}|${b.unit}`} className="chem-item is-warn">
+        <span className="chem-item-name">
+          <span>{swatch(ingredientColor(first))}{b.name}</span>
+          <span className="chem-fine">
+            {b.unit === 'ml' ? '' : `Enough to blend into this much mush; guides give no cap count. `}For {b.forName}.
+          </span>
+        </span>
+        <span className="chem-item-amt"><b>{b.min === b.max ? b.min : `${b.min}–${b.max}`}</b> {b.unit === 'ml' ? 'ml' : 'ml mush'}</span>
+      </li>
+    )
+  }
+  // "not in Inventory" once per group instead of on every row
+  const unmatched = (group: ShopRow[]) => group.some((r) => r.inventory === null && !r.overridden) && (
+    <span className="chem-fine">{group.every((r) => r.inventory === null && !r.overridden) ? 'Not' : 'Some not'} in Inventory: type what you have</span>
+  )
+
   return (
     <div className="chemicals">
-      <h2>Chemicals: what do I need to buy?</h2>
-      <p className="muted">Add what you want to make; the shopping list subtracts what you already have.</p>
+      <h2>Chemicals</h2>
+      <p className="muted chem-lead">Pick what to make. You get what to buy, what to make yourself, and the steps.</p>
 
-      <section aria-labelledby={`${ids}-make`}>
-        <h3 id={`${ids}-make`}>What do you want to make?</h3>
-        {list.length === 0 && recipes.length > 0 && (
-          <div className="chemicals-chips" role="group" aria-label="Suggestions">
-            <span className="muted">Try:</span>
-            {recipes.slice(0, 4).map((r) => (
-              <button type="button" key={r.id} className="chemicals-chip" onClick={() => addRecipe(r.id, 1)}>
-                {r.name || '(unnamed)'}
-              </button>
-            ))}
+      <div className="chem-work">
+        <section className="win" aria-labelledby={`${ids}-make`}>
+          <div className="win-title">
+            <span id={`${ids}-make`}>1. What to make</span>
+            {list.length > 0 && <span className="win-meta">{list.length} on the list</span>}
           </div>
-        )}
-        {list.length > 0 && (
-          <ul className="chemicals-list">
-            {list.map((entry) => {
-              const r = byId(entry.recipeId)!
-              const runs = runsFor(entry.count, r.outputPerRun)
-              const made = runs * r.outputPerRun
-              return (
-                <li key={r.id}>
-                  <input type="number" min="0" step="1" aria-label={`How many ${r.name}`}
-                    value={Number.isFinite(entry.count) ? entry.count : ''}
-                    onChange={(e) => setCount(r.id, e.target.valueAsNumber)} />
-                  <span>
-                    {r.name || '(unnamed)'}
-                    {r.unverified && <> <span className="sticker tone-unverified" title="Check the numbers in game">unverified</span></>}
-                    {runs > 0 && made !== entry.count && (
-                      <span className="muted"> ({runs} run{runs === 1 ? '' : 's'}, makes {made})</span>
-                    )}
-                  </span>
-                  <button type="button" className="chemicals-x" onClick={() => setList(list.filter((x) => x !== entry))}
-                    aria-label={`Remove ${r.name}`}>×</button>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-        {recipes.length > 0 ? (
-          <form className="chemicals-row" onSubmit={add}>
-            <label>
-              Add{' '}
-              <select value={byId(addId) ? addId : recipes[0].id} onChange={(e) => setAddId(e.target.value)}>
-                {recipes.map((r) => <option key={r.id} value={r.id}>{r.name || '(unnamed)'}</option>)}
-              </select>
-            </label>
-            <label>
-              How many <input type="number" min="1" step="1" value={Number.isFinite(addCount) ? addCount : ''}
-                onChange={(e) => setAddCount(e.target.valueAsNumber)} />
-            </label>
-            <button type="submit">Add to list</button>
-          </form>
-        ) : (
-          <p>No recipes. Add one under Edit recipes below.</p>
-        )}
-      </section>
-
-      <section aria-labelledby={`${ids}-buy`}>
-        <h3 id={`${ids}-buy`}>Shopping list</h3>
-        {rows.length === 0 ? (
-          <p className="muted">Add something above to see what you need.</p>
-        ) : (
-          <>
-            <table className="chemicals-table">
-              <thead>
-                <tr><th scope="col">Ingredient</th><th scope="col">Need</th><th scope="col">Have</th><th scope="col">To buy</th></tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => {
-                  const chain = row.unit === 'ml' ? chainFor(row.name) : undefined
-                  return (
-                    <Fragment key={`${row.name}|${row.unit}`}>
-                      <tr>
-                        <th scope="row">{row.name}</th>
-                        <td>{row.needed} {row.unit}</td>
-                        <td>
-                          <input type="number" min="0" step="any" aria-label={`${row.name} you have (${row.unit})`}
-                            value={row.overridden ? row.onHand : ''} placeholder={String(row.inventory ?? 0)}
-                            onChange={(e) => setHave(row.name, e.target.valueAsNumber)} />
-                          <span className="chemicals-source chemicals-tag">
-                            {row.overridden ? 'typed by you'
-                              : row.inventory !== null ? <a href="#inventory">{row.inventory} from Inventory</a>
-                              : 'not in Inventory'}
-                          </span>
-                        </td>
-                        <td className={row.short > 0 ? 'chemicals-short' : 'chemicals-ok'}>
-                          {row.short > 0 ? `${row.short} ${row.unit}${chain ? ' to make' : ''}` : <span className="sticker tone-ok">enough</span>}
-                        </td>
-                      </tr>
-                      {chain && row.short > 0 && (
-                        <tr className="chemicals-chain-row">
-                          <td colSpan={4}><MakeSteps name={row.name} chain={chain} extractMl={row.short} /></td>
-                        </tr>
-                      )}
-                    </Fragment>
-                  )
-                })}
-              </tbody>
-            </table>
-            <div className="chemicals-row">
-              <button type="button" onClick={copy}>Copy shopping list</button>
-              <span role="status" className="muted">
-                {copied === 'ok' ? 'Copied.' : copied === 'failed' ? 'Copy was blocked: select the text below.' : ''}
-              </span>
-            </div>
-            {copied === 'failed' && (
-              <textarea className="chemicals-block" readOnly rows={rows.length + 1} value={text} aria-label="Shopping list text"
-                onFocus={(e) => e.target.select()} />
+          <div className="win-body">
+            {recipes.length > 0 ? (
+              <>
+                <p className="chem-fine chem-hint">Tap a recipe to add one. Tap again for more.</p>
+                <ul className="chem-recipes" aria-label="Recipes">
+                  {recipes.map((r) => {
+                    const on = list.find((x) => x.recipeId === r.id)
+                    return (
+                      <li key={r.id}>
+                        <button type="button" className={on ? 'is-on' : ''} style={{ '--c': recipeColor(r.id) } as CSSProperties}
+                          onClick={() => addRecipe(r.id, 1)} aria-label={`Add one ${r.name || '(unnamed)'}${r.unverified ? ', unverified' : ''}${on?.count ? `, ${on.count} on the list` : ''}`}>
+                          <span className="chem-recipe-name">{r.name || '(unnamed)'}</span>
+                          <span className="chem-recipe-ing">{r.ingredients.map((i) => `${i.amount} ${i.unit} ${i.name}`).join(', ')}</span>
+                          {r.unverified && <span className="sticker tone-unverified" title="Check the numbers in game">unverified</span>}
+                          {on && Number.isFinite(on.count) && on.count > 0 && <b className="chem-count" aria-hidden="true">{on.count}</b>}
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </>
+            ) : (
+              <p>No recipes. Add one under Edit recipes below.</p>
             )}
-          </>
-        )}
-      </section>
+            {list.length > 0 && (
+              <>
+                <div className="chem-sub-row">
+                  <h3 className="chem-sub">Your list</h3>
+                  <button type="button" className="chem-clear" onClick={() => { setList([]); setCopied('') }}>Clear list</button>
+                </div>
+                <ul className="chem-queue">
+                  {list.map((entry) => {
+                    const r = byId(entry.recipeId)!
+                    const runs = runsFor(entry.count, r.outputPerRun)
+                    const made = runs * r.outputPerRun
+                    const n = Number.isFinite(entry.count) ? entry.count : 0
+                    const drop = () => { setList(list.filter((x) => x !== entry)); setCopied('') }
+                    return (
+                      <li key={r.id}>
+                        <span className="chem-queue-name">
+                          {swatch(recipeColor(r.id))}{r.name || '(unnamed)'}
+                          {runs > 0 && made !== entry.count && <span className="chem-fine"> {runs} run{runs === 1 ? '' : 's'}, makes {made}</span>}
+                        </span>
+                        <span className="chem-stepper">
+                          <button type="button" onClick={() => (n <= 1 ? drop() : setCount(r.id, n - 1))}
+                            aria-label={n <= 1 ? `Remove ${r.name}` : `One less ${r.name}`}>−</button>
+                          <input type="number" min="0" step="1" aria-label={`How many ${r.name}`}
+                            value={Number.isFinite(entry.count) ? entry.count : ''}
+                            onChange={(e) => setCount(r.id, e.target.valueAsNumber)} />
+                          <button type="button" onClick={() => setCount(r.id, n + 1)} aria-label={`One more ${r.name}`}>+</button>
+                        </span>
+                        <button type="button" className="chem-x" onClick={drop} aria-label={`Remove ${r.name}`}>×</button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </>
+            )}
+          </div>
+        </section>
 
-      <Extraction />
+        <section className="win" aria-labelledby={`${ids}-buy`} ref={shopRef}>
+          <div className="win-title">
+            <span id={`${ids}-buy`}>2. Shopping list</span>
+            {rows.length > 0 && (
+              <span className="win-meta">
+                <b className={buyCount ? 'tone-warn' : 'tone-ok'}>{buyCount}</b> to buy
+                {make.length > 0 && <>, <b className="tone-info">{make.length}</b> to make</>}
+              </span>
+            )}
+          </div>
+          <div className="win-body">
+            {rows.length === 0 ? (
+              <>
+                <p className="chem-empty">Tap a recipe to fill this in.</p>
+                <div className="chem-ghost" aria-hidden="true">
+                  <span className="sticker tone-warn">To buy</span><span className="chem-fine">What the shops sell, with amounts</span>
+                  <span className="sticker tone-info">To make</span><span className="chem-fine">Extracts you cook yourself, with steps</span>
+                  <span className="sticker tone-ok">Already have</span><span className="chem-fine">From your Inventory, or type it</span>
+                </div>
+              </>
+            ) : (
+              <>
+                {buyCount > 0 && (
+                  <div className="chem-group">
+                    <h3 className="chem-sub"><span className="sticker tone-warn is-filled">To buy</span>{unmatched(buy)}</h3>
+                    <ul className="chem-items">{buy.map((r) => shopRow(r, 'warn'))}{extraBuy.map(chainRow)}</ul>
+                  </div>
+                )}
+                {make.length > 0 && (
+                  <div className="chem-group">
+                    <h3 className="chem-sub"><span className="sticker tone-info is-filled">To make</span> <span className="chem-fine">steps below</span>{unmatched(make)}</h3>
+                    <ul className="chem-items">{make.map((r) => shopRow(r, 'info'))}</ul>
+                  </div>
+                )}
+                {enough.length > 0 && (
+                  <div className="chem-group">
+                    <h3 className="chem-sub"><span className="sticker tone-ok">Already have</span></h3>
+                    <ul className="chem-items">{enough.map((r) => shopRow(r, 'ok'))}</ul>
+                  </div>
+                )}
+                {buyCount === 0 && make.length === 0 && <p className="chem-done">You have everything for this list.</p>}
+                <div className="chem-copy">
+                  <button type="button" onClick={copy}>Copy shopping list</button>
+                  <span role="status" className="muted">
+                    {copied === 'ok' ? 'Copied.' : copied === 'failed' ? 'Copy was blocked: select the text below.' : ''}
+                  </span>
+                </div>
+                {copied === 'failed' && (
+                  <textarea className="chem-block" readOnly rows={text.split('\n').length + 1} value={text} aria-label="Shopping list text"
+                    onFocus={(e) => e.target.select()} />
+                )}
+              </>
+            )}
+          </div>
+        </section>
+      </div>
 
-      <details className="chemicals-more">
+      {list.length > 0 && !shopInView && (
+        <button type="button" className="chem-jump" onClick={() => shopRef.current?.scrollIntoView({ block: 'start' })}>
+          <span><b className="chem-c-warn">{buyCount}</b> to buy{make.length > 0 && <> · <b className="chem-c-info">{make.length}</b> to make</>}</span>
+          <span aria-hidden="true">Shopping list ↓</span>
+        </button>
+      )}
+
+      {make.map((row, i) => (
+        <MakeSteps key={row.name} name={row.name} chain={rowChain(row)!} extractMl={row.short} color={ingredientColor(row.name)}>
+          {i === 0 && <Extraction inline />}
+        </MakeSteps>
+      ))}
+
+      {make.length === 0 && <Extraction />}
+
+
+      <details className="chem-more">
         <summary>Edit recipes</summary>
-        <table className="chemicals-table">
-          <thead><tr><th scope="col">Recipe</th><th scope="col">Inputs per run</th><th scope="col"><span className="chemicals-sr">Actions</span></th></tr></thead>
-          <tbody>
-            {recipes.map((r) => (
-              <tr key={r.id}>
-                <th scope="row">
-                  {r.name || '(unnamed)'}{r.unverified && <> <span className="sticker tone-unverified">unverified</span></>}
-                  <div className="chemicals-tag">{r.machine || '(no machine)'}, makes {r.outputPerRun} {r.outputUnit}{r.time ? `, ${r.time}` : ''}</div>
-                </th>
-                <td>{r.ingredients.map((i) => `${i.amount} ${i.unit} ${i.name}`).join(', ')}</td>
-                <td className="chemicals-actions">
-                  <button type="button" onClick={() => setDraft(structuredClone(r))} aria-label={`Edit ${r.name}`}>Edit</button>
-                  <button type="button" onClick={() => remove(r)} aria-label={`Delete ${r.name}`}>Delete</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className="chemicals-row">
+        <ul className="chem-edit-list">
+          {recipes.map((r) => (
+            <li key={r.id}>
+              <span>
+                {swatch(recipeColor(r.id))}<strong>{r.name || '(unnamed)'}</strong>{r.unverified && <> <span className="sticker tone-unverified">unverified</span></>}
+                <span className="chem-fine">
+                  {r.ingredients.map((i) => `${i.amount} ${i.unit} ${i.name}`).join(', ')}. {r.machine || '(no machine)'}, makes{' '}
+                  {r.outputPerRun} {r.outputUnit}{r.time ? `, ${r.time}` : ''}
+                </span>
+              </span>
+              <span className="chem-actions">
+                <button type="button" onClick={() => setDraft(structuredClone(r))} aria-label={`Edit ${r.name}`}>Edit</button>
+                <button type="button" onClick={() => remove(r)} aria-label={`Delete ${r.name}`}>Delete</button>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className="chem-row">
           <button type="button" onClick={() => setDraft(blank())}>New recipe</button>
           <button type="button" onClick={reset}>Reset to starter recipes</button>
         </div>
         {draft && <Editor key={draft.id} initial={draft} onSave={save} onCancel={() => setDraft(null)} />}
       </details>
 
-      <details className="chemicals-more">
+      <details className="chem-more">
         <summary>How this works / sources</summary>
         <ul>
           <li>Amounts are the minimum the Chem Finisher needs per item; the share of the main chemical decides the purity grade.</li>
@@ -239,9 +336,10 @@ export default function Chemicals() {
             Have comes from your <a href="#inventory">Inventory</a>, matched by name. Type a number to use your own amount
             instead; clear it to go back to the Inventory amount.
           </li>
-          <li>Extracts you make yourself show a "How to make it" chain sized from what you still need. Mush amounts are estimates.</li>
+          <li>Extracts you make yourself get a "How to make" window sized from what you still need. Mush amounts are estimates.</li>
+          <li>Each recipe keeps its colour in the picker, the list and the shopping list, so you can see which recipe needs what.</li>
         </ul>
-        <dl className="chemicals-sources">
+        <dl className="chem-sources">
           {recipes.map((r) => (
             <div key={r.id}>
               <dt>{r.name || '(unnamed)'}{r.unverified && <> <span className="sticker tone-unverified">unverified</span></>}</dt>
@@ -259,6 +357,7 @@ export default function Chemicals() {
     </div>
   )
 }
+
 
 function Editor({ initial, onSave, onCancel }: { initial: Recipe; onSave: (r: Recipe) => void; onCancel: () => void }) {
   const [r, setR] = useState(initial)
@@ -280,13 +379,13 @@ function Editor({ initial, onSave, onCancel }: { initial: Recipe; onSave: (r: Re
   }
 
   return (
-    <form className="chemicals-editor" onSubmit={submit} aria-label="Edit recipe">
+    <form className="chem-editor" onSubmit={submit} aria-label="Edit recipe">
       <h3>{initial.name ? `Edit ${initial.name}` : 'New recipe'}</h3>
-      <div className="chemicals-row">
+      <div className="chem-row">
         <label>Name <input autoFocus value={r.name} onChange={(e) => set({ name: e.target.value })} required /></label>
         <label>Machine <input value={r.machine} onChange={(e) => set({ machine: e.target.value })} /></label>
       </div>
-      <div className="chemicals-row">
+      <div className="chem-row">
         <label>Output per run <input type="number" min="0" step="any" value={Number.isFinite(r.outputPerRun) ? r.outputPerRun : ''}
           onChange={(e) => set({ outputPerRun: e.target.valueAsNumber })} /></label>
         <label>Output unit <input value={r.outputUnit} onChange={(e) => set({ outputUnit: e.target.value })} /></label>
@@ -295,11 +394,11 @@ function Editor({ initial, onSave, onCancel }: { initial: Recipe; onSave: (r: Re
       <fieldset>
         <legend>Ingredients per run</legend>
         {r.ingredients.map((ing, i) => (
-          <div className="chemicals-row" key={i}>
+          <div className="chem-row" key={i}>
             <label>Name <input value={ing.name} onChange={(e) => setIng(i, { name: e.target.value })} /></label>
             <label>Amount <input type="number" min="0" step="any" value={Number.isFinite(ing.amount) ? ing.amount : ''}
               onChange={(e) => setIng(i, { amount: e.target.valueAsNumber })} /></label>
-            <label>Unit <input className="chemicals-unit" value={ing.unit} onChange={(e) => setIng(i, { unit: e.target.value })} /></label>
+            <label>Unit <input className="chem-unit" value={ing.unit} onChange={(e) => setIng(i, { unit: e.target.value })} /></label>
             <button type="button" onClick={() => set({ ingredients: r.ingredients.filter((_, j) => j !== i) })}
               aria-label={`Remove ingredient ${ing.name || i + 1}`}>Remove</button>
           </div>
@@ -308,12 +407,12 @@ function Editor({ initial, onSave, onCancel }: { initial: Recipe; onSave: (r: Re
           Add ingredient
         </button>
       </fieldset>
-      <label className="chemicals-block">Source URLs (one per line)
+      <label className="chem-block">Source URLs (one per line)
         <textarea rows={2} value={sources} onChange={(e) => setSources(e.target.value)} /></label>
-      <label className="chemicals-block">Notes <textarea rows={2} value={r.notes} onChange={(e) => set({ notes: e.target.value })} /></label>
+      <label className="chem-block">Notes <textarea rows={2} value={r.notes} onChange={(e) => set({ notes: e.target.value })} /></label>
       <label><input type="checkbox" checked={r.unverified} onChange={(e) => set({ unverified: e.target.checked })} /> Unverified</label>
-      {error && <p role="alert" className="chemicals-short">{error}</p>}
-      <div className="chemicals-row">
+      {error && <p role="alert" className="chem-error">{error}</p>}
+      <div className="chem-row">
         <button type="submit">Save recipe</button>
         <button type="button" onClick={onCancel}>Cancel</button>
       </div>
