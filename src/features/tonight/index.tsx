@@ -1,6 +1,6 @@
-import { Fragment, useId, useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { openSaveLoader } from '../../lib/save/open'
-import { ago, byUrgency, headline, summarize, type Tone } from './summary'
+import { ago, headline, summarize, type Tone } from './summary'
 import './tonight.css'
 
 const get = (key: string) => {
@@ -11,6 +11,13 @@ const get = (key: string) => {
   }
 }
 const plural = (n: number, one: string) => `${n.toLocaleString()} ${n === 1 ? one : one + 's'}`
+const read = (key: string): unknown => {
+  try {
+    return JSON.parse(get(key) ?? 'null')
+  } catch {
+    return null
+  }
+}
 const money = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 })
 
 const Arrow = () => (
@@ -58,6 +65,12 @@ export default function Tonight() {
   const [now] = useState(() => Date.now())
   const top = t.buy?.slice(0, 3) ?? []
   const h = headline(t)
+  // The save already filled the bay, so the fallback step is to pull power from it (Energy's first button does that).
+  const fromBay = h.next?.label === 'Add your machines' && !!t.bay && !t.bay.example
+  const title = fromBay ? 'No warnings yet. Check power from your bay to be sure.' : h.title
+  const next = fromBay ? { label: 'Check power from my bay', href: '#energy' } : h.next
+  const spareList = read('modules:spares')
+  const spares = Array.isArray(spareList) ? spareList.reduce((n: number, p) => n + (typeof p?.count === 'number' ? p.count : 1), 0) : 0
   const b = t.battery
   const noDraw = b && (b.kind === 'unknown' || (b.kind === 'self' && b.draw === 0))
   // when the verdict already names the riskiest battery, the Power card shows the other facts
@@ -73,58 +86,15 @@ export default function Tonight() {
     </dl>
   )
 
-  const cards: { key: string; tone: Tone; empty: boolean; node: ReactNode }[] = [
-    t.buy === null ? {
-      key: 'buy', tone: 'info', empty: true,
-      node: <Card title="To buy" href="#chemicals" tone="info"><Step href="#chemicals">Pick what to cook</Step></Card>,
-    } : top.length === 0 ? {
-      key: 'buy', tone: 'ok', empty: false,
-      node: <Card title="To buy" href="#chemicals" tone="ok" figure={0} unit="to buy: you have everything your plan needs" />,
-    } : {
-      key: 'buy', tone: 'warn', empty: false,
-      node: (
-        <Card title="To buy" href="#chemicals" tone="warn" figure={t.buy.length} unit={t.buy.length === 1 ? 'thing to buy' : 'things to buy'}>
-          <ul className="tonight-rows">
-            {top.map((r) => <li key={r.name + r.unit}><span>{r.name}</span><b>{r.short} {r.unit}</b></li>)}
-          </ul>
-          <Step href="#chemicals">{t.buy.length > top.length ? `See all ${t.buy.length}` : 'Open the shopping list'}</Step>
-        </Card>
-      ),
-    },
-
-    !t.bay ? {
-      key: 'bay', tone: 'info', empty: true,
-      node: <Card title="Machine Bay" href="#bay" tone="info"><Step href="#bay">Lay out your Machine Bay</Step></Card>,
-    } : t.bay.example ? {
-      key: 'bay', tone: 'info', empty: false,
-      node: (
-        <Card title="Machine Bay" href="#bay" tone="info" figure={t.bay.kj} unit="kJ a night in the example bay">
-          <Step href="#bay">Lay out your own</Step>
-        </Card>
-      ),
-    } : (() => {
-      const kj = t.bay.kj, draw = t.draw
-      const tone: Tone = draw === null || kj >= draw ? 'ok' : 'warn'
-      return {
-        key: 'bay', tone, empty: false,
-        node: (
-          <Card title="Machine Bay" href="#bay" tone={tone} figure={kj} unit={<>kJ a night from PowerBlocs in <b>{t.bay.name}</b></>}>
-            {draw !== null && (
-              <div className={`tonight-scale tone-${tone}`}>
-                <div className="tonight-bar" aria-hidden="true"><span style={{ width: `${draw > 0 ? Math.min(100, (kj / draw) * 100) : 100}%` }} /></div>
-                <p>{kj >= draw ? 'Covers' : 'Short of'} your machines' <b>{draw.toLocaleString()} kJ</b> draw</p>
-              </div>
-            )}
-          </Card>
-        ),
-      }
-    })(),
-
+  // One fixed order in every state, so spatial memory survives loading a save. Power and buying, the urgent ones, lead.
+  const cards: { key: string; node: ReactNode }[] = [
     !b ? {
-      key: 'power', tone: 'info', empty: true,
-      node: <Card title="Power" href="#energy" tone="info"><Step href="#energy">Add your machines</Step>{gen}</Card>,
+      key: 'power',
+      node: next?.href === '#energy'
+        ? <Card title="Power" href="#energy" tone="info"><p className="tonight-status">Not checked yet</p>{gen}<Step href="#energy">Check power</Step></Card>
+        : <Card title="Power" href="#energy" tone="info"><Step href="#energy">Add your machines</Step>{gen}</Card>,
     } : noDraw ? {
-      key: 'power', tone: t.generator?.tonight ? 'danger' : 'info', empty: false,
+      key: 'power',
       node: (
         <Card title="Power" href="#energy" tone={t.generator?.tonight ? 'danger' : 'info'} figure="?" unit="draw not set">
           {gen}
@@ -132,7 +102,7 @@ export default function Tonight() {
         </Card>
       ),
     } : aboutBatteries && t.risk ? {
-      key: 'power', tone: batTone, empty: false,
+      key: 'power',
       node: (
         <Card title="Power" href="#energy" tone={batTone} figure={t.risk.atRisk} unit={`of ${t.risk.machines} ${t.risk.machines === 1 ? 'battery' : 'batteries'} run dry this week`}>
           {t.risk.runner && (
@@ -146,7 +116,7 @@ export default function Tonight() {
         </Card>
       ),
     } : {
-      key: 'power', tone: t.generator?.tonight ? 'danger' : batTone, empty: false,
+      key: 'power',
       node: (
         <Card
           title="Power"
@@ -165,8 +135,57 @@ export default function Tonight() {
       ),
     },
 
+    t.buy === null ? {
+      key: 'buy',
+      node: <Card title="To buy" href="#chemicals" tone="info"><Step href="#chemicals">Pick what to cook</Step></Card>,
+    } : top.length === 0 ? {
+      key: 'buy',
+      node: <Card title="To buy" href="#chemicals" tone="ok" figure={0} unit="to buy: you have everything your plan needs" />,
+    } : {
+      key: 'buy',
+      node: (
+        <Card title="To buy" href="#chemicals" tone="warn" figure={t.buy.length} unit={t.buy.length === 1 ? 'thing to buy' : 'things to buy'}>
+          <ul className="tonight-rows">
+            {top.map((r) => <li key={r.name + r.unit}><span>{r.name}</span><b>{r.short} {r.unit}</b></li>)}
+          </ul>
+          <Step href="#chemicals">{t.buy.length > top.length ? `See all ${t.buy.length}` : 'Open the shopping list'}</Step>
+        </Card>
+      ),
+    },
+
+    !t.bay ? {
+      key: 'bay',
+      node: <Card title="Machine Bay" href="#bay" tone="info"><Step href="#bay">Lay out your bay</Step></Card>,
+    } : t.bay.example ? {
+      key: 'bay',
+      node: (
+        <Card title="Machine Bay" href="#bay" tone="info" figure={t.bay.kj} unit="kJ a night in the example bay">
+          <Step href="#bay">Lay out your own</Step>
+        </Card>
+      ),
+    } : (() => {
+      const kj = t.bay.kj, draw = t.draw
+      // no draw set = nothing to compare, so no green "covered" claim
+      const tone: Tone = draw === null ? 'info' : kj >= draw ? 'ok' : 'warn'
+      return {
+        key: 'bay',
+        node: (
+          <Card title="Machine Bay" href="#bay" tone={tone} figure={kj} unit="kJ a night">
+            <p className="tonight-fine">{t.bay.name}</p>
+            {draw !== null && (
+              <div className={`tonight-scale tone-${tone}`}>
+                <div className="tonight-bar" aria-hidden="true"><span style={{ width: `${draw > 0 ? Math.min(100, (kj / draw) * 100) : 100}%` }} /></div>
+                <p>{kj >= draw ? 'Covers' : 'Short of'} your machines' <b>{draw.toLocaleString()} kJ</b> draw</p>
+              </div>
+            )}
+            <Step href="#bay">Open the bay</Step>
+          </Card>
+        ),
+      }
+    })(),
+
     t.inventory ? {
-      key: 'inv', tone: 'info', empty: false,
+      key: 'inv',
       node: (
         <Card title="Inventory" href="#inventory" tone="info" figure={t.inventory.count}
           unit={`${t.inventory.count === 1 ? 'item' : 'items'}, ${plural(t.inventory.lines, 'kind')}`}>
@@ -175,10 +194,22 @@ export default function Tonight() {
         </Card>
       ),
     } : {
-      key: 'inv', tone: 'info', empty: true,
+      key: 'inv',
       node: <Card title="Inventory" href="#inventory" tone="info"><Step href="#inventory">Add items</Step></Card>,
     },
   ]
+
+  cards.push(spares > 0 ? {
+    key: 'modules',
+    node: (
+      <Card title="Modules" href="#modules" tone="info" figure={spares} unit={spares === 1 ? 'spare module' : 'spare modules'}>
+        <Step href="#modules">Place them</Step>
+      </Card>
+    ),
+  } : {
+    key: 'modules',
+    node: <Card title="Modules" href="#modules" tone="info"><Step href="#modules">Plan your modules</Step></Card>,
+  })
 
   return (
     <div className="tonight">
@@ -189,7 +220,7 @@ export default function Tonight() {
           <span className="win-meta">{t.save ? `Save loaded ${ago(t.save.at, now)}` : 'No save loaded'}</span>
         </div>
         <div className="win-body">
-          <h3 id="tonight-verdict">{h.title}</h3>
+          <h3 id="tonight-verdict">{title}</h3>
           {h.stickers.length > 0 && (
             <ul className="tonight-stickers" aria-label="Status">
               {h.stickers.map((st) => (
@@ -197,13 +228,13 @@ export default function Tonight() {
               ))}
             </ul>
           )}
-          {(h.next || !t.save) && (
+          {(next || !t.save) && (
             <div className="tonight-actions">
-              {h.next && <a className="primary tonight-go" href={h.next.href}>{h.next.label} <Arrow /></a>}
+              {next && <a className="primary tonight-go" href={next.href}>{next.label} <Arrow /></a>}
               {!t.save && (
                 <>
-                  <button type="button" className={h.next ? 'tonight-go' : 'primary tonight-go'} onClick={openSaveLoader}>Load my save</button>
-                  <p className="muted">Fills in your inventory, Machine Bay and batteries from the game. Nothing leaves your device.</p>
+                  <button type="button" className={next ? 'tonight-go' : 'primary tonight-go'} onClick={openSaveLoader}>Load my save</button>
+                  <p className="muted">Fills in your inventory and Machine Bay from the game. Nothing leaves your device.</p>
                 </>
               )}
             </div>
@@ -211,14 +242,14 @@ export default function Tonight() {
         </div>
         {t.save && (
           <div className="tonight-save">
-            <p><strong>{t.save.fileName}</strong>: {plural(t.save.items, 'item')}, {plural(t.save.bays, 'machine bay')}</p>
+            <p><strong>{t.save.fileName}</strong>: {plural(t.save.items, 'kind')} of item, {plural(t.save.bays, 'machine bay')}</p>
             <button type="button" onClick={openSaveLoader}>Load a newer save</button>
           </div>
         )}
       </section>
 
       <div className="tonight-cards">
-        {byUrgency(cards).map((c) => <Fragment key={c.key}>{c.node}</Fragment>)}
+        {cards.map((c) => <div key={c.key}>{c.node}</div>)}
       </div>
     </div>
   )

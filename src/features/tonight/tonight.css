@@ -1,5 +1,5 @@
-/* Tonight: one loud verdict window (title bar filled in the verdict's colour), then summary windows sorted by
-   urgency. Each window's title bar is tinted by its tone and its key number is a big Barlow figure in that tone:
+/* Tonight: one loud verdict window (title bar filled in the verdict's colour), then summary windows in a fixed
+   order (power, buying, bay, inventory, modules). Each window's title bar is tinted by its tone and its key number is a big Barlow figure in that tone:
    green good, orange soon, red tonight, teal neutral or unknown. The global .tone-* classes set --tone. */
 .tonight {
   display: grid;
@@ -28,6 +28,7 @@
   /* Barlow, not Pixelify: the verdict carries nights and machine names, and Pixelify's 2 reads as an 8 */
   font: 700 clamp(1.75rem, 1.2rem + 2.2vw, 2.9rem)/1.05 var(--font);
   letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 
 /* teal is kept for the title bar and the button, so the call to action stands out */
@@ -67,7 +68,7 @@
   align-items: center;
   gap: 6px;
   padding: 8px 18px;
-  font-size: 1.05rem;
+  font-size: 1rem;
   text-decoration: none;
 }
 
@@ -99,16 +100,24 @@
   color: var(--text);
 }
 
-/* summary windows: no stretching, so an empty card stays as small as its one step */
+/* summary windows share one row height; each card's step sits on its bottom edge */
 .tonight-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: calc(var(--cell) * 2);
 }
 
-.tonight-card .win-title {
+.tonight-cards > div {
+  display: grid;
+}
+
+.tonight-card {
   position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.tonight-card .win-title {
   background: color-mix(in srgb, var(--tone) 22%, var(--titlebar));
 }
 
@@ -117,7 +126,7 @@
   text-decoration: none;
 }
 
-/* the whole title bar is the link */
+/* the whole card is the link, a big thumb target; the step inside stays its own link to the same tab */
 .tonight-card .win-title a::after {
   content: '';
   position: absolute;
@@ -138,11 +147,14 @@
 }
 
 .tonight-card .win-body {
-  padding: 12px 14px 14px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px 12px;
 }
 
 .tonight-card.is-empty .win-body {
-  padding: 6px 14px;
+  padding: 6px 12px;
 }
 
 .tonight-fig {
@@ -155,12 +167,11 @@
 
 .tonight-fig .big-num {
   color: var(--tone);
-  font-size: 2.75rem;
   margin: 0;
 }
 
 .tonight-unit {
-  flex: 1 1 8ch;
+  flex: 1 1 14ch;
   line-height: 1.25;
   color: var(--muted);
 }
@@ -171,6 +182,21 @@
 
 .tonight-card p {
   margin: 0;
+}
+
+/* the bay's name under its figure, and a plain status where there is nothing to count yet */
+.tonight-card .tonight-fine {
+  margin: -4px 0 6px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.tonight-status {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--muted);
 }
 
 .tonight-step {
@@ -187,11 +213,15 @@
 }
 
 .tonight-card .tonight-step {
-  margin-top: 6px;
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+  margin-top: auto;
+  padding-top: 6px;
 }
 
 .tonight-card.is-empty .tonight-step {
-  margin-top: 0;
+  padding-top: 0;
 }
 
 .tonight-arrow {
