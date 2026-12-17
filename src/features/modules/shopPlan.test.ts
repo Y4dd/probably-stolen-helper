@@ -33,4 +33,10 @@ describe('planShop', () => {
     expect(r.plans[0].machine.key).toBe('b')
     expect(r.plans.map((pl) => pl.layout.total.q)).toEqual([16, 8])
   })
+  it('fills a machine set to max first, and one with a target only up to it', () => {
+    const max = planShop(shop, { order: ['b', 'a'], mode: {}, goal: {}, amount: { a: 'max' } }, 10)
+    expect(max.plans.find((pl) => pl.machine.key === 'a')!.layout.total.q).toBe(32)
+    const upTo = planShop(shop, { order: ['a', 'b'], mode: {}, goal: {}, amount: { a: 20 } }, 10)
+    expect(upTo.plans.map((pl) => pl.layout.total.q)).toEqual([24, 8])
+  })
 })

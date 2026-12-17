@@ -5,7 +5,9 @@ import { bayMask, bestLayout, evaluate, orientations, score, type Cell, type Goa
 
 /** plan: gives and takes modules. keep: left exactly as it is. empty: its modules go to the others. */
 export type Mode = 'plan' | 'keep' | 'empty'
-export type ShopPrefs = { order: string[]; mode: Record<string, Mode>; goal: Record<string, Goal> }
+/** share: takes turns with the others. max: fills up first. A number: fills first until its goal stat reaches it. */
+export type Amount = 'share' | 'max' | number
+export type ShopPrefs = { order: string[]; mode: Record<string, Mode>; goal: Record<string, Goal>; amount?: Record<string, Amount> }
 export type Move = { piece: Piece; from: string } // from: a machine name, or 'spares'
 export type MachinePlan = {
   machine: ShopMachine
@@ -67,40 +69,46 @@ export function planShop(shop: Shop, prefs: ShopPrefs, tries = 40): ShopResult {
     return { machine: m, info, mode, goal, mask, layout, before, moveIn: [], takeOut: [] }
   })
 
-  // Take turns: in rank order, each machine takes the one free module (and spot) that helps it most, until none helps.
-  // Turns spread modules out instead of letting the first machine take everything.
   const active = plans.filter((pl) => pl.mode === 'plan')
+  /** One turn: the machine takes the free module and spot that helps it most. False if nothing helps. */
+  const pickOne = (pl: MachinePlan): boolean => {
+    const w = pl.info?.weight ?? { p: 1, e: 1, q: 1 }
+    const H = pl.mask.length, W = pl.mask[0].length
+    const used = pl.mask.map((r) => r.map((ok) => !ok))
+    for (const p of pl.layout.placed) for (const [x, y] of p.cells) used[y][x] = true
+    const cur = score(pl.layout.total, pl.goal, w)
+    let best: { piece: Tagged; cells: Cell[]; s: number } | null = null
+    const seen = new Set<string>()
+    for (const piece of pool) {
+      const sig = JSON.stringify([piece.kind, piece.cells, piece.stats, piece.traits, piece.shape])
+      if (seen.has(sig)) continue // identical modules give identical results
+      seen.add(sig)
+      for (const shape of orientations(piece.cells))
+        for (let y = 0; y < H; y++)
+          for (let x = 0; x < W; x++) {
+            const cells = shape.map(([cx, cy]) => [cx + x, cy + y] as Cell)
+            if (cells.some(([cx, cy]) => cx >= W || cy >= H || used[cy][cx])) continue
+            const contact = cells.reduce((n, [cx, cy]) => n + [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => used[cy + dy]?.[cx + dx] ?? true).length, 0)
+            // a module already in this machine wins a tie, so the plan asks for as few moves as it can
+            const s = score(evaluate([...pl.layout.placed, { piece, copy: 0, cells }]).total, pl.goal, w) + contact * 1e-3 + (piece.from === pl.machine.name ? 0.5 : 0)
+            if (s > cur + 0.6 && (!best || s > best.s)) best = { piece, cells, s }
+          }
+    }
+    if (!best) return false
+    const placed = [...pl.layout.placed, { piece: best.piece, copy: 0, cells: best.cells }]
+    pl.layout = { placed, left: [], total: evaluate(placed).total }
+    pool = pool.filter((p) => p !== best!.piece)
+    return true
+  }
+  const amount = (pl: MachinePlan) => prefs.amount?.[pl.machine.key] ?? 'share'
+  const done = (pl: MachinePlan) => { const a = amount(pl); return typeof a === 'number' && pl.layout.total[pl.goal] >= a }
+  // machines set to max out or to reach a level fill first, in rank order
+  for (const pl of active) if (amount(pl) !== 'share') while (!done(pl) && pickOne(pl));
+  // the rest take turns, which spreads modules out instead of letting the first machine take everything
+  const sharing = active.filter((pl) => amount(pl) === 'share')
   for (let progress = true; progress; ) {
     progress = false
-    for (const pl of active) {
-      const w = pl.info?.weight ?? { p: 1, e: 1, q: 1 }
-      const H = pl.mask.length, W = pl.mask[0].length
-      const used = pl.mask.map((r) => r.map((ok) => !ok))
-      for (const p of pl.layout.placed) for (const [x, y] of p.cells) used[y][x] = true
-      const cur = score(pl.layout.total, pl.goal, w)
-      let best: { piece: Tagged; cells: Cell[]; s: number } | null = null
-      const seen = new Set<string>()
-      for (const piece of pool) {
-        const sig = JSON.stringify([piece.kind, piece.cells, piece.stats, piece.traits, piece.shape])
-        if (seen.has(sig)) continue // identical modules give identical results
-        seen.add(sig)
-        for (const shape of orientations(piece.cells))
-          for (let y = 0; y < H; y++)
-            for (let x = 0; x < W; x++) {
-              const cells = shape.map(([cx, cy]) => [cx + x, cy + y] as Cell)
-              if (cells.some(([cx, cy]) => cx >= W || cy >= H || used[cy][cx])) continue
-              const contact = cells.reduce((n, [cx, cy]) => n + [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => used[cy + dy]?.[cx + dx] ?? true).length, 0)
-              // a module already in this machine wins a tie, so the plan asks for as few moves as it can
-              const s = score(evaluate([...pl.layout.placed, { piece, copy: 0, cells }]).total, pl.goal, w) + contact * 1e-3 + (piece.from === pl.machine.name ? 0.5 : 0)
-              if (s > cur + 0.6 && (!best || s > best.s)) best = { piece, cells, s }
-            }
-      }
-      if (!best) continue
-      const placed = [...pl.layout.placed, { piece: best.piece, copy: 0, cells: best.cells }]
-      pl.layout = { placed, left: [], total: evaluate(placed).total }
-      pool = pool.filter((p) => p !== best!.piece)
-      progress = true
-    }
+    for (const pl of sharing) if (pickOne(pl)) progress = true
   }
   // then tidy each machine's arrangement with the full search, keeping it only if every module still fits and it scores no worse
   for (const pl of active) {

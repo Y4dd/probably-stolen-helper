@@ -7,7 +7,7 @@ export const STAT = { p: 'Performance', e: 'Efficiency', q: 'Quality' } as const
 export const KEYS = ['p', 'e', 'q'] as const
 export const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`)
 
-export const KIND_NAME = (kind: string) => (kind === 'node-small' ? 'Node (Small)' : kind === 'node-medium' ? 'Node (Medium)' : (moduleById(kind)?.name ?? kind))
+export const KIND_NAME = (kind: string) => (kind === 'node-small' ? 'Node (Small)' : kind === 'node-medium' ? 'Node (Medium)' : kind === 'node' ? 'Node' : (moduleById(kind)?.name ?? kind))
 export const isNode = (kind: string) => kind.startsWith('node')
 /** Cap colour as in game: red Performance, gold Quality, green Efficiency, purple glitched. */
 export function typeColor(kind: string, stats?: Stats): string {

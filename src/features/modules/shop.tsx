@@ -59,14 +59,15 @@ export default function ShopView() {
   return (
     <div className="shop">
       <p className="mod-fine">
-        Machines higher up pick first from every free module: the ones in machines set to Plan or Empty it, and {spares} spare
-        {spares === 1 ? '' : 's'}. Machine-only modules stay where they are.
+        Machines set to Max it or Up to a level fill first, in rank order; the rest take turns. Free modules are the ones in
+        machines set to Plan or Empty it, and {spares} spare{spares === 1 ? '' : 's'}. Machine-only modules stay where they are.
       </p>
       <ol className="shop-list">
         {list.map((m, i) => {
           const info = machineInfo(m)
           const mode = modeOf(m, prefs)
           const goal = prefs.goal[m.key] ?? defaultGoal(info)
+          const amount = prefs.amount?.[m.key] ?? 'share'
           const pl = plan(m.key)
           return (
             <li key={m.key} className={`shop-machine is-${mode}`}>
@@ -88,6 +89,22 @@ export default function ShopView() {
                       </button>
                     ))}
                   </div>
+                  {mode === 'plan' && (
+                    <div className="mod-seg" role="group" aria-label={`How much ${m.name} gets`}>
+                      <button type="button" aria-pressed={amount === 'share'} title="Takes turns with the other machines" onClick={() => change({ amount: { ...prefs.amount, [m.key]: 'share' } })}>Share</button>
+                      <button type="button" aria-pressed={amount === 'max'} title="Picks before the sharing machines, as much as helps" onClick={() => change({ amount: { ...prefs.amount, [m.key]: 'max' } })}>Max it</button>
+                      <label className={`shop-target ${typeof amount === 'number' ? 'is-on' : ''}`}>
+                        Up to
+                        <input
+                          type="number" min={1} max={999} inputMode="numeric" placeholder="100"
+                          value={typeof amount === 'number' ? amount : ''}
+                          aria-label={`Target ${STAT[goal]} for ${m.name}`}
+                          onChange={(e) => change({ amount: { ...prefs.amount, [m.key]: e.target.value ? Math.max(1, Number(e.target.value)) : 'share' } })}
+                        />
+                        % {STAT[goal]}
+                      </label>
+                    </div>
+                  )}
                   {mode === 'plan' && (
                     <div className="mod-goal" role="group" aria-label={`Goal for ${m.name}`}>
                       {KEYS.filter((k) => info.weight[k] > 0).map((k) => (
@@ -112,6 +129,9 @@ export default function ShopView() {
                       </span>
                     ))}
                   </p>
+                  {typeof amount === 'number' && pl.mode === 'plan' && pl.layout.total[pl.goal] < amount && (
+                    <p className="mod-note">Can't reach {amount}% {STAT[pl.goal]} with the modules left over: this gets {signed(pl.layout.total[pl.goal])}%. Rank it higher or set machines above it to Share.</p>
+                  )}
                   {pl.moveIn.length > 0 && (
                     <p className="shop-moves">
                       <b>Bring in:</b>{' '}
