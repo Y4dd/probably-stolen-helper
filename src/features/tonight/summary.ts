@@ -16,7 +16,8 @@ export type Tonight = {
   buy: ShopRow[] | null
   bay: { name: string; kj: number; example: boolean } | null
   /** Worst battery first; null = no machines in Energy. */
-  battery: { name: string; text: string; kind: Status["kind"]; urgent: boolean; draw: number | null } | null
+  /** nights = nights until it runs dry, only for 'soon' and 'ok'. */
+  battery: { name: string; text: string; kind: Status["kind"]; urgent: boolean; draw: number | null; nights: number | null } | null
   /** Energy's verdict over every machine; null = no machines. */
   power: { severity: Severity; text: string } | null
   /** null = never set (missing, or still Energy's untouched default). */
@@ -70,7 +71,8 @@ function battery(ms: Machine[]): Tonight['battery'] {
   const worst = worstFirst(ms)[0]
   if (!worst) return null
   const s = status(worst)
-  return { name: worst.name, text: statusText(s), kind: s.kind, urgent: s.kind === 'tonight' || s.kind === 'soon', draw: worst.draw }
+  const nights = s.kind === 'soon' || s.kind === 'ok' ? s.nights : null
+  return { name: worst.name, text: statusText(s), kind: s.kind, urgent: s.kind === 'tonight' || s.kind === 'soon', draw: worst.draw, nights }
 }
 
 function generator(get: Get): Tonight['generator'] {
@@ -122,27 +124,36 @@ export function ago(then: number, now: number): string {
 
 export type Sticker = { text: string; tone: 'danger' | 'warn' | 'ok' | 'info' | 'plain'; filled: boolean }
 
-/** The night's one-line verdict and its warning stickers, worst first. Every sticker carries its meaning in text. */
-export function headline(t: Tonight): { title: string; stickers: Sticker[] } {
+export type Tone = 'danger' | 'warn' | 'ok' | 'info'
+type Step = { label: string; href: string }
+
+/**
+ * The night's one-line verdict, its colour, the one next step and its warning stickers, worst first.
+ * next = null: either all is well, or (no save loaded) the next step is Load my save. Stickers carry their meaning in text.
+ */
+export function headline(t: Tonight): { title: string; tone: Tone; next: Step | null; stickers: Sticker[] } {
   const stickers: Sticker[] = []
   const p = t.power
+  const noDraw = p?.severity === 'unknown' || (!!p && /no draw set/.test(p.text))
   if (t.generator?.tonight) stickers.push({ text: 'Generator stops tonight', tone: 'danger', filled: true })
   if (p?.severity === 'tonight') stickers.push({ text: 'Runs dry tonight', tone: 'danger', filled: true })
   if (p?.severity === 'soon') stickers.push({ text: 'Runs dry soon', tone: 'warn', filled: false })
   if (t.buy?.length) stickers.push({ text: `Buy ${t.buy.length}`, tone: 'plain', filled: false })
-  if (p?.severity === 'unknown' || (p && /no draw set/.test(p.text))) stickers.push({ text: 'Draw not set', tone: 'info', filled: false })
+  if (noDraw) stickers.push({ text: 'Draw not set', tone: 'info', filled: false })
   if (t.buy && !t.buy.length) stickers.push({ text: 'Stocked', tone: 'ok', filled: false })
-  if (p?.severity === 'ok' && !/no draw set/.test(p.text)) stickers.push({ text: 'Power OK', tone: 'ok', filled: false })
+  if (p?.severity === 'ok' && !noDraw) stickers.push({ text: 'Power OK', tone: 'ok', filled: false })
   if (!p && (t.save || t.bay)) stickers.push({ text: 'Power not checked', tone: 'info', filled: false })
   if (t.bay?.example) stickers.push({ text: 'Example bay', tone: 'info', filled: false })
 
   const n = t.buy?.length ?? 0
-  const title =
-    t.generator?.tonight ? 'The generator stops powering the store tonight'
-    : p && (p.severity === 'tonight' || p.severity === 'soon') ? p.text
-    : n ? `Buy ${n} ${n === 1 ? 'thing' : 'things'} before you cook`
-    : p ? p.text
-    : !t.save && !t.buy && !t.inventory && (!t.bay || t.bay.example) ? 'Nothing planned yet. Load your save to start.'
-    : 'No warnings yet. Add your machines in Energy to check power.'
-  return { title, stickers }
+  const empty = !t.save && !t.buy && !t.inventory && (!t.bay || t.bay.example)
+  const energy = (label: string): Step => ({ label, href: '#energy' })
+  const [title, tone, next]: [string, Tone, Step | null] =
+    t.generator?.tonight ? ['The generator stops powering the store tonight', 'danger', energy('Check the generator')]
+    : p && (p.severity === 'tonight' || p.severity === 'soon') ? [p.text, p.severity === 'tonight' ? 'danger' : 'warn', energy('See your batteries')]
+    : n ? [`Buy ${n} ${n === 1 ? 'thing' : 'things'} before you cook`, 'warn', { label: 'Open the shopping list', href: '#chemicals' }]
+    : p ? [p.text, noDraw ? 'info' : 'ok', noDraw ? energy('Set the missing draw') : null]
+    : empty ? ['Nothing planned yet. Load your save to start.', 'info', null]
+    : ['No warnings yet. Add your machines in Energy to check power.', 'info', energy('Add your machines')]
+  return { title, tone, next, stickers }
 }

@@ -31,7 +31,7 @@ describe('summarize', () => {
       ],
       'energy:reactor': { integrity: 30, baseLoss: 5, upgrades: 0 },
     }))
-    expect(t.battery).toMatchObject({ name: 'Dying', text: 'Runs dry tonight', urgent: true })
+    expect(t.battery).toMatchObject({ name: 'Dying', text: 'Runs dry tonight', urgent: true, nights: null })
     expect(t.generator).toEqual({ storePower: 'tonight', explodes: 'in 6 nights', tonight: true })
   })
   it('does not give an all-clear for a machine with no draw set', () => {
@@ -53,14 +53,14 @@ describe('summarize', () => {
 
 describe('headline', () => {
   it('asks for a save when nothing is set', () => {
-    expect(headline(summarize(from({})))).toEqual({ title: 'Nothing planned yet. Load your save to start.', stickers: [] })
+    expect(headline(summarize(from({})))).toEqual({ title: 'Nothing planned yet. Load your save to start.', tone: 'info', next: null, stickers: [] })
   })
   it('leads with what runs dry tonight, worst sticker first', () => {
     const h = headline(summarize(from({
       'energy:machines': [{ id: '2', name: 'Evaporator', capacity: 10, charge: 1, draw: 2, received: 0 }],
       'chemicals:list': [{ recipeId: SEED_RECIPES[0].id, count: 1 }],
     })))
-    expect(h.title).toBe('Evaporator runs dry tonight')
+    expect(h).toMatchObject({ title: 'Evaporator runs dry tonight', tone: 'danger', next: { href: '#energy' } })
     expect(h.stickers[0]).toEqual({ text: 'Runs dry tonight', tone: 'danger', filled: true })
     expect(h.stickers.some((s) => s.text.startsWith('Buy '))).toBe(true)
   })
@@ -68,6 +68,15 @@ describe('headline', () => {
     const h = headline(summarize(from({ 'bay:layout': defaultStore() })))
     expect(h.title).toBe('Nothing planned yet. Load your save to start.')
     expect(h.stickers.map((s) => s.text)).toEqual(['Power not checked', 'Example bay'])
+  })
+  it('points to the shopping list when only buying is left', () => {
+    const h = headline(summarize(from({ 'chemicals:list': [{ recipeId: SEED_RECIPES[0].id, count: 1 }] })))
+    expect(h).toMatchObject({ tone: 'warn', next: { href: '#chemicals' } })
+  })
+  it('is green with no next step when every machine makes it', () => {
+    const t = summarize(from({ 'energy:machines': [{ id: '1', name: 'Fine', capacity: 100, charge: 50, draw: 5, received: 1 }] }))
+    expect(t.battery).toMatchObject({ kind: 'ok', nights: 13 })
+    expect(headline(t)).toMatchObject({ title: 'Fine makes it through tonight', tone: 'ok', next: null })
   })
 })
 
