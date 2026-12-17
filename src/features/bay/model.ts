@@ -108,7 +108,6 @@ export type CatalogItem = {
   group: 'basic' | 'yours' | 'machines'
 }
 
-const L_PINK: [number, number][] = [...rectCells(2, 3), [2, 1], [2, 2]]
 const refFootprint = (id: string) => {
   const m = /^(\d+) x (\d+)$/.exec(ENTRIES.find((e) => e.id === id)?.stats.footprint?.value ?? '')
   return m ? { w: Number(m[1]), h: Number(m[2]) } : null
@@ -123,7 +122,7 @@ export const CATALOG: CatalogItem[] = [
   { catalogId: 'my-filter', name: 'Filter', w: 3, h: 4, kind: 'target', group: 'yours' },
   { catalogId: 'my-grow-tube', name: 'Grow tube', w: 3, h: 4, kind: 'target', group: 'yours' },
   { catalogId: 'my-grey-unit', name: 'Grey unit', w: 3, h: 3, kind: 'target', group: 'yours' },
-  { catalogId: 'my-pink-unit', name: 'Pink unit', w: 3, h: 3, cells: L_PINK, kind: 'target', group: 'yours' },
+  { catalogId: 'my-pink-unit', name: 'Pink unit', w: 3, h: 3, kind: 'target', group: 'yours' },
   { catalogId: 'my-spare', name: 'Spare cylinder', w: 1, h: 2, kind: 'other', group: 'yours' },
   { catalogId: 'my-green-cap', name: 'Green-capped item', w: 1, h: 2, kind: 'other', group: 'yours' },
   { catalogId: 'my-device', name: 'Device', w: 1, h: 2, kind: 'other', group: 'yours' },
@@ -230,8 +229,13 @@ export function normalizeStore(raw: unknown, fallback: () => BayStore = defaultS
     const bay: Bay = { name: typeof b.name === 'string' && b.name ? b.name : 'Bay', w: b.w, h: b.h, items: [] }
     const uids = new Set<string>()
     for (const v of Array.isArray(b.items) ? b.items : []) {
-      const it = cleanItem(v)
+      let it = cleanItem(v)
       if (!it) continue
+      // the pink unit was once drawn missing a corner; it is a full 3 × 3. Keep the old shape only if the full one would overlap.
+      if (it.catalogId === 'my-pink-unit' && it.cells) {
+        const { cells: _old, ...full } = it
+        if (!canPlace(bay, full)) it = full
+      }
       if (uids.has(it.uid)) it.uid = newUid()
       if (canPlace(bay, it)) continue
       uids.add(it.uid)

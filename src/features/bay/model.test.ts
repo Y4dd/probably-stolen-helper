@@ -10,8 +10,8 @@ const mk = (p: Partial<BayItem>): BayItem =>
 const sorted = (c: [number, number][]) => c.map(([x, y]) => `${x},${y}`).sort()
 
 describe('bay model', () => {
-  it('scores the old in-game layout at 42 kJ and the best known at 52 kJ', () => {
-    expect(scoreBay({ items: fromLayout(CUR) }).kj).toBe(42)
+  it('scores the old in-game layout at 44 kJ and the best known at 52 kJ', () => {
+    expect(scoreBay({ items: fromLayout(CUR) }).kj).toBe(44)
     expect(scoreBay({ items: fromLayout(OPT) }).kj).toBe(52)
   })
 
@@ -31,7 +31,7 @@ describe('bay model', () => {
     expect(sorted(cellsOf({ ...L, rot: 2 }))).toEqual(sorted([[0, 0], [1, 0], [1, 1]])) // XX / .X
     expect(sorted(cellsOf({ ...L, rot: 3 }))).toEqual(sorted([[1, 0], [0, 1], [1, 1]])) // .X / XX
     const pink = CATALOG.find((c) => c.catalogId === 'my-pink-unit')!
-    expect(cellsOf({ ...mk(pink), rot: 1 })).toHaveLength(8)
+    expect(cellsOf({ ...mk(pink), rot: 1 })).toHaveLength(9)
   })
 
   it('refuses overlaps and out-of-bounds placements, but lets an L-shape nest in its notch', () => {

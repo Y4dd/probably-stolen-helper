@@ -21,7 +21,7 @@ describe('summarize', () => {
     expect(t.buy?.[0]).toMatchObject({ name: ing.name, short: ing.amount * 3 - 1 })
   })
   it('scores the active bay', () => {
-    expect(summarize(from({ 'bay:layout': defaultStore() })).bay).toMatchObject({ kj: 42, example: true })
+    expect(summarize(from({ 'bay:layout': defaultStore() })).bay).toMatchObject({ kj: 44, example: true })
   })
   it('picks the riskiest battery and generator nights', () => {
     const t = summarize(from({
