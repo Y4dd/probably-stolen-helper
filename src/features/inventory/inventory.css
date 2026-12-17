@@ -20,7 +20,7 @@
 }
 
 .inventory :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -56,12 +56,12 @@
 }
 
 .inventory-error {
-  color: var(--accent);
+  color: var(--danger);
   white-space: pre-line;
 }
 
 .inventory-neg {
-  color: var(--accent);
+  color: var(--danger);
 }
 
 .inventory-scroll {
@@ -174,7 +174,7 @@
 .inventory .inventory-primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: var(--bg);
+  color: var(--ink);
   font-weight: 600;
   padding: 4px 16px;
 }
@@ -280,7 +280,7 @@
 }
 
 .inventory .inventory-delete {
-  color: var(--accent);
+  color: var(--danger);
 }
 
 .inventory-more {

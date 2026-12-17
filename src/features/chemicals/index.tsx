@@ -115,7 +115,7 @@ export default function Chemicals() {
                     onChange={(e) => setCount(r.id, e.target.valueAsNumber)} />
                   <span>
                     {r.name || '(unnamed)'}
-                    {r.unverified && <span className="chemicals-tag" title="Check the numbers in game"> unverified</span>}
+                    {r.unverified && <> <span className="sticker tone-unverified" title="Check the numbers in game">unverified</span></>}
                     {runs > 0 && made !== entry.count && (
                       <span className="muted"> ({runs} run{runs === 1 ? '' : 's'}, makes {made})</span>
                     )}
@@ -175,7 +175,7 @@ export default function Chemicals() {
                           </span>
                         </td>
                         <td className={row.short > 0 ? 'chemicals-short' : 'chemicals-ok'}>
-                          {row.short > 0 ? `${row.short} ${row.unit}${chain ? ' to make' : ''}` : 'enough'}
+                          {row.short > 0 ? `${row.short} ${row.unit}${chain ? ' to make' : ''}` : <span className="sticker tone-ok">enough</span>}
                         </td>
                       </tr>
                       {chain && row.short > 0 && (
@@ -212,7 +212,7 @@ export default function Chemicals() {
             {recipes.map((r) => (
               <tr key={r.id}>
                 <th scope="row">
-                  {r.name || '(unnamed)'}{r.unverified && <span className="chemicals-tag"> unverified</span>}
+                  {r.name || '(unnamed)'}{r.unverified && <> <span className="sticker tone-unverified">unverified</span></>}
                   <div className="chemicals-tag">{r.machine || '(no machine)'}, makes {r.outputPerRun} {r.outputUnit}{r.time ? `, ${r.time}` : ''}</div>
                 </th>
                 <td>{r.ingredients.map((i) => `${i.amount} ${i.unit} ${i.name}`).join(', ')}</td>
@@ -244,7 +244,7 @@ export default function Chemicals() {
         <dl className="chemicals-sources">
           {recipes.map((r) => (
             <div key={r.id}>
-              <dt>{r.name || '(unnamed)'}{r.unverified && <span className="chemicals-tag"> unverified</span>}</dt>
+              <dt>{r.name || '(unnamed)'}{r.unverified && <> <span className="sticker tone-unverified">unverified</span></>}</dt>
               <dd className="muted">
                 {r.notes}{r.notes && r.sources.length > 0 && ' '}
                 {r.sources.length === 0 && !r.notes && 'No source.'}

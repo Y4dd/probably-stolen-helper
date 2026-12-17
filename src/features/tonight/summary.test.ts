@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ago, summarize } from './summary'
+import { ago, headline, summarize } from './summary'
+import { REACTOR } from '../energy/data'
 import { SEED_RECIPES } from '../chemicals/recipes'
 import { defaultStore } from '../bay/model'
 
@@ -7,7 +8,7 @@ const from = (o: Record<string, unknown>) => (k: string) => (k in o ? (typeof o[
 
 describe('summarize', () => {
   it('gives empty states when nothing is stored', () => {
-    expect(summarize(from({}))).toEqual({ save: null, buy: null, bay: null, battery: null, generator: null, inventory: null })
+    expect(summarize(from({}))).toEqual({ save: null, buy: null, bay: null, battery: null, power: null, generator: null, inventory: null })
   })
   it('treats corrupt values as empty', () => {
     const t = summarize(from({ 'chemicals:list': '{x', 'bay:layout': 'nope', 'energy:machines': '[{"name":1}]', 'inventory:items': '{' }))
@@ -31,7 +32,7 @@ describe('summarize', () => {
       'energy:reactor': { integrity: 30, baseLoss: 5, upgrades: 0 },
     }))
     expect(t.battery).toMatchObject({ name: 'Dying', text: 'Runs dry tonight', urgent: true })
-    expect(t.generator).toEqual({ storePower: 'tonight', explodes: 'in 6 nights' })
+    expect(t.generator).toEqual({ storePower: 'tonight', explodes: 'in 6 nights', tonight: true })
   })
   it('does not give an all-clear for a machine with no draw set', () => {
     const t = summarize(from({ 'energy:machines': [
@@ -40,9 +41,33 @@ describe('summarize', () => {
     ] }))
     expect(t.battery).toMatchObject({ name: 'Unknown', kind: 'unknown' })
   })
+  it('ignores the untouched default generator Energy stores on first open', () => {
+    const r = { integrity: REACTOR.startIntegrity.value, baseLoss: REACTOR.baseLossPerNight.value, upgrades: 0 }
+    expect(summarize(from({ 'energy:reactor': r })).generator).toBeNull()
+  })
   it('counts inventory', () => {
     const t = summarize(from({ 'inventory:items': [{ name: 'a', quantity: 2, unitValue: 5 }, { name: 'b', quantity: 1, unitValue: 0 }] }))
     expect(t.inventory).toEqual({ lines: 2, count: 3, value: 10 })
+  })
+})
+
+describe('headline', () => {
+  it('asks for a save when nothing is set', () => {
+    expect(headline(summarize(from({})))).toEqual({ title: 'Nothing planned yet. Load your save to start.', stickers: [] })
+  })
+  it('leads with what runs dry tonight, worst sticker first', () => {
+    const h = headline(summarize(from({
+      'energy:machines': [{ id: '2', name: 'Evaporator', capacity: 10, charge: 1, draw: 2, received: 0 }],
+      'chemicals:list': [{ recipeId: SEED_RECIPES[0].id, count: 1 }],
+    })))
+    expect(h.title).toBe('Evaporator runs dry tonight')
+    expect(h.stickers[0]).toEqual({ text: 'Runs dry tonight', tone: 'danger', filled: true })
+    expect(h.stickers.some((s) => s.text.startsWith('Buy '))).toBe(true)
+  })
+  it('does not call the example bay an all-clear', () => {
+    const h = headline(summarize(from({ 'bay:layout': defaultStore() })))
+    expect(h.title).toBe('Nothing planned yet. Load your save to start.')
+    expect(h.stickers.map((s) => s.text)).toEqual(['Power not checked', 'Example bay'])
   })
 })
 

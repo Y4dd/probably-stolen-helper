@@ -16,7 +16,7 @@ const host = (url: string) => {
 export function BatchTip() {
   return (
     <p className="chemicals-tip">
-      <strong>Alternative (player tip, unverified):</strong> players report that splitting the mush into small batches
+      <span className="sticker tone-unverified">unverified</span> <strong>Alternative (player tip):</strong> players report that splitting the mush into small batches
       and reusing the same alcohol needs far less of it, for example 4 batches of 25 ml with about 100 ml of alcohol
       instead of 500 ml at once. No guide explains why. A likely reason is that the game compares the alcohol to the
       mush that hasn't turned into extract yet, so converted batches stop counting. The only documented way to reuse

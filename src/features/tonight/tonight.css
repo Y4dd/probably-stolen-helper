@@ -1,48 +1,112 @@
-.tonight-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-  gap: 12px;
-  margin-top: 16px;
+/* Tonight: one dominant label (the night's verdict and its stickers), then smaller label cards in two columns. */
+.tonight-lead {
+  margin-top: calc(var(--cell) * 2);
+  padding: calc(var(--cell) * 2.5) calc(var(--cell) * 3);
+  background: var(--surface);
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
 }
 
+.tonight-lead h3 {
+  margin: 0;
+  font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.25rem);
+  line-height: 1.05;
+}
+
+.tonight-stickers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cell);
+  margin: calc(var(--cell) * 1.5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tonight-stickers .sticker {
+  font-size: 0.85rem;
+  padding: 2px 9px;
+}
+
+.tonight-lead p {
+  margin: calc(var(--cell) * 2) 0 0;
+}
+
+.tonight-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--cell) * 1.5);
+  margin-top: calc(var(--cell) * 1.5);
+}
+
+@media (max-width: 640px) {
+  .tonight-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tonight-lead {
+    padding: calc(var(--cell) * 2);
+  }
+}
+
+/* Label stock: name field on top, hairline rule, then the fields. */
 .tonight-card {
   min-width: 0;
-  padding: 12px 16px;
+  padding: calc(var(--cell) * 1.5) calc(var(--cell) * 2) var(--cell);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
 }
 
 .tonight-card h3 {
-  margin: 0 0 8px;
+  margin: 0 0 calc(var(--cell) * 1.25);
+  padding-bottom: var(--cell);
+  border-bottom: 1px solid var(--border);
+  font-size: 1rem;
+}
+
+.tonight-card h3 a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.tonight-card h3 a:hover {
+  color: var(--link);
+  text-decoration: underline;
 }
 
 .tonight-card p {
-  margin: 0 0 8px;
+  margin: 0 0 var(--cell);
 }
 
 .tonight-list {
-  margin: 0 0 8px;
+  margin: 0 0 var(--cell);
   padding-left: 1.2em;
 }
 
 .tonight-big {
-  font-size: 1.25rem;
+  font: 700 1.6rem/1.1 var(--font-label);
 }
 
 .tonight-urgent {
-  color: var(--accent);
+  color: var(--danger);
   font-weight: 600;
 }
 
+/* Label fields: name on the left, value on the right, hairline between rows. */
 .tonight-facts {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 2px 12px;
-  margin: 0;
+  margin: var(--cell) 0;
+}
+
+.tonight-facts dt,
+.tonight-facts dd {
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
 }
 
 .tonight-facts dd {
   margin: 0;
-  font-weight: 600;
+  padding-left: calc(var(--cell) * 1.5);
+  font-weight: 700;
+  text-align: right;
 }

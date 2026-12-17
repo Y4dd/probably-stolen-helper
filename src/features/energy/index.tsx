@@ -10,6 +10,8 @@ import './energy.css'
 
 const num = (v: string) => Math.max(0, Number(v) || 0)
 const CUSTOM = '__custom'
+// Warning sticker per severity: filled = happens tonight, outlined = heads-up.
+const STICKER = { tonight: 'sticker tone-danger is-filled', soon: 'sticker tone-danger', unknown: 'sticker tone-info', ok: 'sticker tone-ok' } as const
 const DEFAULT_CELL = CELL_PRESETS[0].capacity
 
 export default function Energy() {
@@ -20,7 +22,7 @@ export default function Energy() {
     upgrades: 0,
   })
   const [nights, setNights] = useState(0) // how many simulated nights are shown
-  const [undo, setUndo] = useState<{ label: string; machines: Machine[] } | null>(null)
+  const [undo, setUndo] = useState<{ label: string; machines: Machine[] | null } | null>(null)
   // Row order frozen while editing so rows don't jump (and lose focus) as numbers change; null = not editing.
   const [frozen, setFrozen] = useState<string[] | null>(null)
   const editing = frozen !== null
@@ -89,7 +91,7 @@ export default function Energy() {
     <span className="energy-undo" role="status">
       {undo && <>
         {undo.label}{' '}
-        <button type="button" onClick={() => { setMachines(undo.machines); setUndo(null) }}>Undo</button>
+        {undo.machines && <button type="button" onClick={() => { setMachines(undo.machines ?? machines); setUndo(null) }}>Undo</button>}
       </>}
     </span>
   )
@@ -149,7 +151,7 @@ export default function Energy() {
                 )
                 return [
                   <tr key={m.id}>
-                    <td className={`energy-status is-${severity(s)}`}>{statusText(s)}</td>
+                    <td className={`energy-status is-${severity(s)}`}><span className={STICKER[severity(s)]}>{statusText(s)}</span></td>
                     <th scope="row">
                       <span className="energy-name">{m.name}</span>
                       {m.draw === null ? (

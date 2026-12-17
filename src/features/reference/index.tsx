@@ -20,7 +20,7 @@ const CARD_STATS: StatKey[] = ['footprint', 'power', 'cost']
 
 function Tags({ stat }: { stat: Stat }) {
   if (stat.edited) return <span className="reference-tag"> (your edit)</span>
-  if (stat.unverified) return <span className="reference-tag reference-warn"> (unverified)</span>
+  if (stat.unverified) return <> <span className="sticker tone-unverified">unverified</span></>
   return null
 }
 

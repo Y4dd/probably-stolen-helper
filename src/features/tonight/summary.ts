@@ -4,7 +4,8 @@ import { isExample, normalizeStore, scoreBay, STORE_KEY } from '../bay/model'
 import { inventoryAmounts, isEntry, migrateList, shoppingList, type ShopRow } from '../chemicals/calc'
 import { SEED_RECIPES, type Recipe } from '../chemicals/recipes'
 import { EXPLODE_THRESHOLD, reactorLoss, STORE_POWER_THRESHOLD, type Machine } from '../energy/projection'
-import { generatorText, status, statusText, worstFirst, type Status } from '../energy/simulate'
+import { REACTOR } from '../energy/data'
+import { generatorText, status, statusText, verdict, worstFirst, type Severity, type Status } from '../energy/simulate'
 import { readSaveRecord, SAVE_KEY, type SaveRecord } from '../../lib/save/apply'
 
 type Get = (key: string) => string | null
@@ -16,7 +17,10 @@ export type Tonight = {
   bay: { name: string; kj: number; example: boolean } | null
   /** Worst battery first; null = no machines in Energy. */
   battery: { name: string; text: string; kind: Status["kind"]; urgent: boolean; draw: number | null } | null
-  generator: { storePower: string; explodes: string } | null
+  /** Energy's verdict over every machine; null = no machines. */
+  power: { severity: Severity; text: string } | null
+  /** null = never set (missing, or still Energy's untouched default). */
+  generator: { storePower: string; explodes: string; tonight: boolean } | null
   inventory: { lines: number; count: number; value: number } | null
 }
 
@@ -55,11 +59,14 @@ function bay(get: Get): Tonight['bay'] {
   return b ? { name: b.name, kj: scoreBay(b).kj, example: isExample(b) } : null
 }
 
-function battery(get: Get): Tonight['battery'] {
+function machines(get: Get): Machine[] {
   const raw = read(get, 'energy:machines')
-  const ms = (Array.isArray(raw) ? raw : []).filter(
+  return (Array.isArray(raw) ? raw : []).filter(
     (m): m is Machine => !!m && typeof m.name === 'string' && finite(m.capacity, m.charge, m.received) && (m.draw === null || finite(m.draw)),
   )
+}
+
+function battery(ms: Machine[]): Tonight['battery'] {
   const worst = worstFirst(ms)[0]
   if (!worst) return null
   const s = status(worst)
@@ -69,11 +76,14 @@ function battery(get: Get): Tonight['battery'] {
 function generator(get: Get): Tonight['generator'] {
   const r = read(get, 'energy:reactor') as Record<string, unknown> | undefined
   if (!r || !finite(r.integrity, r.baseLoss, r.upgrades)) return null
+  // Energy stores its starting values on first open; those are not the player's numbers.
+  if (r.integrity === REACTOR.startIntegrity.value && r.baseLoss === REACTOR.baseLossPerNight.value && r.upgrades === 0) return null
   const loss = reactorLoss(r.baseLoss as number, r.upgrades as number)
   const integrity = r.integrity as number
   return {
     storePower: generatorText(integrity, loss, STORE_POWER_THRESHOLD),
     explodes: generatorText(integrity, loss, EXPLODE_THRESHOLD),
+    tonight: generatorText(integrity, loss, STORE_POWER_THRESHOLD) === 'tonight',
   }
 }
 
@@ -90,11 +100,13 @@ function inventory(get: Get): Tonight['inventory'] {
 }
 
 export function summarize(get: Get): Tonight {
+  const ms = machines(get)
   return {
     save: readSaveRecord(get(SAVE_KEY)),
     buy: buyList(get),
     bay: bay(get),
-    battery: battery(get),
+    battery: battery(ms),
+    power: verdict(ms),
     generator: generator(get),
     inventory: inventory(get),
   }
@@ -106,4 +118,31 @@ export function ago(then: number, now: number): string {
   if (min < 1) return 'just now'
   const [n, unit] = min < 60 ? [min, 'minute'] : min < 1440 ? [Math.floor(min / 60), 'hour'] : [Math.floor(min / 1440), 'day']
   return `${n} ${unit}${n === 1 ? '' : 's'} ago`
+}
+
+export type Sticker = { text: string; tone: 'danger' | 'ok' | 'info' | 'plain'; filled: boolean }
+
+/** The night's one-line verdict and its warning stickers, worst first. Every sticker carries its meaning in text. */
+export function headline(t: Tonight): { title: string; stickers: Sticker[] } {
+  const stickers: Sticker[] = []
+  const p = t.power
+  if (t.generator?.tonight) stickers.push({ text: 'Generator stops tonight', tone: 'danger', filled: true })
+  if (p?.severity === 'tonight') stickers.push({ text: 'Runs dry tonight', tone: 'danger', filled: true })
+  if (p?.severity === 'soon') stickers.push({ text: 'Runs dry soon', tone: 'danger', filled: false })
+  if (t.buy?.length) stickers.push({ text: `Buy ${t.buy.length}`, tone: 'plain', filled: false })
+  if (p?.severity === 'unknown' || (p && /no draw set/.test(p.text))) stickers.push({ text: 'Draw not set', tone: 'info', filled: false })
+  if (t.buy && !t.buy.length) stickers.push({ text: 'Stocked', tone: 'ok', filled: false })
+  if (p?.severity === 'ok' && !/no draw set/.test(p.text)) stickers.push({ text: 'Power OK', tone: 'ok', filled: false })
+  if (!p && (t.save || t.bay)) stickers.push({ text: 'Power not checked', tone: 'info', filled: false })
+  if (t.bay?.example) stickers.push({ text: 'Example bay', tone: 'info', filled: false })
+
+  const n = t.buy?.length ?? 0
+  const title =
+    t.generator?.tonight ? 'The generator stops powering the store tonight'
+    : p && (p.severity === 'tonight' || p.severity === 'soon') ? p.text
+    : n ? `Buy ${n} ${n === 1 ? 'thing' : 'things'} before you cook`
+    : p ? p.text
+    : !t.save && !t.buy && !t.inventory && (!t.bay || t.bay.example) ? 'Nothing planned yet. Load your save to start.'
+    : 'No warnings yet. Add your machines in Energy to check power.'
+  return { title, stickers }
 }

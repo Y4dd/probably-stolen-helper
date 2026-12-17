@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { openSaveLoader } from '../../lib/save/open'
-import { ago, summarize } from './summary'
+import { ago, headline, summarize } from './summary'
 import './tonight.css'
 
 const get = (key: string) => {
@@ -27,11 +27,25 @@ export default function Tonight() {
   const [t] = useState(() => summarize(get))
   const [now] = useState(() => Date.now())
   const top = t.buy?.slice(0, 3) ?? []
+  const h = headline(t)
 
   return (
     <div className="tonight">
       <h2>Tonight</h2>
       <p className="muted">Your night at a glance. Each card opens its tool.</p>
+      <section className="tonight-lead" aria-labelledby="tonight-verdict">
+        <h3 id="tonight-verdict">{h.title}</h3>
+        {h.stickers.length > 0 && (
+          <ul className="tonight-stickers" aria-label="Warnings">
+            {h.stickers.map((st) => (
+              <li key={st.text}><span className={`sticker tone-${st.tone}${st.filled ? ' is-filled' : ''}`}>{st.text}</span></li>
+            ))}
+          </ul>
+        )}
+        {!t.save && (
+          <p><button type="button" className="primary" onClick={openSaveLoader}>Load my save</button></p>
+        )}
+      </section>
       <div className="tonight-cards">
         <Card title="Your save">
           {t.save ? (
@@ -42,7 +56,7 @@ export default function Tonight() {
             <p>Load your save to fill in your inventory and Machine Bay.</p>
           )}
           <p>
-            <button type="button" className={t.save ? '' : 'primary'} onClick={openSaveLoader}>
+            <button type="button" onClick={openSaveLoader}>
               {t.save ? 'Load a newer save' : 'Load my save'}
             </button>
           </p>
