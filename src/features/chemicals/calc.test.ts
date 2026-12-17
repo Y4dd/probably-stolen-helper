@@ -86,8 +86,10 @@ describe('migrateList', () => {
   it('builds one line from the old single-recipe keys', () => {
     expect(migrateList(null, 'gunpowder', 7, SEED_RECIPES)).toEqual([{ recipeId: 'gunpowder', count: 7 }])
   })
-  it('defaults to the first recipe x 1', () => {
-    expect(migrateList(undefined, 'deleted', -2, SEED_RECIPES)).toEqual([{ recipeId: SEED_RECIPES[0].id, count: 1 }])
+  it('starts empty for a new user', () => {
+    expect(migrateList(undefined, undefined, undefined, SEED_RECIPES)).toEqual([])
+    expect(migrateList(undefined, 'deleted', -2, SEED_RECIPES)).toEqual([])
+    expect(migrateList(null, 'gunpowder', -2, SEED_RECIPES)).toEqual([{ recipeId: 'gunpowder', count: 1 }])
     expect(migrateList(undefined, undefined, undefined, [])).toEqual([])
   })
 })

@@ -1,8 +1,9 @@
-import { useId, useState } from 'react'
+import { Fragment, useId, useState } from 'react'
 import { useLocalStorage } from '../../lib/useLocalStorage'
 import { inventoryAmounts, isEntry, listText, migrateList, runsFor, shoppingList, type ListEntry } from './calc'
 import { SEED_RECIPES, type Recipe } from './recipes'
-import Extraction from './Extraction'
+import Extraction, { MakeSteps } from './Extraction'
+import { chainFor } from './chain'
 import './chemicals.css'
 
 // Read-only peek at a key: useLocalStorage would write it back.
@@ -46,15 +47,18 @@ export default function Chemicals() {
   const text = listText(rows)
   const byId = (id: string) => recipes.find((r) => r.id === id)
 
+  function addRecipe(id: string, count: number) {
+    setList(list.some((x) => x.recipeId === id)
+      ? list.map((x) => (x.recipeId === id ? { ...x, count: (x.count > 0 ? x.count : 0) + count } : x))
+      : [...list, { recipeId: id, count }])
+    setCopied('')
+  }
   function add(e: React.FormEvent) {
     e.preventDefault()
     const id = (byId(addId) ?? recipes[0])?.id
     if (!id || !(addCount > 0)) return
-    setList(list.some((x) => x.recipeId === id)
-      ? list.map((x) => (x.recipeId === id ? { ...x, count: (x.count > 0 ? x.count : 0) + addCount } : x))
-      : [...list, { recipeId: id, count: addCount }])
+    addRecipe(id, addCount)
     setAddCount(1)
-    setCopied('')
   }
   function setCount(id: string, count: number) {
     setList(list.map((x) => (x.recipeId === id ? { ...x, count } : x)))
@@ -83,14 +87,21 @@ export default function Chemicals() {
 
   return (
     <div className="chemicals">
-      <h2>Chemicals</h2>
-      <p className="muted">
-        Add what you want to make and see what to buy. What you have comes from your Inventory; type a number to
-        change it. Amounts are the minimum the Chem Finisher needs.
-      </p>
+      <h2>Chemicals: what do I need to buy?</h2>
+      <p className="muted">Add what you want to make; the shopping list subtracts what you already have.</p>
 
       <section aria-labelledby={`${ids}-make`}>
         <h3 id={`${ids}-make`}>What do you want to make?</h3>
+        {list.length === 0 && recipes.length > 0 && (
+          <div className="chemicals-chips" role="group" aria-label="Suggestions">
+            <span className="muted">Try:</span>
+            {recipes.slice(0, 4).map((r) => (
+              <button type="button" key={r.id} className="chemicals-chip" onClick={() => addRecipe(r.id, 1)}>
+                {r.name || '(unnamed)'}
+              </button>
+            ))}
+          </div>
+        )}
         {list.length > 0 && (
           <ul className="chemicals-list">
             {list.map((entry) => {
@@ -131,7 +142,7 @@ export default function Chemicals() {
             <button type="submit">Add to list</button>
           </form>
         ) : (
-          <p>No recipes. Add one under More options.</p>
+          <p>No recipes. Add one under Edit recipes below.</p>
         )}
       </section>
 
@@ -146,21 +157,35 @@ export default function Chemicals() {
                 <tr><th scope="col">Ingredient</th><th scope="col">Need</th><th scope="col">Have</th><th scope="col">To buy</th></tr>
               </thead>
               <tbody>
-                {rows.map((row) => (
-                  <tr key={`${row.name}|${row.unit}`}>
-                    <th scope="row">{row.name}</th>
-                    <td>{row.needed} {row.unit}</td>
-                    <td>
-                      <input type="number" min="0" step="any" aria-label={`${row.name} you have (${row.unit})`}
-                        value={row.overridden ? row.onHand : ''} placeholder={String(row.inventory ?? 0)}
-                        onChange={(e) => setHave(row.name, e.target.valueAsNumber)} />
-                      {!row.overridden && row.inventory !== null && <span className="chemicals-tag"> from Inventory</span>}
-                    </td>
-                    <td className={row.short > 0 ? 'chemicals-short' : 'chemicals-ok'}>
-                      {row.short > 0 ? `${row.short} ${row.unit}` : 'enough'}
-                    </td>
-                  </tr>
-                ))}
+                {rows.map((row) => {
+                  const chain = row.unit === 'ml' ? chainFor(row.name) : undefined
+                  return (
+                    <Fragment key={`${row.name}|${row.unit}`}>
+                      <tr>
+                        <th scope="row">{row.name}</th>
+                        <td>{row.needed} {row.unit}</td>
+                        <td>
+                          <input type="number" min="0" step="any" aria-label={`${row.name} you have (${row.unit})`}
+                            value={row.overridden ? row.onHand : ''} placeholder={String(row.inventory ?? 0)}
+                            onChange={(e) => setHave(row.name, e.target.valueAsNumber)} />
+                          <span className="chemicals-source chemicals-tag">
+                            {row.overridden ? 'typed by you'
+                              : row.inventory !== null ? <a href="#inventory">{row.inventory} from Inventory</a>
+                              : 'not in Inventory'}
+                          </span>
+                        </td>
+                        <td className={row.short > 0 ? 'chemicals-short' : 'chemicals-ok'}>
+                          {row.short > 0 ? `${row.short} ${row.unit}${chain ? ' to make' : ''}` : 'enough'}
+                        </td>
+                      </tr>
+                      {chain && row.short > 0 && (
+                        <tr className="chemicals-chain-row">
+                          <td colSpan={4}><MakeSteps name={row.name} chain={chain} extractMl={row.short} /></td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  )
+                })}
               </tbody>
             </table>
             <div className="chemicals-row">
@@ -180,9 +205,9 @@ export default function Chemicals() {
       <Extraction />
 
       <details className="chemicals-more">
-        <summary>More options: edit recipes, sources</summary>
+        <summary>Edit recipes</summary>
         <table className="chemicals-table">
-          <thead><tr><th scope="col">Recipe</th><th scope="col">Inputs per run</th><th scope="col">Notes and sources</th><th scope="col"><span className="chemicals-sr">Actions</span></th></tr></thead>
+          <thead><tr><th scope="col">Recipe</th><th scope="col">Inputs per run</th><th scope="col"><span className="chemicals-sr">Actions</span></th></tr></thead>
           <tbody>
             {recipes.map((r) => (
               <tr key={r.id}>
@@ -191,12 +216,6 @@ export default function Chemicals() {
                   <div className="chemicals-tag">{r.machine || '(no machine)'}, makes {r.outputPerRun} {r.outputUnit}{r.time ? `, ${r.time}` : ''}</div>
                 </th>
                 <td>{r.ingredients.map((i) => `${i.amount} ${i.unit} ${i.name}`).join(', ')}</td>
-                <td className="muted">
-                  {r.notes}{r.notes && r.sources.length > 0 && ' '}
-                  {r.sources.map((s, i) => (
-                    <span key={s}>{i > 0 && ', '}<a href={s} target="_blank" rel="noreferrer">{host(s)}</a></span>
-                  ))}
-                </td>
                 <td className="chemicals-actions">
                   <button type="button" onClick={() => setDraft(structuredClone(r))} aria-label={`Edit ${r.name}`}>Edit</button>
                   <button type="button" onClick={() => remove(r)} aria-label={`Delete ${r.name}`}>Delete</button>
@@ -210,6 +229,32 @@ export default function Chemicals() {
           <button type="button" onClick={reset}>Reset to starter recipes</button>
         </div>
         {draft && <Editor key={draft.id} initial={draft} onSave={save} onCancel={() => setDraft(null)} />}
+      </details>
+
+      <details className="chemicals-more">
+        <summary>How this works / sources</summary>
+        <ul>
+          <li>Amounts are the minimum the Chem Finisher needs per item; the share of the main chemical decides the purity grade.</li>
+          <li>
+            Have comes from your <a href="#inventory">Inventory</a>, matched by name. Type a number to use your own amount
+            instead; clear it to go back to the Inventory amount.
+          </li>
+          <li>Extracts you make yourself show a "How to make it" chain sized from what you still need. Mush amounts are estimates.</li>
+        </ul>
+        <dl className="chemicals-sources">
+          {recipes.map((r) => (
+            <div key={r.id}>
+              <dt>{r.name || '(unnamed)'}{r.unverified && <span className="chemicals-tag"> unverified</span>}</dt>
+              <dd className="muted">
+                {r.notes}{r.notes && r.sources.length > 0 && ' '}
+                {r.sources.length === 0 && !r.notes && 'No source.'}
+                {r.sources.map((s, i) => (
+                  <span key={s}>{i > 0 && ', '}<a href={s} target="_blank" rel="noreferrer">{host(s)}</a></span>
+                ))}
+              </dd>
+            </div>
+          ))}
+        </dl>
       </details>
     </div>
   )

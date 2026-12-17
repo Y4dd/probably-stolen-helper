@@ -34,3 +34,14 @@
 .chemicals-more summary { cursor: pointer; color: var(--muted); }
 .chemicals-more summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .chemicals input:focus-visible, .chemicals select:focus-visible, .chemicals button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.chemicals-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.chemicals-table input[type='number'] { width: 5em; }
+.chemicals-source { display: block; }
+.chemicals-chain-row > td { padding-top: 0; }
+.chemicals-chain { border-left: 2px solid var(--border); padding: 4px 0 4px 12px; overflow-wrap: anywhere; }
+.chemicals-chain-title { font-weight: 600; margin: 0; }
+.chemicals-chain ol { margin: 4px 0; padding-left: 1.4em; }
+.chemicals-tip { margin: 8px 0; overflow-wrap: anywhere; }
+.chemicals-sources > div { margin: 8px 0; }
+.chemicals-sources dd { margin: 0; overflow-wrap: anywhere; }
+.chemicals-more + .chemicals-more { margin-top: 8px; }

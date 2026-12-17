@@ -18,13 +18,12 @@ export const isEntry = (e: unknown): e is ListEntry =>
 
 /**
  * The saved list, or one built from the wave-1 single-recipe keys ("chemicals:selected", "chemicals:target"),
- * or the first recipe x 1 so a new user sees a result straight away.
+ * or an empty list for a new user (the tab offers recipe suggestions instead of a pre-filled example).
  */
 export function migrateList(stored: unknown, oldSelected: unknown, oldTarget: unknown, recipes: Recipe[]): ListEntry[] {
   if (Array.isArray(stored)) return stored.filter(isEntry)
-  const id = typeof oldSelected === 'string' && recipes.some((r) => r.id === oldSelected) ? oldSelected : recipes[0]?.id
-  if (!id) return []
-  return [{ recipeId: id, count: typeof oldTarget === 'number' && oldTarget > 0 ? oldTarget : 1 }]
+  if (typeof oldSelected !== 'string' || !recipes.some((r) => r.id === oldSelected)) return []
+  return [{ recipeId: oldSelected, count: typeof oldTarget === 'number' && oldTarget > 0 ? oldTarget : 1 }]
 }
 
 /** Inventory quantities by lower-cased, trimmed name, summed across rows (the same item can sit in several places). */
