@@ -1,0 +1,79 @@
+.bay-grids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: flex-start;
+}
+
+.bay-grid {
+  border-collapse: collapse;
+  border: 2px solid var(--text);
+  font-size: 0.65rem;
+}
+
+.bay-grid caption {
+  font-weight: 600;
+  font-size: 0.95rem;
+  text-align: left;
+  padding-bottom: 6px;
+}
+
+.bay-grid td {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  text-align: center;
+  border: 1px solid var(--border);
+}
+
+/* Category colors are tinted against --bg so they read in light and dark mode. */
+.bay-bloc { background: color-mix(in srgb, #e0a800 55%, var(--bg)); }
+.bay-machine { background: color-mix(in srgb, #2f80c0 40%, var(--bg)); }
+.bay-cell { background: color-mix(in srgb, #2fa060 45%, var(--bg)); }
+.bay-spare { background: color-mix(in srgb, #8a8a8a 45%, var(--bg)); }
+.bay-clutter { background: color-mix(in srgb, #a070c0 25%, var(--bg)); }
+.bay-empty { background: transparent; }
+
+.bay-legend {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0;
+}
+
+.bay-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+}
+
+.bay-swatch {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--text);
+  flex: none;
+}
+
+.bay-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.bay-controls input[type='number'] {
+  width: 7em;
+}
+
+.bay-controls button {
+  font: inherit;
+  padding: 6px 14px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  background: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
