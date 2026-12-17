@@ -45,7 +45,7 @@ describe('simulate', () => {
   it('generator text', () => {
     expect(generatorText(100, 18, 25)).toBe('in 5 nights')
     expect(generatorText(30, 18, 25)).toBe('tonight')
-    expect(generatorText(20, 18, 25)).toBe('now')
+    expect(generatorText(20, 18, 25)).toBe('already')
     expect(generatorText(50, 0, 25)).toBe('never')
   })
 })
