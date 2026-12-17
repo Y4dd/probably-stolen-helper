@@ -18,6 +18,10 @@ export type Tonight = {
   /** Worst battery first; null = no machines in Energy. */
   /** nights = nights until it runs dry, only for 'soon' and 'ok'. */
   battery: { name: string; text: string; kind: Status["kind"]; urgent: boolean; draw: number | null; nights: number | null } | null
+  /** Batteries that run dry within a week (tonight or soon), all machines, and the second-riskiest battery. */
+  risk: { atRisk: number; machines: number; runner: { name: string; text: string } | null } | null
+  /** kJ all machines with a draw set use a night; null = no machines, or none has a draw. */
+  draw: number | null
   /** Energy's verdict over every machine; null = no machines. */
   power: { severity: Severity; text: string } | null
   /** null = never set (missing, or still Energy's untouched default). */
@@ -75,6 +79,22 @@ function battery(ms: Machine[]): Tonight['battery'] {
   return { name: worst.name, text: statusText(s), kind: s.kind, urgent: s.kind === 'tonight' || s.kind === 'soon', draw: worst.draw, nights }
 }
 
+function risk(ms: Machine[]): Tonight['risk'] {
+  if (!ms.length) return null
+  const kinds = ms.map((m) => status(m).kind)
+  const second = worstFirst(ms)[1]
+  return {
+    atRisk: kinds.filter((k) => k === 'tonight' || k === 'soon').length,
+    machines: ms.length,
+    runner: second ? { name: second.name, text: statusText(status(second)) } : null,
+  }
+}
+
+function totalDraw(ms: Machine[]): number | null {
+  const set = ms.filter((m) => m.draw !== null)
+  return set.length ? set.reduce((sum, m) => sum + (m.draw as number), 0) : null
+}
+
 function generator(get: Get): Tonight['generator'] {
   const r = read(get, 'energy:reactor') as Record<string, unknown> | undefined
   if (!r || !finite(r.integrity, r.baseLoss, r.upgrades)) return null
@@ -106,6 +126,8 @@ export function summarize(get: Get): Tonight {
     buy: buyList(get),
     bay: bay(get),
     battery: battery(ms),
+    risk: risk(ms),
+    draw: totalDraw(ms),
     power: verdict(ms),
     generator: generator(get),
     inventory: inventory(get),
@@ -136,7 +158,7 @@ export function headline(t: Tonight): { title: string; tone: Tone; next: Step | 
   if (t.generator?.tonight) stickers.push({ text: t.generator.storePower === 'now' ? 'Generator off' : 'Generator stops tonight', tone: 'danger', filled: true })
   if (p?.severity === 'tonight') stickers.push({ text: 'Runs dry tonight', tone: 'danger', filled: true })
   if (p?.severity === 'soon') stickers.push({ text: 'Runs dry soon', tone: 'warn', filled: false })
-  if (t.buy?.length) stickers.push({ text: `Buy ${t.buy.length}`, tone: 'plain', filled: false })
+  if (t.buy?.length) stickers.push({ text: `Buy ${t.buy.length}`, tone: 'warn', filled: false })
   if (noDraw) stickers.push({ text: 'Draw not set', tone: 'info', filled: false })
   if (t.buy && !t.buy.length) stickers.push({ text: 'Stocked', tone: 'ok', filled: false })
   if (p?.severity === 'ok' && !noDraw) stickers.push({ text: 'Power OK', tone: 'ok', filled: false })
@@ -154,4 +176,11 @@ export function headline(t: Tonight): { title: string; tone: Tone; next: Step | 
     : empty ? ['Nothing planned yet. Load your save to start.', 'info', null]
     : ['No warnings yet. Add your machines in Energy to check power.', 'info', energy('Add your machines')]
   return { title, tone, next, stickers }
+}
+
+const RANK: Record<Tone, number> = { danger: 0, warn: 1, info: 2, ok: 2 }
+const ORDER = ['power', 'buy', 'bay', 'inv']
+/** Most urgent card first, so on a phone an urgent card is never below the fold; empty cards last. Ties: power before shopping. */
+export function byUrgency<T extends { key: string; tone: Tone; empty: boolean }>(cards: T[]): T[] {
+  return [...cards].sort((x, y) => Number(x.empty) - Number(y.empty) || RANK[x.tone] - RANK[y.tone] || ORDER.indexOf(x.key) - ORDER.indexOf(y.key))
 }

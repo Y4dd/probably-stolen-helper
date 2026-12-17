@@ -1,5 +1,6 @@
-/* Tonight: one loud verdict window (title bar filled in the verdict's colour), then four game windows whose key
-   number is a big Barlow figure coloured by meaning: green good, orange soon, red tonight, teal neutral or unknown. */
+/* Tonight: one loud verdict window (title bar filled in the verdict's colour), then summary windows sorted by
+   urgency. Each window's title bar is tinted by its tone and its key number is a big Barlow figure in that tone:
+   green good, orange soon, red tonight, teal neutral or unknown. The global .tone-* classes set --tone. */
 .tonight {
   display: grid;
   gap: calc(var(--cell) * 2);
@@ -7,13 +8,8 @@
 
 /* verdict: the loudest thing on screen */
 .tonight-verdict {
-  --tone: var(--info);
   box-shadow: inset 0 0 0 2px var(--tone), 0 8px 24px rgb(0 0 0 / 0.4);
 }
-
-.tonight-verdict.tone-danger { --tone: var(--danger); }
-.tonight-verdict.tone-warn { --tone: var(--warn); }
-.tonight-verdict.tone-ok { --tone: var(--ok); }
 
 .tonight-verdict .win-title {
   background: var(--tone);
@@ -32,6 +28,11 @@
   /* Barlow, not Pixelify: the verdict carries nights and machine names, and Pixelify's 2 reads as an 8 */
   font: 700 clamp(1.75rem, 1.2rem + 2.2vw, 2.9rem)/1.05 var(--font);
   letter-spacing: -0.01em;
+}
+
+/* teal is kept for the title bar and the button, so the call to action stands out */
+.tonight-verdict.tone-info h3 {
+  color: var(--text);
 }
 
 .tonight-stickers {
@@ -61,25 +62,18 @@
   flex: 1 1 30ch;
 }
 
-.tonight-actions button.primary,
-.tonight-go {
+.tonight .tonight-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 8px 18px;
   font-size: 1.05rem;
-}
-
-/* the next step, drawn as the primary button */
-.tonight-go {
-  display: inline-block;
-  border-radius: var(--radius);
-  background: var(--accent);
-  color: var(--ink);
-  font-weight: 700;
   text-decoration: none;
-  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.25);
 }
 
-.tonight-go:hover {
-  background: color-mix(in srgb, var(--accent) 85%, white);
+/* global :where(a) colour wins over a.primary, so set the ink here */
+.tonight a.primary {
+  color: var(--ink);
 }
 
 /* save strip along the bottom of the verdict window */
@@ -91,7 +85,7 @@
   gap: var(--cell) calc(var(--cell) * 2);
   padding: var(--cell) calc(var(--cell) * 3);
   border-top: 1px solid var(--border);
-  background: var(--bg);
+  background: color-mix(in srgb, var(--tone) 8%, var(--surface));
 }
 
 .tonight-save p {
@@ -105,27 +99,17 @@
   color: var(--text);
 }
 
-/* the four summary windows */
+/* summary windows: no stretching, so an empty card stays as small as its one step */
 .tonight-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  align-items: start;
   gap: calc(var(--cell) * 2);
 }
 
-.tonight-card {
-  --fig: var(--info);
-  display: flex;
-  flex-direction: column;
-}
-
-.tonight-card.fig-ok { --fig: var(--ok); }
-.tonight-card.fig-warn { --fig: var(--warn); }
-.tonight-card.fig-danger { --fig: var(--danger); }
-.tonight-card.fig-none { --fig: var(--muted); }
-
-/* a strip of the figure's colour under the title bar, like the bay's charge bar */
 .tonight-card .win-title {
-  box-shadow: inset 0 -3px 0 var(--fig);
+  position: relative;
+  background: color-mix(in srgb, var(--tone) 22%, var(--titlebar));
 }
 
 .tonight-card .win-title a {
@@ -133,18 +117,15 @@
   text-decoration: none;
 }
 
+/* the whole title bar is the link */
 .tonight-card .win-title a::after {
   content: '';
   position: absolute;
   inset: 0;
 }
 
-.tonight-card .win-title {
-  position: relative;
-}
-
 .tonight-card:has(.win-title a:hover) .win-title {
-  background: var(--select);
+  background: color-mix(in srgb, var(--tone) 34%, var(--titlebar));
 }
 
 .tonight-card .win-title a:focus-visible {
@@ -156,13 +137,12 @@
   outline-offset: 2px;
 }
 
-.tonight-card .win-meta {
-  color: var(--muted);
+.tonight-card .win-body {
+  padding: 12px 14px 14px;
 }
 
-.tonight-card .win-body {
-  flex: 1;
-  padding: 12px 14px 14px;
+.tonight-card.is-empty .win-body {
+  padding: 6px 14px;
 }
 
 .tonight-fig {
@@ -174,7 +154,7 @@
 }
 
 .tonight-fig .big-num {
-  color: var(--fig);
+  color: var(--tone);
   font-size: 2.75rem;
   margin: 0;
 }
@@ -194,7 +174,10 @@
 }
 
 .tonight-step {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
   font-weight: 700;
   text-decoration: none;
 }
@@ -203,9 +186,55 @@
   text-decoration: underline;
 }
 
+.tonight-card .tonight-step {
+  margin-top: 6px;
+}
+
+.tonight-card.is-empty .tonight-step {
+  margin-top: 0;
+}
+
+.tonight-arrow {
+  flex: none;
+}
+
+/* thumbs need 44px targets */
+@media (pointer: coarse) {
+  .tonight-step,
+  .tonight .tonight-go,
+  .tonight-save button {
+    min-height: 44px;
+  }
+}
+
+/* bay kJ against the machines' draw */
+.tonight-scale p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.tonight-scale b {
+  color: var(--tone);
+}
+
+.tonight-bar {
+  height: 8px;
+  margin: 0 0 6px;
+  border-radius: 99px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.tonight-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tone);
+}
+
 /* shopping rows: name, then the amount short in orange */
 .tonight-rows {
-  margin: 0 0 8px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -228,11 +257,11 @@
   white-space: nowrap;
 }
 
-/* generator rows: name left, nights right, red when it is tonight */
+/* fact rows: name left, value right, red when it is tonight */
 .tonight-facts {
   display: grid;
   grid-template-columns: 1fr auto;
-  margin: 10px 0 0;
+  margin: 0;
 }
 
 .tonight-facts dt,
@@ -242,6 +271,8 @@
 }
 
 .tonight-facts dt {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--muted);
 }
 

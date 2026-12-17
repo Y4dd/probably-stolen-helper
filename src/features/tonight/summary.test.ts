@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ago, headline, summarize } from './summary'
+import { ago, byUrgency, headline, summarize } from './summary'
 import { REACTOR } from '../energy/data'
 import { SEED_RECIPES } from '../chemicals/recipes'
 import { defaultStore } from '../bay/model'
@@ -8,7 +8,7 @@ const from = (o: Record<string, unknown>) => (k: string) => (k in o ? (typeof o[
 
 describe('summarize', () => {
   it('gives empty states when nothing is stored', () => {
-    expect(summarize(from({}))).toEqual({ save: null, buy: null, bay: null, battery: null, power: null, generator: null, inventory: null })
+    expect(summarize(from({}))).toEqual({ save: null, buy: null, bay: null, battery: null, risk: null, draw: null, power: null, generator: null, inventory: null })
   })
   it('treats corrupt values as empty', () => {
     const t = summarize(from({ 'chemicals:list': '{x', 'bay:layout': 'nope', 'energy:machines': '[{"name":1}]', 'inventory:items': '{' }))
@@ -33,6 +33,8 @@ describe('summarize', () => {
     }))
     expect(t.battery).toMatchObject({ name: 'Dying', text: 'Runs dry tonight', urgent: true, nights: null })
     expect(t.generator).toEqual({ storePower: 'tonight', explodes: 'in 6 nights', tonight: true })
+    expect(t.risk).toEqual({ atRisk: 1, machines: 2, runner: { name: 'Fine', text: 'Self-sustaining' } })
+    expect(t.draw).toBe(3)
   })
   it('does not give an all-clear for a machine with no draw set', () => {
     const t = summarize(from({ 'energy:machines': [
@@ -40,6 +42,7 @@ describe('summarize', () => {
       { id: '2', name: 'Unknown', capacity: 10, charge: 10, draw: null, received: 0 },
     ] }))
     expect(t.battery).toMatchObject({ name: 'Unknown', kind: 'unknown' })
+    expect(t.draw).toBe(1)
   })
   it('ignores the untouched default generator Energy stores on first open', () => {
     const r = { integrity: REACTOR.startIntegrity.value, baseLoss: REACTOR.baseLossPerNight.value, upgrades: 0 }
@@ -94,5 +97,13 @@ describe('ago', () => {
     expect(ago(0, 60_000)).toBe('1 minute ago')
     expect(ago(0, 3 * 3600_000)).toBe('3 hours ago')
     expect(ago(0, 2 * 86400_000)).toBe('2 days ago')
+  })
+})
+
+describe('byUrgency', () => {
+  it('puts danger, then warn, then the rest, empty cards last, power before shopping on ties', () => {
+    const c = (key: string, tone: 'danger' | 'warn' | 'ok' | 'info', empty = false) => ({ key, tone, empty })
+    const out = byUrgency([c('buy', 'warn'), c('bay', 'info', true), c('power', 'warn'), c('inv', 'ok'), c('x', 'danger')])
+    expect(out.map((x) => x.key)).toEqual(['x', 'power', 'buy', 'inv', 'bay'])
   })
 })
