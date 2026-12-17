@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CATEGORIES, ENTRIES, SOURCES, STAT_KEYS } from './data'
-import { applyOverrides, filterEntries, MACHINE_CATEGORIES, queryFromHash, searchGuides, typeOfFilter } from './search'
+import { applyOverrides, CATEGORY_COLOR, filterEntries, MACHINE_CATEGORIES, parseFootprint, queryFromHash, searchGuides, typeOfFilter } from './search'
 
 const names = (q: string, c = '') => filterEntries(ENTRIES, q, c).map((e) => e.name)
 
@@ -94,5 +94,25 @@ describe('data integrity', () => {
       for (const k of Object.keys(e.stats)) expect(STAT_KEYS).toContain(k)
       for (const s of Object.values(e.stats)) expect(SOURCES[s!.src]).toBeDefined()
     }
+  })
+})
+
+describe('parseFootprint', () => {
+  it('reads a leading W x H and ignores the rest', () => {
+    expect(parseFootprint('3 x 4')).toEqual({ w: 3, h: 4 })
+    expect(parseFootprint('2 x 2 each')).toEqual({ w: 2, h: 2 })
+    expect(parseFootprint('4 x 4 (item size)')).toEqual({ w: 4, h: 4 })
+    expect(parseFootprint('Grid: small 9 x 7, medium 10 x 8')).toBeNull()
+    expect(parseFootprint('0 x 3')).toBeNull()
+    expect(parseFootprint('big')).toBeNull()
+  })
+  it('caps user-typed sizes', () => {
+    expect(parseFootprint('900 x 2')).toEqual({ w: 12, h: 2 })
+  })
+})
+
+describe('CATEGORY_COLOR', () => {
+  it('gives every category its own colour', () => {
+    expect(new Set(CATEGORIES.map((c) => CATEGORY_COLOR[c])).size).toBe(CATEGORIES.length)
   })
 })

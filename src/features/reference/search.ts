@@ -1,3 +1,4 @@
+import { PART_HUES } from '../bay/parts'
 import { SEED_RECIPES } from '../chemicals/recipes'
 import { CATEGORIES } from './data'
 import type { Category, Entry, StatKey } from './data'
@@ -95,4 +96,29 @@ export function searchGuides(query: string, guides: Guide[] = GUIDES): Guide[] {
 export function queryFromHash(hash: string): string | null {
   const i = hash.indexOf('?')
   return i < 0 ? null : new URLSearchParams(hash.slice(i + 1)).get('q')
+}
+
+// One colour per category, from the Bay's part palette, shared by the chips, group headings and cards.
+// Lavender (reads as the unverified sticker) and salmon (reads as danger) are left out.
+export const CATEGORY_COLOR: Record<Category, string> = {
+  Production: PART_HUES[5], // coral
+  'Store & security': PART_HUES[0], // blue
+  Power: PART_HUES[10], // amber
+  Storage: PART_HUES[9], // steel
+  'Plants & genetics': PART_HUES[1], // mustard
+  'Water, wine & chemistry': PART_HUES[6], // sky
+  'Animals & fish': PART_HUES[2], // pink
+  Vendor: PART_HUES[8], // tan
+  Salvage: PART_HUES[7], // orchid
+  Item: PART_HUES[4], // periwinkle
+}
+
+/** Width and height from a footprint like "3 x 4" or "2 x 2 each", capped for drawing; null if it doesn't start with one. */
+export function parseFootprint(value: string, cap = 12): { w: number; h: number } | null {
+  const m = /^(\d+)\s*x\s*(\d+)/i.exec(value.trim())
+  if (!m) return null
+  const w = Number(m[1])
+  const h = Number(m[2])
+  if (!w || !h) return null
+  return { w: Math.min(w, cap), h: Math.min(h, cap) }
 }
