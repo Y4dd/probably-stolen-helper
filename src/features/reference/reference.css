@@ -46,7 +46,7 @@
   padding: 0;
   margin: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
   gap: 12px;
 }
 
@@ -150,4 +150,31 @@
 
 .reference-about {
   margin-top: 24px;
+}
+
+.reference-intro {
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+
+.reference-card h3 {
+  text-wrap: balance;
+}
+
+.reference-desc {
+  text-wrap: pretty;
+}
+
+.reference-guides h3 {
+  margin: 8px 0 4px;
+  font-size: 1rem;
+}
+
+.reference-guides ul {
+  padding-left: 1.25em;
+  margin: 0 0 16px;
+}
+
+.reference-guides .reference-desc {
+  margin: 2px 0 8px;
 }
