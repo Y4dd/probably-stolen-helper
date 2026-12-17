@@ -269,6 +269,10 @@ li {
   text-wrap: pretty;
 }
 
+.app-main :where(p, li, dd) {
+  max-width: 60ch; /* ch is the 0 glyph; Archivo runs ~75 characters a line at this width */
+}
+
 .muted {
   color: var(--muted);
 }
