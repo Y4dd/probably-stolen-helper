@@ -2,7 +2,7 @@
    panel (where the kJ comes from) beside it on wide screens and under it on narrow ones. */
 .bay {
   --bay-cell: 30px; /* fallback; the grid sizes its own cells to fit */
-  --bay-sel: #ffd84a; /* selection: the one warm highlight on the page */
+  --bay-sel: #ffffff; /* selection: white ring, brighter than any part */
   --bay-edge: #15171a;
 }
 
@@ -19,14 +19,15 @@
   background: var(--accent);
   color: var(--ink);
   font-weight: 700;
-  box-shadow: inset 0 -2px 0 #9aa1a6;
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.25);
 }
 
 /* game-style windows: slate panel with a grey title bar */
 .bay-win {
   background: var(--surface);
-  border: 2px solid #15171a;
-  box-shadow: 0 0 0 1px var(--border);
+  border-radius: calc(var(--radius) + 2px);
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 6px 18px rgb(0 0 0 / 0.35);
   min-width: 0;
 }
 
@@ -167,8 +168,8 @@
 
 .bay-chip-shape i {
   position: absolute;
+  border-radius: 2px;
   background: var(--part);
-  outline: 1px solid var(--bay-edge);
 }
 
 .bay-chip-name {
@@ -269,8 +270,8 @@
   background: var(--surface-2);
 }
 
-.bay-key-charged { box-shadow: inset 0 0 0 2px var(--ok); }
-.bay-key-never { border: 1px dashed var(--control); }
+.bay-key-charged { box-shadow: inset 0 0 0 2px var(--ok); border-radius: 3px; }
+.bay-key-never { border: 1px dashed var(--muted); }
 .bay-key-sel { outline: 2px solid var(--bay-sel); outline-offset: -2px; }
 
 .bay .bay-link {
@@ -302,17 +303,15 @@
 .bay-res-bar {
   display: flex;
   gap: 2px;
-  height: 16px;
+  height: 14px;
   margin: 0 0 10px;
-  padding: 2px;
-  background: var(--bg);
-  border: 1px solid var(--control);
+  border-radius: 99px;
+  overflow: hidden;
 }
 
 .bay-res-bar span {
   flex-basis: 0;
   background: var(--part);
-  box-shadow: inset 0 -2px 0 var(--ok);
 }
 
 .bay-res-bar span.on {
@@ -349,11 +348,11 @@
 }
 
 .bay-res-swatch {
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   flex: none;
+  border-radius: 3px;
   background: var(--part);
-  outline: 1px solid var(--bay-edge);
 }
 
 .bay .bay-res-list button.on {
@@ -410,12 +409,11 @@
   position: relative;
   box-sizing: content-box;
   --bay-cell: max(22px, min(52px, calc((100cqw - 4px) / var(--bw)), calc(72vh / var(--bh))));
-  border: 2px solid #15171a;
-  outline: 1px solid var(--border);
-  background-color: #1a1c1e;
+  border-radius: 6px;
+  background-color: #16181b;
   background-image:
-    linear-gradient(to right, #34393c 1px, transparent 1px),
-    linear-gradient(to bottom, #34393c 1px, transparent 1px);
+    linear-gradient(to right, #2b3035 1px, transparent 1px),
+    linear-gradient(to bottom, #2b3035 1px, transparent 1px);
   background-size: var(--bay-cell) var(--bay-cell);
   user-select: none;
 }
@@ -424,12 +422,13 @@
   position: absolute;
   box-sizing: border-box;
   padding: 0;
-  border: 1px solid #15171a;
-  border-radius: 0;
-  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.12), inset 0 -2px 0 rgb(0 0 0 / 0.3);
+  border: 1px solid rgb(0 0 0 / 0.35);
+  border-radius: 5px;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.25), inset 0 -2px 0 rgb(0 0 0 / 0.2);
   overflow: hidden;
+  color: var(--ink);
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.1;
   cursor: grab;
 }
@@ -504,17 +503,21 @@
 }
 
 .bay .bay-item.bay-charged {
-  box-shadow: inset 0 0 0 2px var(--ok), inset 0 0 0 3px var(--bay-edge);
+  outline: 2px solid var(--ok);
+  outline-offset: -1px;
 }
 
 /* never takes a charge: dashed edge */
 .bay .bay-item.bay-k-other:not(.bay-masked) {
-  border: 1px dashed #a9b0b5;
+  outline: 1px dashed rgb(19 22 26 / 0.7);
+  outline-offset: -4px;
 }
 
 .bay-gain {
   display: inline-block;
-  padding: 1px 3px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
   background: var(--ok);
   color: var(--ink);
   font: 700 0.7rem/1 var(--font);
@@ -620,5 +623,8 @@
   align-content: center;
   justify-content: center;
   gap: 1px;
+}
+
+.bay-item.bay-small.bay-charged {
   white-space: nowrap;
 }

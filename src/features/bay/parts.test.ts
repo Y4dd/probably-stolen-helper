@@ -9,7 +9,7 @@ const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((
 
 describe('partColor', () => {
   it('keeps label text readable on every part colour', () => {
-    for (const c of [...PART_HUES, partColor('powerbloc'), partColor('energy-cell')]) expect(ratio(c, '#e6e8ea')).toBeGreaterThanOrEqual(4.5)
+    for (const c of [...PART_HUES, partColor('powerbloc'), partColor('energy-cell')]) expect(ratio(c, '#13161a')).toBeGreaterThanOrEqual(4.5)
   })
   it('is stable per part', () => {
     expect(partColor('furnace')).toBe(partColor('furnace'))

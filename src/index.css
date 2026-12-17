@@ -66,26 +66,26 @@
 }
 
 :root {
-  --bg: #202325; /* window backdrop, drawn as the bay's cell grid */
-  --surface: #2e3235; /* slate panel */
-  --surface-2: #3a3e41; /* hover, raised */
-  --titlebar: #4a4f53; /* window title bar */
-  --border: #40464a; /* hairlines inside panels */
+  --bg: #1d2023; /* window backdrop */
+  --surface: #2a2e32; /* slate panel */
+  --surface-2: #353a3f; /* hover, raised */
+  --titlebar: #41474d; /* window title bar */
+  --border: #454c52; /* hairlines inside panels */
   --control: #80888d; /* input and button outlines, 3.5:1 on a panel */
-  --text: #e6e8ea;
-  --muted: #a9b0b5;
-  --ink: #1c1f21; /* text on light buttons and filled stickers */
-  --accent: #d9dde0; /* the game's light button: primary action */
+  --text: #eef0f2;
+  --muted: #aab2b8;
+  --ink: #13161a; /* text on bright fills: buttons, filled stickers, bay parts */
+  --accent: #4fd8c8; /* lit machine-glass teal: primary action */
   --select: #5b6266; /* current tab or selection */
   --link: #7fd6cc; /* machine glass teal */
   --focus: #7fd6cc;
   --danger: #ff7b70; /* close-button red, runs dry tonight, errors */
   --warn: #f2a33a; /* battery orange: soon */
-  --ok: #7ed957; /* battery green */
+  --ok: #86e05f; /* battery green */
   --info: #7fd6cc;
   --unverified: #c9a7e8; /* machine trim lavender */
   --cell: 8px;
-  --radius: 2px;
+  --radius: 8px;
   --page: 1040px;
   --font: 'Barlow', system-ui, sans-serif;
   --font-label: 'Barlow', system-ui, sans-serif;
@@ -95,10 +95,6 @@
   color-scheme: dark;
   color: var(--text);
   background-color: var(--bg);
-  background-image:
-    linear-gradient(rgb(255 255 255 / 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(255 255 255 / 0.025) 1px, transparent 1px);
-  background-size: 32px 32px;
   accent-color: var(--accent);
   caret-color: var(--link);
 }
@@ -318,7 +314,7 @@ li {
   gap: 0.3em;
   padding: 1px 7px;
   border: 1.5px solid var(--tone);
-  border-radius: 3px;
+  border-radius: 5px;
   color: var(--tone);
   font: 700 0.75rem/1.4 var(--font-label);
   text-transform: uppercase;
@@ -382,7 +378,7 @@ li {
   border-color: var(--accent);
   color: var(--ink);
   font-weight: 700;
-  box-shadow: inset 0 -2px 0 #9aa1a6;
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.25);
 }
 
 :where(button[type='submit'], button.primary):where(:hover:not(:disabled)) {

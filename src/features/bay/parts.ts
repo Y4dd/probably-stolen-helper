@@ -2,25 +2,25 @@ import { CATALOG } from './model'
 import { paletteGroups } from './palette'
 
 // One colour per part type, so the same machine looks the same on the grid, in the tray and in the results.
-// Every colour keeps 12px label text (#e6e8ea) at 4.5:1 or better. Pure green is left out: green means "charged".
+// Bright fills with dark labels (#13161a), 4.5:1 or better, like lit machine glass. Pure green is left out: green means "charged".
 export const PART_HUES = [
-  '#2c5f86', // blue
-  '#5e6420', // olive
-  '#7a3550', // rose
-  '#5b3a78', // plum
-  '#3b4a85', // indigo
-  '#7d3b2a', // rust
-  '#1f6578', // cyan
-  '#6e3a6e', // magenta
-  '#5f4a36', // brown
-  '#4a5560', // slate
-  '#7a4a1e', // amber
-  '#2f5a4a', // pine
+  '#62a8ff', // blue
+  '#d9c84a', // mustard
+  '#ff7eb6', // pink
+  '#b49cff', // lavender
+  '#8f9bff', // periwinkle
+  '#ff8a65', // coral
+  '#7fd0ff', // sky
+  '#e58fe0', // orchid
+  '#e0a77a', // tan
+  '#a9b6c4', // steel
+  '#ffc75a', // amber
+  '#f5a3a3', // salmon
 ]
 
 const FIXED: Record<string, string> = {
-  powerbloc: '#2f6a66', // teal, the bloc's glass
-  'energy-cell': '#7a5418', // battery orange
+  powerbloc: '#4fd8c8', // teal, the bloc's glass
+  'energy-cell': '#ffad4a', // battery orange
   'my-filter': PART_HUES[0],
   'my-grow-tube': PART_HUES[1],
   'my-pink-unit': PART_HUES[2],
