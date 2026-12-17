@@ -104,6 +104,6 @@ export function simulate(ms: Machine[], integrity: number, loss: number, nights:
 export function generatorText(integrity: number, loss: number, threshold: number): string {
   const n = nightsUntilIntegrity(integrity, loss, threshold)
   if (n === null) return 'never'
-  if (n === 0) return 'now'
+  if (n === 0) return 'already'
   return n === 1 ? 'tonight' : `in ${n} nights`
 }

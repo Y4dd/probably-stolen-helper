@@ -1,5 +1,8 @@
 // Display helpers for the power-monitor rows and the generator bar.
 import { chargeAfter, nightsUntilEmpty, nightsUntilIntegrity, type Machine } from './projection'
+import { CATALOG } from '../bay/model'
+import { partColor } from '../bay/parts'
+import { ENTRIES } from '../reference/data'
 import { SOON_NIGHTS, type Severity } from './simulate'
 
 export const PIPS = 10
@@ -27,3 +30,13 @@ export function generatorSeverity(integrity: number, loss: number, threshold: nu
 
 /** True when two machine lists hold the same machines with the same numbers. */
 export const sameMachines = (a: Machine[], b: Machine[]) => JSON.stringify(a) === JSON.stringify(b)
+
+/**
+ * The Bay's part colour for a machine, matched by name through the Bay catalog, then the Reference entries,
+ * so a Furnace here is the same colour as on the Bay.
+ */
+export function machineColor(name: string): string {
+  const n = name.trim().toLowerCase()
+  const id = CATALOG.find((c) => c.name.toLowerCase() === n)?.catalogId ?? ENTRIES.find((e) => e.name.toLowerCase() === n)?.id
+  return partColor(id ?? n) // unknown names still get a steady colour of their own
+}

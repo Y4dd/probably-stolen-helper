@@ -1,21 +1,23 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react'
 import { useLocalStorage } from '../../lib/useLocalStorage'
 import { CELL_PRESETS, CHARGE_SOURCES, MACHINE_PRESETS, POWER_SERVICE_NOTE, REACTOR } from './data'
 import {
-  chargeAfter, EXPLODE_THRESHOLD, reactorLoss, reactorOutput, STORE_POWER_THRESHOLD, type Machine,
+  chargeAfter, EXPLODE_THRESHOLD, nightsUntilIntegrity, reactorLoss, reactorOutput, STORE_POWER_THRESHOLD, type Machine,
 } from './projection'
-import { generatorText, severity, SOON_NIGHTS, simulate, status, statusText, verdict, worstFirst, type Severity } from './simulate'
+import { generatorText, severity, SOON_NIGHTS, simulate, status, statusText, verdict, worstFirst, type Severity, type Status } from './simulate'
 import { applyBay, bayDraw, bayTargets, KJ_PER_BLOC, readBay } from './bay'
-import { generatorSeverity, nightsFigure, PIPS, pips, sameMachines } from './meter'
+import { generatorSeverity, machineColor, nightsFigure, PIPS, pips, sameMachines } from './meter'
 import './energy.css'
 
 const num = (v: string) => Math.max(0, Number(v) || 0)
 const CUSTOM = '__custom'
 // Warning sticker per severity: filled = happens tonight, outlined = heads-up.
 const STICKER = { tonight: 'sticker tone-danger is-filled', soon: 'sticker tone-warn', unknown: 'sticker tone-info', ok: 'sticker tone-ok' } as const
-const TONE: Record<Severity, string> = { tonight: 'var(--danger)', soon: 'var(--warn)', unknown: 'var(--info)', ok: 'var(--ok)' }
+const TONE: Record<Severity, string> = { tonight: 'tone-danger', soon: 'tone-warn', unknown: 'tone-info', ok: 'tone-ok' }
 const DEFAULT_CELL = CELL_PRESETS[0].capacity
 const plural = (n: number, one: string, many = `${one}s`) => (n === 1 ? one : many)
+const label = (s: Status) => (s.kind === 'unknown' ? 'Draw unknown' : statusText(s))
+const swatch = (name: string) => <span className="energy-swatch" style={{ '--part': machineColor(name) } as CSSProperties} aria-hidden="true" />
 
 /** Battery pips like the game's: solid = left by morning, faded = used up tonight. */
 function Battery({ m }: { m: Machine }) {
@@ -27,6 +29,14 @@ function Battery({ m }: { m: Machine }) {
   )
 }
 
+const Icon = ({ d }: { d: string }) => (
+  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+    <path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+)
+const X = 'M4 4l8 8M12 4l-8 8'
+const PENCIL = 'M10.5 2.5l3 3L6 13H3v-3z'
+
 export default function Energy() {
   const [machines, setMachines] = useLocalStorage<Machine[]>('energy:machines', [])
   const [reactor, setReactor] = useLocalStorage('energy:reactor', {
@@ -36,10 +46,11 @@ export default function Energy() {
   })
   const [nights, setNights] = useState(0) // how many simulated nights are shown
   const [undo, setUndo] = useState<{ label: string; machines: Machine[] | null } | null>(null)
+  const [editAll, setEditAll] = useState(false)
+  const [openId, setOpenId] = useState<string | null>(null) // one row being edited
   // Row order frozen while editing so rows don't jump (and lose focus) as numbers change; null = not editing.
   const [frozen, setFrozen] = useState<string[] | null>(null)
-  const editing = frozen !== null
-  const setEditing = (on: boolean) => setFrozen(on ? worstFirst(machines).map((m) => m.id) : null)
+  const freeze = (on: boolean) => setFrozen(on ? frozen ?? worstFirst(machines).map((m) => m.id) : null)
   const [focusDraw, setFocusDraw] = useState<{ id: string } | null>(null) // new object per click so the effect re-runs
 
   useEffect(() => {
@@ -58,10 +69,15 @@ export default function Energy() {
     }])
   }
   const update = (id: string, patch: Partial<Machine>) =>
-    setMachines(machines.map((m) => (m.id === id ? { ...m, ...patch } : m)))
+    setMachines(machines.map((m) => {
+      if (m.id !== id) return m
+      const next = { ...m, ...patch }
+      return { ...next, charge: Math.min(next.charge, next.capacity) } // a battery never holds more than its max
+    }))
   const remove = (m: Machine) => {
     setUndo({ label: `Removed ${m.name}.`, machines })
     setMachines(machines.filter((x) => x.id !== m.id))
+    if (openId === m.id) { setOpenId(null); if (!editAll) freeze(false) }
   }
   const fillFromBay = () => {
     if (!bayItems) return
@@ -74,9 +90,20 @@ export default function Energy() {
     setUndo({ label: 'Filled in from your Machine Bay.', machines })
     setMachines(next)
   }
+  const toggleAll = () => { setEditAll(!editAll); setOpenId(null); freeze(!editAll) }
+  const toggleRow = (m: Machine) => {
+    const open = openId !== m.id
+    setOpenId(open ? m.id : null)
+    if (!editAll) freeze(open)
+  }
   const setDraw = (m: Machine) => {
-    if (!editing) setEditing(true)
+    if (!editAll && openId !== m.id) toggleRow(m)
     setFocusDraw({ id: m.id })
+  }
+  // A click on the row's empty space opens it too; buttons, inputs and links keep their own job.
+  const rowClick = (e: MouseEvent, m: Machine) => {
+    if (editAll || (e.target as HTMLElement).closest('button, input, select, a, label, fieldset')) return
+    toggleRow(m)
   }
 
   const at = (m: Machine) => { const i = frozen?.indexOf(m.id) ?? -1; return i < 0 ? Infinity : i }
@@ -86,8 +113,29 @@ export default function Energy() {
   const empty = machines.length === 0
   const count = (k: Severity) => sorted.filter((m) => severity(status(m)) === k).length
   const dryTonight = count('tonight')
+  const worst = worstFirst(machines)[0]
+
+  const storeText = generatorText(reactor.integrity, loss, STORE_POWER_THRESHOLD)
+  const boomText = generatorText(reactor.integrity, loss, EXPLODE_THRESHOLD)
   const genSev = generatorSeverity(reactor.integrity, loss, STORE_POWER_THRESHOLD)
+  const boomNights = nightsUntilIntegrity(reactor.integrity, loss, EXPLODE_THRESHOLD)
+  const boomSoon = boomNights !== null && boomNights <= SOON_NIGHTS
   const genMax = REACTOR.startIntegrity.value
+  const storeLine = storeText === 'already' ? 'The generator no longer powers the store' : `The generator stops powering the store ${storeText}`
+  const genNights = nightsUntilIntegrity(reactor.integrity, loss, STORE_POWER_THRESHOLD)
+
+  // Headline: the machines' verdict; with no machines, the generator if it is at risk.
+  const head: { sev: Severity | 'empty'; text: string } = v
+    ? { sev: v.severity, text: v.text }
+    : genSev !== 'ok' ? { sev: genSev, text: `${storeLine}.` } : { sev: 'empty', text: 'Add your machines to find out.' }
+  // Lamp: how many run dry tonight, else the worst machine's nights left (or the generator's, with no machines).
+  const lamp = dryTonight > 0
+    ? { fig: String(dryTonight), sub: 'dry tonight' }
+    : worst
+      ? (() => { const f = nightsFigure(worst); return { fig: f, sub: f === '?' ? 'draw unknown' : f === '∞' ? 'all set' : 'nights left' } })()
+      : genSev !== 'ok' && genNights !== null
+        ? { fig: genNights <= 1 ? '!' : String(genNights), sub: genNights <= 1 ? 'tonight' : 'nights left' }
+        : { fig: '?', sub: '' }
 
   const addSelect = (
     <select className="energy-add" aria-label="Add a machine" value="" onChange={(e) => add(e.target.value)}>
@@ -100,7 +148,6 @@ export default function Energy() {
   )
   const bayHelp = <>Adds each powered machine in your bay, with {KJ_PER_BLOC} kJ a night per PowerBloc touching it.</>
   const undoStatus = (
-    // inline so it doesn't push the list down under the pointer
     <span className="energy-undo" role="status">
       {undo && <>
         {undo.label}{' '}
@@ -114,24 +161,22 @@ export default function Energy() {
       <h2 className="visually-hidden">Energy</h2>
 
       {/* The answer first: tinted by the worst thing that happens. */}
-      <section className={`energy-verdict is-${v?.severity ?? 'empty'}`} aria-labelledby="energy-q">
+      <section className={`energy-verdict is-${head.sev}`} aria-labelledby="energy-q">
         <div className="energy-lamp" aria-hidden="true">
-          {v && v.severity !== 'unknown'
-            ? <><span className="big-num">{dryTonight}</span><small>dry tonight</small></>
-            : <span className="big-num">?</span>}
+          <span className="big-num">{lamp.fig}</span>
+          {lamp.sub && <small>{lamp.sub}</small>}
         </div>
         <div className="energy-answer">
           <p id="energy-q" className="energy-q">Will my batteries last the night?</p>
-          <p className="energy-a" role="status">{v ? v.text : 'Add your machines to find out.'}</p>
-          {v && (
-            <p className="energy-tally">
-              {dryTonight > 0 && <span className={STICKER.tonight}>{dryTonight} tonight</span>}
-              {count('soon') > 0 && <span className={STICKER.soon}>{count('soon')} this week</span>}
-              {count('unknown') > 0 && <span className={STICKER.unknown}>{count('unknown')} need draw</span>}
-              {count('ok') > 0 && <span className={STICKER.ok}>{count('ok')} fine</span>}
-              {genSev !== 'ok' && <span className={STICKER[genSev]}>Store power off {generatorText(reactor.integrity, loss, STORE_POWER_THRESHOLD)}</span>}
-            </p>
-          )}
+          <p className="energy-a" role="status">{head.text}</p>
+          <p className="energy-tally">
+            {dryTonight > 0 && <span className={STICKER.tonight}>{dryTonight} tonight</span>}
+            {count('soon') > 0 && <span className={STICKER.soon}>{count('soon')} this week</span>}
+            {count('unknown') > 0 && <span className={STICKER.unknown}>{count('unknown')} draw unknown</span>}
+            {count('ok') > 0 && <span className={STICKER.ok}>{count('ok')} fine</span>}
+            {v && genSev !== 'ok' && <span className={STICKER[genSev]}>Store power off {storeText}</span>}
+            {boomSoon && <span className="sticker tone-danger is-filled">Generator explodes {boomText}</span>}
+          </p>
         </div>
       </section>
 
@@ -153,7 +198,7 @@ export default function Energy() {
                 </>
               ) : (
                 <>
-                  <a className="energy-big energy-cta" href="#bay">Lay out my Machine Bay</a>
+                  <a className="primary energy-big" href="#bay">Lay out my Machine Bay</a>
                   <small>Your bay fills this in for you: every powered machine and the kJ its PowerBlocs give.</small>
                 </>
               )}
@@ -168,13 +213,11 @@ export default function Energy() {
             <div className="win-body">
               <div className="energy-tools">
                 {addSelect}
-                {bayItems && (
+                {bayItems && <>
                   <button type="button" onClick={fillFromBay} aria-describedby="energy-bay-help">Update from my Machine Bay</button>
-                )}
-                {bayItems && (
                   <span id="energy-bay-help" className="visually-hidden">{bayHelp}</span>
-                )}
-                <button type="button" aria-pressed={editing} onClick={() => setEditing(!editing)}>Edit numbers</button>
+                </>}
+                <button type="button" aria-pressed={editAll} onClick={toggleAll}>Edit all numbers</button>
                 {undoStatus}
               </div>
               <datalist id="energy-capacities">
@@ -185,24 +228,27 @@ export default function Energy() {
                   const s = status(m)
                   const sev = severity(s)
                   const fig = nightsFigure(m)
-                  const field = (key: 'capacity' | 'charge' | 'received', label: string) => (
+                  const open = editAll || openId === m.id
+                  const field = (key: 'capacity' | 'charge' | 'received', text: string) => (
                     <label>
-                      {label}
-                      <input type="number" min={0} inputMode="decimal" value={m[key]}
+                      {text}
+                      <input type="number" min={0} max={key === 'charge' ? m.capacity : undefined} inputMode="decimal" value={m[key]}
                         list={key === 'capacity' ? 'energy-capacities' : undefined}
                         onChange={(e) => update(m.id, { [key]: num(e.target.value) })} />
                     </label>
                   )
                   return (
-                    <li key={m.id} className={`energy-row is-${sev}`} style={{ '--tone': TONE[sev] } as CSSProperties}>
+                    <li key={m.id} className={`energy-row ${TONE[sev]}${open ? ' is-open' : ''}`} onClick={(e) => rowClick(e, m)}>
                       <div className="energy-fig" aria-hidden="true">
                         <span className="big-num">{fig}</span>
-                        <small>{fig === '?' ? 'set draw' : fig === '∞' ? 'never empty' : fig === '!' ? 'tonight' : 'nights'}</small>
+                        <small>{fig === '?' ? 'draw?' : fig === '∞' ? 'never empty' : fig === '!' ? 'tonight' : 'nights'}</small>
                       </div>
                       <div className="energy-main">
                         <div className="energy-head">
+                          {swatch(m.name)}
                           <span className="energy-name">{m.name}</span>
-                          <span className={STICKER[sev]}>{statusText(s)}</span>
+                          {/* soon and ok rows: the figure and pips already say it */}
+                          <span className={sev === 'soon' || sev === 'ok' ? 'visually-hidden' : STICKER[sev]}>{label(s)}</span>
                         </div>
                         <div className="energy-gauge">
                           <Battery m={m} />
@@ -210,24 +256,26 @@ export default function Energy() {
                             {m.draw === null ? '? kJ by morning' : <><b>{chargeAfter(m, 1)}</b> kJ by morning</>}
                           </span>
                         </div>
-                        {m.draw === null ? (
-                          <small className="energy-detail">
-                            {!editing && (
-                              <button type="button" className="energy-link" onClick={() => setDraw(m)}
-                                aria-label={`Draw unknown: set it for ${m.name}`}>
-                                Draw unknown: set it
-                              </button>
-                            )}{' '}
-                            {m.charge} of {m.capacity} kJ, gets {m.received} a night
-                          </small>
-                        ) : (
-                          <small className="energy-detail">
-                            {m.charge} of {m.capacity} kJ, uses {m.draw}, gets {m.received} a night
-                          </small>
-                        )}
+                        <small className="energy-detail">
+                          {m.draw === null && !open && <>
+                            <button type="button" className="energy-link" onClick={() => setDraw(m)} aria-label={`Set draw for ${m.name}`}>
+                              Set draw
+                            </button>{' '}
+                          </>}
+                          {m.charge} of {m.capacity} kJ{m.draw !== null && <>, uses {m.draw}</>}, gets {m.received} a night
+                        </small>
                       </div>
-                      <button type="button" className="energy-x" aria-label={`Remove ${m.name}`} onClick={() => remove(m)}>×</button>
-                      {editing && (
+                      <div className="energy-acts">
+                        {!editAll && (
+                          <button type="button" className="energy-icon" aria-expanded={open} aria-label={`Edit ${m.name}`} title="Edit" onClick={() => toggleRow(m)}>
+                            <Icon d={PENCIL} />
+                          </button>
+                        )}
+                        <button type="button" className="energy-icon energy-x" aria-label={`Remove ${m.name}`} title="Remove" onClick={() => remove(m)}>
+                          <Icon d={X} />
+                        </button>
+                      </div>
+                      {open && (
                         <fieldset className="energy-edit">
                           <legend className="visually-hidden">{m.name} numbers</legend>
                           <label>
@@ -243,6 +291,7 @@ export default function Energy() {
                               onChange={(e) => update(m.id, { draw: e.target.value === '' ? null : num(e.target.value) })} />
                           </label>
                           {field('received', 'Gets a night, kJ')}
+                          {!editAll && <button type="button" className="energy-done" onClick={() => toggleRow(m)}>Done</button>}
                         </fieldset>
                       )}
                     </li>
@@ -253,10 +302,10 @@ export default function Energy() {
           )}
         </section>
 
-        <section className={`win energy-gen is-${genSev}`} aria-labelledby="energy-gen" style={{ '--tone': TONE[genSev] } as CSSProperties}>
+        <section className={`win energy-gen ${TONE[genSev]}`} aria-labelledby="energy-gen">
           <h3 className="win-title" id="energy-gen">
             <span>Store generator</span>
-            <span className="win-meta">−{loss} a night</span>
+            <span className="win-meta">Loses {loss} integrity a night</span>
           </h3>
           <div className="win-body">
             <div className="energy-integ">
@@ -273,8 +322,8 @@ export default function Energy() {
               <p className="energy-integ-scale"><span>0</span><span className="energy-integ-off">{STORE_POWER_THRESHOLD} store off</span><span>{genMax}</span></p>
             </div>
             <dl className="energy-gen-facts" aria-live="polite">
-              <div><dt>Stops powering the store</dt><dd>{generatorText(reactor.integrity, loss, STORE_POWER_THRESHOLD)}</dd></div>
-              <div><dt>Explodes</dt><dd>{generatorText(reactor.integrity, loss, EXPLODE_THRESHOLD)}</dd></div>
+              <div><dt>Stops powering the store</dt><dd>{storeText}</dd></div>
+              <div className={boomNights !== null ? 'tone-danger' : undefined}><dt>Explodes</dt><dd>{boomText}</dd></div>
             </dl>
             <p className="energy-hint">Powers the whole store, not single machines, while integrity is above {STORE_POWER_THRESHOLD}.</p>
             <details className="energy-more">
@@ -318,25 +367,27 @@ export default function Energy() {
                   <thead>
                     <tr>
                       <th scope="col">Morning</th>
-                      {sorted.map((m) => <th scope="col" key={m.id}>{m.name}</th>)}
                       <th scope="col">Generator</th>
+                      {sorted.map((m) => <th scope="col" key={m.id}>{swatch(m.name)}{m.name}</th>)}
                     </tr>
                   </thead>
                   <tbody>
                     {sim.map((n) => (
                       <tr key={n.night}>
                         <th scope="row">{n.night}</th>
-                        {sorted.map((m) => (
-                          m.draw === null ? <td key={m.id}>?</td> : (
-                            <td key={m.id} className={n.charges[m.id] === 0 ? 'is-tonight' : undefined}>
-                              {n.charges[m.id]}{n.dry.includes(m.id) && ' (runs dry)'}
-                            </td>
-                          )
-                        ))}
-                        <td className={n.integrity <= STORE_POWER_THRESHOLD ? 'is-tonight' : undefined}>
+                        <td className={n.integrity <= STORE_POWER_THRESHOLD ? 'is-empty' : undefined}>
                           {n.integrity}
                           {n.integrity <= EXPLODE_THRESHOLD ? ' (exploded)' : n.integrity <= STORE_POWER_THRESHOLD ? ' (store unpowered)' : ''}
                         </td>
+                        {sorted.map((m) => {
+                          if (m.draw === null) return <td key={m.id}>?</td>
+                          const c = n.charges[m.id]
+                          return (
+                            <td key={m.id} className={c === 0 ? 'is-empty' : c <= m.capacity / 4 ? 'is-low' : undefined}>
+                              {c}{n.dry.includes(m.id) && ' (runs dry)'}
+                            </td>
+                          )
+                        })}
                       </tr>
                     ))}
                   </tbody>
@@ -347,33 +398,36 @@ export default function Energy() {
         </section>
       )}
 
-      <details className="energy-more">
-        <summary>How this works / sources</summary>
-        <p className="energy-sources">
-          Batteries start full at {DEFAULT_CELL} kJ (a basic Energy Cell). The big figure on each machine is how many
-          nights until its battery is empty; the pips show its charge, with the faded ones used up tonight.
-        </p>
-        <p className="energy-sources">
-          The game doesn&apos;t say whether charging or use happens first in a night; this applies the difference once per
-          night and keeps each battery between 0 and its max. Machines whose draw isn&apos;t known (or varies, like the
-          Bottle Printer) show &quot;Needs draw&quot; until you set it.
-        </p>
-        <h4>Where nightly kJ comes from</h4>
-        <ul>
-          {CHARGE_SOURCES.map((s) => (
-            <li key={s.name}>{s.name}: {s.kj} kJ (<a href={s.source}>source</a>)</li>
-          ))}
-          <li>{POWER_SERVICE_NOTE.note} (<a href={POWER_SERVICE_NOTE.source}>source</a>)</li>
-        </ul>
-        <p className="energy-sources">
-          Machine draws:{' '}
-          {[...new Set(MACHINE_PRESETS.map((p) => p.source))].map((s, i) => (
-            <span key={s}>{i > 0 && ', '}<a href={s}>{new URL(s).hostname}</a></span>
-          ))}.
-          Generator: <a href={REACTOR.storePowerAbove.source}>GameWith</a>,{' '}
-          <a href={REACTOR.baseLossPerNight.source}>Prodigy Gamers</a> (18/night base, output tiers),{' '}
-          <a href={REACTOR.startIntegrity.source}>T-Pose Gaming</a> (starts at 100).
-        </p>
+      <details className="win energy-how">
+        <summary className="win-title">How this works / sources</summary>
+        <div className="win-body">
+          <p className="energy-sources">
+            Batteries start full at {DEFAULT_CELL} kJ (a basic Energy Cell). The big figure on each machine is how many
+            nights until its battery is empty; the pips show its charge, with the faded ones used up tonight. Each
+            machine&apos;s swatch is its colour on the Machine Bay; green, orange and red always mean fine, soon and tonight.
+          </p>
+          <p className="energy-sources">
+            The game doesn&apos;t say whether charging or use happens first in a night; this applies the difference once per
+            night and keeps each battery between 0 and its max. Machines whose draw isn&apos;t known (or varies, like the
+            Bottle Printer) show &quot;Draw unknown&quot; until you set it.
+          </p>
+          <h4>Where nightly kJ comes from</h4>
+          <ul>
+            {CHARGE_SOURCES.map((s) => (
+              <li key={s.name}>{s.name}: {s.kj} kJ (<a href={s.source}>source</a>)</li>
+            ))}
+            <li>{POWER_SERVICE_NOTE.note} (<a href={POWER_SERVICE_NOTE.source}>source</a>)</li>
+          </ul>
+          <p className="energy-sources">
+            Machine draws:{' '}
+            {[...new Set(MACHINE_PRESETS.map((p) => p.source))].map((s, i) => (
+              <span key={s}>{i > 0 && ', '}<a href={s}>{new URL(s).hostname}</a></span>
+            ))}.
+            Generator: <a href={REACTOR.storePowerAbove.source}>GameWith</a>,{' '}
+            <a href={REACTOR.baseLossPerNight.source}>Prodigy Gamers</a> (18/night base, output tiers),{' '}
+            <a href={REACTOR.startIntegrity.source}>T-Pose Gaming</a> (starts at 100).
+          </p>
+        </div>
       </details>
     </div>
   )

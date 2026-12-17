@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Machine } from './projection'
-import { generatorSeverity, nightsFigure, pips, sameMachines } from './meter'
+import { generatorSeverity, machineColor, nightsFigure, pips, sameMachines } from './meter'
+import { partColor } from '../bay/parts'
 
 const m = (over: Partial<Machine> = {}): Machine =>
   ({ id: 'a', name: 'a', capacity: 100, charge: 50, draw: 4, received: 0, ...over })
@@ -29,5 +30,13 @@ describe('meter', () => {
   it('compares machine lists', () => {
     expect(sameMachines([m()], [m()])).toBe(true)
     expect(sameMachines([m()], [m({ received: 2 })])).toBe(false)
+  })
+})
+
+describe('machineColor', () => {
+  it('uses the Bay colour for the same machine, and a steady colour for unknown names', () => {
+    expect(machineColor('Furnace')).toBe(partColor('furnace'))
+    expect(machineColor(' grow tube ')).toBe(partColor('my-grow-tube'))
+    expect(machineColor('Mystery box')).toBe(machineColor('mystery box'))
   })
 })
