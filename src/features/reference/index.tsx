@@ -378,8 +378,8 @@ export default function Reference() {
             </p>
           )
         : groups.map(([c, es]) => (
-            <section key={c} className="ref-group" style={catStyle(c)} aria-labelledby={`ref-g-${c}`}>
-              <h3 className="ref-group-h" id={`ref-g-${c}`}>
+            <section key={c} className="ref-group" style={catStyle(c)} aria-labelledby={`ref-g-${CATEGORIES.indexOf(c)}`}>
+              <h3 className="ref-group-h" id={`ref-g-${CATEGORIES.indexOf(c)}`}>
                 <span className="ref-group-tag">{c}</span>
                 <span className="ref-group-n">{es.length}</span>
               </h3>
