@@ -39,4 +39,11 @@ describe('planShop', () => {
     const upTo = planShop(shop, { order: ['a', 'b'], mode: {}, goal: {}, amount: { a: 20 } }, 10)
     expect(upTo.plans.map((pl) => pl.layout.total.q)).toEqual([24, 8])
   })
+  it('only takes modules that raise the stat when filling up to a level', () => {
+    const perf = { id: 5, kind: 'performance', cells: [[0, 0], [1, 0]] as [number, number][], count: 1, shape: 'normal' as const, traits: [], stats: { p: 10, e: 0, q: 0 } }
+    const mixed: Shop = { machines: shop.machines, spares: [perf] }
+    const r = planShop(mixed, { order: ['b', 'a'], mode: {}, goal: { b: 'p' }, amount: { a: 999 } }, 10)
+    const b = r.plans.find((pl) => pl.machine.key === 'b')!
+    expect(b.layout.total.p).toBe(10) // the Performance spare went to b, not to a's unreachable Quality target
+  })
 })

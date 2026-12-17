@@ -71,7 +71,7 @@ export function planShop(shop: Shop, prefs: ShopPrefs, tries = 40): ShopResult {
 
   const active = plans.filter((pl) => pl.mode === 'plan')
   /** One turn: the machine takes the free module and spot that helps it most. False if nothing helps. */
-  const pickOne = (pl: MachinePlan): boolean => {
+  const pickOne = (pl: MachinePlan, raiseGoal = false): boolean => {
     const w = pl.info?.weight ?? { p: 1, e: 1, q: 1 }
     const H = pl.mask.length, W = pl.mask[0].length
     const used = pl.mask.map((r) => r.map((ok) => !ok))
@@ -90,7 +90,9 @@ export function planShop(shop: Shop, prefs: ShopPrefs, tries = 40): ShopResult {
             if (cells.some(([cx, cy]) => cx >= W || cy >= H || used[cy][cx])) continue
             const contact = cells.reduce((n, [cx, cy]) => n + [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => used[cy + dy]?.[cx + dx] ?? true).length, 0)
             // a module already in this machine wins a tie, so the plan asks for as few moves as it can
-            const s = score(evaluate([...pl.layout.placed, { piece, copy: 0, cells }]).total, pl.goal, w) + contact * 1e-3 + (piece.from === pl.machine.name ? 0.5 : 0)
+            const t = evaluate([...pl.layout.placed, { piece, copy: 0, cells }]).total
+            if (raiseGoal && t[pl.goal] <= pl.layout.total[pl.goal]) continue // reaching a level only takes what raises that stat
+            const s = score(t, pl.goal, w) + contact * 1e-3 + (piece.from === pl.machine.name ? 0.5 : 0)
             if (s > cur + 0.6 && (!best || s > best.s)) best = { piece, cells, s }
           }
     }
@@ -103,9 +105,10 @@ export function planShop(shop: Shop, prefs: ShopPrefs, tries = 40): ShopResult {
   const amount = (pl: MachinePlan) => prefs.amount?.[pl.machine.key] ?? 'share'
   const done = (pl: MachinePlan) => { const a = amount(pl); return typeof a === 'number' && pl.layout.total[pl.goal] >= a }
   // machines set to max out or to reach a level fill first, in rank order
-  for (const pl of active) if (amount(pl) !== 'share') while (!done(pl) && pickOne(pl));
+  for (const pl of active) if (amount(pl) !== 'share') while (!done(pl) && pickOne(pl, amount(pl) !== 'max'));
   // the rest take turns, which spreads modules out instead of letting the first machine take everything
-  const sharing = active.filter((pl) => amount(pl) === 'share')
+  // a machine with a level it couldn't reach still joins the turns for the rest
+  const sharing = active.filter((pl) => amount(pl) === 'share' || !done(pl))
   for (let progress = true; progress; ) {
     progress = false
     for (const pl of sharing) if (pickOne(pl)) progress = true
