@@ -1,0 +1,93 @@
+.reference-muted {
+  color: var(--muted);
+}
+
+.reference-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: center;
+  margin: 12px 0;
+}
+
+.reference-controls input,
+.reference-controls select,
+.reference-input,
+.reference-actions button {
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+
+.reference-actions button {
+  cursor: pointer;
+  margin: 2px;
+}
+
+.reference-controls :focus-visible,
+.reference-input:focus-visible,
+.reference-actions button:focus-visible,
+.reference-src:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.reference-scroll {
+  overflow-x: auto;
+}
+
+.reference-table {
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  min-width: 900px;
+}
+
+.reference-table th,
+.reference-table td {
+  border-bottom: 1px solid var(--border);
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.reference-table tbody th {
+  min-width: 180px;
+}
+
+.reference-input {
+  width: 100%;
+  min-width: 90px;
+  box-sizing: border-box;
+}
+
+.reference-note {
+  display: block;
+  color: var(--muted);
+  font-weight: normal;
+}
+
+.reference-tag {
+  color: var(--muted);
+  font-size: 0.8em;
+}
+
+.reference-warn {
+  color: var(--accent);
+}
+
+.reference-src {
+  display: block;
+  color: var(--accent);
+}
+
+.reference-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
