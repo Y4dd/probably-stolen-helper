@@ -31,7 +31,7 @@ Standout feature: a Machine Bay layout optimizer that maximizes PowerBloc energy
 - Score = number of (bloc, target) adjacency pairs x 2 kJ.
 - Result: user's current layout = **42 kJ/night**; best found = **52 kJ/night**. CP-SAT and simulated annealing both plateaued
   at 52 across many runs (not proven optimal; CP-SAT bound is loose).
-- Assumptions: machines not rotatable, cells rotatable, every machine has a cell, green-capped items and black spare cylinders not chargeable.
+- Assumptions: machines ARE rotatable in-game (confirmed by the user, Dec 2026; the save stores a 0-3 rotation), cells rotatable, every machine has a cell, green-capped items and black spare cylinders not chargeable.
 - Files:
   - `solve.py` — OR-Tools CP-SAT model. Flags: `<seconds>`, `--noclutter`, `--spares`, `--rot`, `--hint` (uses best_sa.json).
   - `sa.py` — simulated annealing: `python3 sa.py <seed> <iterations> [--spares] [--rot]` → JSON state.

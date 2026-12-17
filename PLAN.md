@@ -24,12 +24,28 @@ Game mechanics and background: `CLAUDE.md`.
 | 5 | Reference wiki | `reference` | Searchable list of machines, items, vendors and salvage with sourced data. |
 | 6 | Save-file investigation | `docs/save-file.md` | Where the save lives, its format, and whether inventory and bay layout can be read from it. Research only. |
 
-## Wave 2 (after wave 1, uses its data)
+Wave 1 shipped 2026-12-17.
 
-7. Overnight simulator: tonight's outputs, battery levels by morning, what runs dry (inventory + energy + bay).
-8. Save-file import, if wave 1 research says it's feasible.
-9. Bay editor: drag items onto the grid and enter your own bay, then auto-arrange.
-10. Shopping list from recipes and inventory shortfalls.
+## Wave 2: simpler to use, plus editor, import, simulator, shopping list
+
+User feedback: too many buttons and settings. The app should feel like the game: drag pre-made items, set a container size, done.
+
+Usability rules for every tab:
+- One obvious primary action per screen. Sensible defaults so a new user can get a result without configuring anything.
+- Pick from pre-made game items instead of typing names and numbers. Free-form entry stays available but secondary.
+- Advanced options (seeds, iterations, raw import/export, source lists) go behind a collapsed "More" / `<details>`.
+- Spatial things are edited spatially: drag and drop on a grid, rotate with R or a right-click.
+- Confirm only destructive actions. Prefer undo where cheap.
+- Plain words, no solver jargon (`--rot`, `--spares`, "iterations").
+
+| # | Work | Folder |
+|---|------|--------|
+| 7 | Bay editor: palette of pre-made items, drag onto a grid whose size you set (Machine Bay presets or custom), rotate, remove; one "Auto-arrange" button. Machines rotate (confirmed in-game). | `bay` |
+| 8 | Save-file parser and import panel (inventory + bay layouts), per `docs/save-file.md`. | `src/lib/save/` |
+| 9 | Inventory: simpler, quick-add from a pre-made item catalog. | `inventory` |
+| 10 | Chemicals: simpler, plus a shopping list from recipes vs inventory on hand. | `chemicals` |
+| 11 | Energy: simpler, plus an overnight simulator (battery by morning, what runs dry). | `energy` |
+| 12 | App shell and Reference: cleaner navigation and layout, lighter Reference page. | `App.tsx`, `index.css`, `reference` |
 
 ## Later
 
