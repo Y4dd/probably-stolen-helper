@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addOrMerge, filterAndSort, parseCsv, parseJson, toCsv, toJson, totals, type Item } from './inventory'
+import { addOrMerge, filterAndSort, parseCsv, parseJson, showMoney, toCsv, toJson, totals, type Item } from './inventory'
 
 const items: Item[] = [
   { id: 'a', name: 'Grow tube', category: 'Machines', quantity: 2, unitCost: 100, unitValue: 150, location: 'Machine Bay', notes: '' },
@@ -76,5 +76,16 @@ describe('addOrMerge', () => {
     expect(res.merged).toBe(false)
     expect(res.items.at(-1)).toEqual({ ...input, location: 'Storage', id: 'new' })
     expect(addOrMerge(items, { ...input, name: 'Fridge' }, 'new').merged).toBe(false)
+  })
+})
+
+describe('showMoney', () => {
+  const base = { id: 'a', name: 'X', category: '', quantity: 1, unitCost: 0, unitValue: 0, location: '', notes: '' }
+  it('follows the data until the player chooses', () => {
+    expect(showMoney(null, [base])).toBe(false)
+    expect(showMoney(null, [base, { ...base, unitValue: 5 }])).toBe(true)
+    expect(showMoney(null, [{ ...base, unitCost: 2 }])).toBe(true)
+    expect(showMoney(false, [{ ...base, unitCost: 2 }])).toBe(false)
+    expect(showMoney(true, [])).toBe(true)
   })
 })

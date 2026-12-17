@@ -1,6 +1,5 @@
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useLocalStorage } from '../../lib/useLocalStorage'
-import { SaveImport } from '../../lib/save/SaveImport'
 import { CATALOG, findCatalogItem, searchCatalog } from './catalog'
 import {
   addOrMerge,
@@ -10,6 +9,7 @@ import {
   newId,
   parseCsv,
   parseJson,
+  showMoney,
   toCsv,
   toJson,
   totals,
@@ -38,7 +38,11 @@ function download(name: string, text: string, type: string) {
 }
 
 // The one primary action: type or pick a game item, press Enter.
-function AddBox({ onAdd }: { onAdd: (raw: Record<string, string>) => string | null }) {
+function AddBox({ onAdd, trackMoney, onMoney }: {
+  onAdd: (raw: Record<string, string>) => string | null
+  trackMoney: boolean
+  onMoney: (on: boolean) => void
+}) {
   const id = useId()
   const [text, setText] = useState('')
   const [qty, setQty] = useState('1')
@@ -70,7 +74,8 @@ function AddBox({ onAdd }: { onAdd: (raw: Record<string, string>) => string | nu
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    const err = onAdd({ name: text, category: known?.category ?? '', quantity: qty, unitCost: cost, unitValue: value })
+    const err = onAdd({ name: text, category: known?.category ?? '', quantity: qty,
+      unitCost: trackMoney ? cost : '', unitValue: trackMoney ? value : '' })
     setError(err ?? '')
     if (err) return
     setText('')
@@ -111,11 +116,17 @@ function AddBox({ onAdd }: { onAdd: (raw: Record<string, string>) => string | nu
         </span>
       </div>
       <label className="inventory-small">Qty<input type="number" min="0" step="1" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
-      <label className="inventory-small">Paid each
-        <input type="number" placeholder="optional" min="0" step="any" value={cost} onChange={(e) => setCost(e.target.value)} /></label>
-      <label className="inventory-small">Worth each
-        <input type="number" placeholder="optional" min="0" step="any" value={value} onChange={(e) => setValue(e.target.value)} /></label>
+      {trackMoney && <>
+        <label className="inventory-small">Paid each
+          <input type="number" placeholder="optional" min="0" step="any" value={cost} onChange={(e) => setCost(e.target.value)} /></label>
+        <label className="inventory-small">Worth each
+          <input type="number" placeholder="optional" min="0" step="any" value={value} onChange={(e) => setValue(e.target.value)} /></label>
+      </>}
       <button type="submit" className="inventory-primary">Add</button>
+      <label className="inventory-check inventory-wide inventory-money-toggle">
+        <input type="checkbox" checked={trackMoney} onChange={(e) => onMoney(e.target.checked)} />
+        Track money (what you paid and what things are worth)
+      </label>
       {error && <p role="alert" className="inventory-error inventory-wide">{error}</p>}
     </form>
   )
@@ -176,11 +187,15 @@ export default function Inventory() {
   const [replaceOnImport, setReplaceOnImport] = useState(false)
   const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [newCategory, setNewCategory] = useState('')
+  const [moneyChoice, setMoneyChoice] = useLocalStorage<boolean | null>('inventory:trackMoney', null)
+  const trackMoney = showMoney(moneyChoice, items)
+  const cols = trackMoney ? columns : columns.filter((c) => c.key !== 'unitValue')
 
   // Include categories that items use even if removed from the list, so editing never hides them.
   const allCategories = [...new Set([...categories, ...items.map((it) => it.category).filter(Boolean)])]
   const locations = [...new Set([...DEFAULT_LOCATIONS, ...items.map((it) => it.location).filter(Boolean)])]
-  const shown = filterAndSort(items, query, '', sort.key, sort.asc)
+  const sortKey = !trackMoney && sort.key === 'unitValue' ? 'name' : sort.key
+  const shown = filterAndSort(items, query, '', sortKey, sort.asc)
   const all = totals(items)
   const view = totals(shown)
 
@@ -233,24 +248,27 @@ export default function Inventory() {
   return (
     <div className="inventory">
       <h2>Inventory</h2>
-      <p className="muted">Track what you own and what it is worth. Saved in this browser.</p>
+      <p className="muted inventory-intro">What you own, saved in this browser.</p>
 
-      <AddBox onAdd={add} />
+      <AddBox onAdd={add} trackMoney={trackMoney} onMoney={setMoneyChoice} />
 
       <p role="status" className="inventory-undo">
         {undo && <>{undo.text} <button type="button" onClick={() => { setItems(undo.prev); setUndo(null) }}>Undo</button></>}
       </p>
 
       {items.length === 0 ? (
-        <p className="muted">Nothing here yet. Add your first item above.</p>
+        <p className="muted inventory-empty">Nothing here yet. Add an item above, or use Load my save at the top of the page.</p>
       ) : (
         <>
           <div className="inventory-row inventory-toolbar">
             <p className="inventory-summary">
-              <strong>{all.count}</strong> {all.count === 1 ? 'item' : 'items'} in {all.lines} {all.lines === 1 ? 'line' : 'lines'} · worth <strong>{money(all.value)}</strong>
-              {' '}· paid {money(all.cost)} · profit{' '}
-              <span className={all.profit < 0 ? 'inventory-neg' : ''}>{money(all.profit)}</span>
-              {shown.length !== items.length && <span className="muted"> (showing {shown.length} lines, worth {money(view.value)})</span>}
+              <strong>{all.count}</strong> {all.count === 1 ? 'item' : 'items'} in {all.lines} {all.lines === 1 ? 'line' : 'lines'}
+              {trackMoney && <>
+                {' '}· worth <strong>{money(all.value)}</strong> · paid {money(all.cost)} · profit{' '}
+                <span className={all.profit < 0 ? 'inventory-neg' : ''}>{money(all.profit)}</span>
+              </>}
+              {shown.length !== items.length &&
+                <span className="muted"> (showing {shown.length} lines{trackMoney && `, worth ${money(view.value)}`})</span>}
             </p>
             <label className="inventory-filter">
               <span className="inventory-visually-hidden">Filter the list</span>
@@ -262,15 +280,15 @@ export default function Inventory() {
           <div className="inventory-scroll">
             <table className="inventory-table">
               <caption className="inventory-visually-hidden">
-                Inventory items, sorted by {sort.key} {sort.asc ? 'ascending' : 'descending'}. Click a name for more details.
+                Inventory items, sorted by {sortKey} {sort.asc ? 'ascending' : 'descending'}. Click a name for more details.
               </caption>
               <thead>
                 <tr>
-                  {columns.map((c) => (
+                  {cols.map((c) => (
                     <th key={c.key} scope="col" className={c.numeric ? 'inventory-num' : ''}
-                      aria-sort={sort.key === c.key ? (sort.asc ? 'ascending' : 'descending') : 'none'}>
+                      aria-sort={sortKey === c.key ? (sort.asc ? 'ascending' : 'descending') : 'none'}>
                       <button type="button" onClick={() => sortBy(c.key)}>
-                        {c.label}{sort.key === c.key ? (sort.asc ? ' ▲' : ' ▼') : ''}
+                        {c.label}{sortKey === c.key ? (sort.asc ? ' ▲' : ' ▼') : ''}
                       </button>
                     </th>
                   ))}
@@ -295,10 +313,12 @@ export default function Inventory() {
                         <button type="button" aria-label={`One more ${it.name}`}
                           onClick={() => update(it, 'quantity', it.quantity + 1)}>+</button>
                       </td>
-                      <td className="inventory-num">
-                        <EditCell value={it.unitValue || ''} numeric label={`Worth each of ${it.name}`}
-                          onSave={(v) => update(it, 'unitValue', v)} />
-                      </td>
+                      {trackMoney && (
+                        <td className="inventory-num">
+                          <EditCell value={it.unitValue || ''} numeric label={`Worth each of ${it.name}`}
+                            onSave={(v) => update(it, 'unitValue', v)} />
+                        </td>
+                      )}
                       <td>
                         <EditCell value={it.location} list="inventory-locations" label={`Location of ${it.name}`}
                           onSave={(v) => update(it, 'location', v)} />
@@ -306,14 +326,16 @@ export default function Inventory() {
                     </tr>,
                     expanded && (
                       <tr key={`${it.id}-more`} id={`inventory-more-${it.id}`} className="inventory-details">
-                        <td colSpan={4}>
+                        <td colSpan={cols.length}>
                           <dl>
                             <div><dt>Name</dt><dd><EditCell value={it.name} label="Name" onSave={(v) => update(it, 'name', v)} /></dd></div>
                             <div><dt>Category</dt><dd><EditCell value={it.category} list="inventory-categories" label={`Category of ${it.name}`}
                               onSave={(v) => update(it, 'category', v)} /></dd></div>
-                            <div><dt>Paid each</dt><dd><EditCell value={it.unitCost || ''} numeric label={`Paid each for ${it.name}`}
-                              onSave={(v) => update(it, 'unitCost', v)} /></dd></div>
-                            <div><dt>Profit (all)</dt><dd className={profit < 0 ? 'inventory-neg' : ''}>{money(profit)}</dd></div>
+                            {trackMoney && <>
+                              <div><dt>Paid each</dt><dd><EditCell value={it.unitCost || ''} numeric label={`Paid each for ${it.name}`}
+                                onSave={(v) => update(it, 'unitCost', v)} /></dd></div>
+                              <div><dt>Profit (all)</dt><dd className={profit < 0 ? 'inventory-neg' : ''}>{money(profit)}</dd></div>
+                            </>}
                             <div className="inventory-wide"><dt>Notes</dt><dd><EditCell value={it.notes} label={`Notes for ${it.name}`}
                               onSave={(v) => update(it, 'notes', v)} /></dd></div>
                           </dl>
@@ -329,50 +351,40 @@ export default function Inventory() {
         </>
       )}
 
-      <SaveImport
-        onImportInventory={(added, mode) =>
-          commit(mode === 'replace' ? added : [...items, ...added], `Imported ${added.length} items from your save.`)
-        }
-      />
+      <details className="inventory-more inventory-io">
+        <summary>Import / export</summary>
+        <div className="inventory-row">
+          <button type="button" disabled={!items.length} onClick={() => download('inventory.json', toJson(items), 'application/json')}>Export JSON</button>
+          <button type="button" disabled={!items.length} onClick={() => download('inventory.csv', toCsv(items), 'text/csv')}>Export CSV</button>
+          <label>Import file (.json or .csv)
+            <input type="file" accept=".json,.csv,application/json,text/csv"
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f) }} />
+          </label>
+          <label className="inventory-check">
+            <input type="checkbox" checked={replaceOnImport} onChange={(e) => setReplaceOnImport(e.target.checked)} />
+            Replace my list (otherwise add to it)
+          </label>
+        </div>
+        <p className="muted">CSV columns: name, category, quantity, unitCost, unitValue, location, notes. Only name and quantity are required. A file with any bad row is rejected whole and your list is left untouched.</p>
+        {importMsg && <p role="status" className={importMsg.ok ? '' : 'inventory-error'}>{importMsg.text}</p>}
+      </details>
 
-      <details className="inventory-more">
-        <summary>More options</summary>
-
-        <section aria-labelledby="inventory-io-h">
-          <h3 id="inventory-io-h">Export and import a file</h3>
-          <div className="inventory-row">
-            <button type="button" disabled={!items.length} onClick={() => download('inventory.json', toJson(items), 'application/json')}>Export JSON</button>
-            <button type="button" disabled={!items.length} onClick={() => download('inventory.csv', toCsv(items), 'text/csv')}>Export CSV</button>
-            <label>Import file (.json or .csv)
-              <input type="file" accept=".json,.csv,application/json,text/csv"
-                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f) }} />
-            </label>
-            <label className="inventory-check">
-              <input type="checkbox" checked={replaceOnImport} onChange={(e) => setReplaceOnImport(e.target.checked)} />
-              Replace my list (otherwise add to it)
-            </label>
-          </div>
-          <p className="muted">CSV columns: name, category, quantity, unitCost, unitValue, location, notes. Only name and quantity are required. A file with any bad row is rejected whole and your list is left untouched.</p>
-          {importMsg && <p role="status" className={importMsg.ok ? '' : 'inventory-error'}>{importMsg.text}</p>}
-        </section>
-
-        <section aria-labelledby="inventory-cat-h">
-          <h3 id="inventory-cat-h">Your category list</h3>
-          <p className="muted">Suggested when you edit an item's category. Game items fill their own category automatically. Removing one does not change items that use it.</p>
-          <ul className="inventory-chips">
-            {categories.map((c) => (
-              <li key={c}>
-                {c}
-                <button type="button" aria-label={`Remove category ${c}`} onClick={() => setCategories(categories.filter((x) => x !== c))}>×</button>
-              </li>
-            ))}
-          </ul>
-          <form onSubmit={addCategory} className="inventory-row">
-            <label>New category<input value={newCategory} onChange={(e) => setNewCategory(e.target.value)} /></label>
-            <button type="submit">Add category</button>
-            <button type="button" onClick={() => setCategories(DEFAULT_CATEGORIES)}>Reset to defaults</button>
-          </form>
-        </section>
+      <details className="inventory-more inventory-categories">
+        <summary>Edit categories</summary>
+        <p className="muted">Suggested when you edit an item's category. Game items fill their own category automatically. Removing one does not change items that use it.</p>
+        <ul className="inventory-chips">
+          {categories.map((c) => (
+            <li key={c}>
+              {c}
+              <button type="button" aria-label={`Remove category ${c}`} onClick={() => setCategories(categories.filter((x) => x !== c))}>×</button>
+            </li>
+          ))}
+        </ul>
+        <form onSubmit={addCategory} className="inventory-row">
+          <label>New category<input value={newCategory} onChange={(e) => setNewCategory(e.target.value)} /></label>
+          <button type="submit">Add category</button>
+          <button type="button" onClick={() => setCategories(DEFAULT_CATEGORIES)}>Reset to defaults</button>
+        </form>
       </details>
     </div>
   )
