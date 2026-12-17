@@ -6,26 +6,25 @@ import { applyOverrides, filterEntries, overrideKey } from './search'
 import type { Overrides } from './search'
 import './reference.css'
 
-function StatText({ stat }: { stat?: Stat }) {
-  if (!stat) return <span className="reference-muted">-</span>
-  return (
-    <>
-      {stat.value}
-      {stat.edited && <span className="reference-tag"> (your edit)</span>}
-      {stat.unverified && !stat.edited && <span className="reference-tag reference-warn"> (unverified)</span>}
-      {stat.note && !stat.edited && <small className="reference-note">{stat.note}</small>}
-    </>
-  )
+// Shown on the card itself; the rest sit behind the per-card details toggle.
+const CARD_STATS: StatKey[] = ['footprint', 'power', 'cost']
+
+function Tags({ stat }: { stat: Stat }) {
+  if (stat.edited) return <span className="reference-tag"> (your edit)</span>
+  if (stat.unverified) return <span className="reference-tag reference-warn"> (unverified)</span>
+  return null
 }
 
-function Row({
+function Card({
   entry,
   overrides,
   setOverrides,
+  onReset,
 }: {
   entry: Entry
   overrides: Overrides
   setOverrides: (fn: (o: Overrides) => Overrides) => void
+  onReset: (entry: Entry) => void
 }) {
   const [draft, setDraft] = useState<Record<StatKey, string> | null>(null)
   const hasEdits = STAT_KEYS.some((k) => overrideKey(entry.id, k) in overrides)
@@ -64,78 +63,105 @@ function Row({
     close()
   }
 
-  const reset = () =>
-    setOverrides((o) => {
-      const next = { ...o }
-      for (const k of STAT_KEYS) delete next[overrideKey(entry.id, k)]
-      return next
-    })
+  const shownStats = CARD_STATS.filter((k) => entry.stats[k])
 
   return (
-    <tr>
-      <th scope="row">
-        {entry.name}
-        <small className="reference-note">{entry.description}</small>
-      </th>
-      <td>{entry.category}</td>
-      {STAT_KEYS.map((k, i) => (
-        <td key={k}>
-          {draft ? (
-            <input
-              autoFocus={i === 0}
-              className="reference-input"
-              aria-label={`${STAT_LABELS[k]} for ${entry.name}`}
-              value={draft[k]}
-              onChange={(e) => setDraft({ ...draft, [k]: e.target.value })}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') save()
-                if (e.key === 'Escape') close()
-              }}
-            />
-          ) : (
-            <StatText stat={entry.stats[k]} />
-          )}
-        </td>
-      ))}
-      <td>
-        {srcKeys.map((s) => (
-          <a key={s} className="reference-src" href={SOURCES[s].url} target="_blank" rel="noreferrer" title={SOURCES[s].title}>
-            {s}
-          </a>
-        ))}
-      </td>
-      <td className="reference-actions">
+    <li className="reference-card">
+      <div className="reference-card-head">
+        <h3>{entry.name}</h3>
+        <span className="reference-cat">{entry.category}</span>
+      </div>
+      <p className="reference-desc">{entry.description}</p>
+      {shownStats.length > 0 && (
+        <dl className="reference-stats">
+          {shownStats.map((k) => (
+            <div key={k}>
+              <dt>{STAT_LABELS[k]}</dt>
+              <dd>
+                {entry.stats[k]!.value}
+                <Tags stat={entry.stats[k]!} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <details className="reference-more">
+        <summary>Details and sources</summary>
         {draft ? (
-          <>
-            <button type="button" onClick={save}>
-              Save
-            </button>
-            <button type="button" onClick={close}>
-              Cancel
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            onClick={startEdit}
-            aria-label={`Edit ${entry.name}`}
-            ref={(el) => {
-              if (el && refocus.current) {
-                refocus.current = false
-                el.focus()
-              }
+          <form
+            className="reference-edit"
+            onSubmit={(e) => {
+              e.preventDefault()
+              save()
             }}
+            onKeyDown={(e) => e.key === 'Escape' && close()}
           >
-            Edit
-          </button>
+            {STAT_KEYS.map((k, i) => (
+              <label key={k}>
+                {STAT_LABELS[k]}
+                <input autoFocus={i === 0} value={draft[k]} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} />
+              </label>
+            ))}
+            <p className="reference-muted">Leave a field blank to use the sourced value. Saved in this browser only.</p>
+            <div className="reference-actions">
+              <button type="submit">Save</button>
+              <button type="button" onClick={close}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        ) : (
+          <>
+            <dl className="reference-all">
+              {STAT_KEYS.filter((k) => entry.stats[k]).map((k) => {
+                const s = entry.stats[k]!
+                return (
+                  <div key={k}>
+                    <dt>{STAT_LABELS[k]}</dt>
+                    <dd>
+                      {s.value}
+                      <Tags stat={s} />
+                      {s.note && !s.edited && <small className="reference-note">{s.note}</small>}
+                    </dd>
+                  </div>
+                )
+              })}
+            </dl>
+            <p className="reference-srcs">
+              Sources:{' '}
+              {srcKeys.map((s, i) => (
+                <span key={s}>
+                  {i > 0 && ', '}
+                  <a href={SOURCES[s].url} target="_blank" rel="noreferrer" title={SOURCES[s].title}>
+                    {s}
+                  </a>
+                </span>
+              ))}
+            </p>
+            <div className="reference-actions">
+              <button
+                type="button"
+                onClick={startEdit}
+                aria-label={`Correct values for ${entry.name}`}
+                ref={(el) => {
+                  if (el && refocus.current) {
+                    refocus.current = false
+                    el.focus()
+                  }
+                }}
+              >
+                Correct a value
+              </button>
+              {hasEdits && (
+                <button type="button" onClick={() => onReset(entry)} aria-label={`Undo my edits to ${entry.name}`}>
+                  Use sourced values
+                </button>
+              )}
+            </div>
+          </>
         )}
-        {hasEdits && !draft && (
-          <button type="button" onClick={reset} aria-label={`Reset ${entry.name} to sourced values`}>
-            Reset
-          </button>
-        )}
-      </td>
-    </tr>
+      </details>
+    </li>
   )
 }
 
@@ -143,71 +169,108 @@ export default function Reference() {
   const [query, setQuery] = useLocalStorage('reference:query', '')
   const [category, setCategory] = useLocalStorage('reference:category', '')
   const [overrides, setOverrides] = useLocalStorage<Overrides>('reference:overrides', {})
+  // One-step undo for "Use sourced values", the only action here that throws data away.
+  const [undo, setUndo] = useState<{ name: string; prev: Overrides } | null>(null)
 
   const shown = useMemo(
     () => filterEntries(applyOverrides(ENTRIES, overrides), query, category),
     [overrides, query, category],
   )
 
+  const reset = (entry: Entry) => {
+    setUndo({ name: entry.name, prev: overrides })
+    setOverrides((o) => {
+      const next = { ...o }
+      for (const k of STAT_KEYS) delete next[overrideKey(entry.id, k)]
+      return next
+    })
+  }
+
+  const chips = ['', ...CATEGORIES]
+
   return (
     <>
-      <h2>Reference</h2>
-      <p className="reference-muted">
-        Machines, vendors, salvage and items from community guides. Footprints are inventory cells (W x H); power is kJ per
-        night unless stated. Values change between patches: anything marked unverified has conflicting sources. Use Edit to
-        correct a value for yourself (saved in this browser).
-      </p>
-      <div className="reference-controls">
-        <label>
-          Search{' '}
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="e.g. water, 3 x 3" />
-        </label>
-        <label>
-          Category{' '}
-          <select value={category} onChange={(e) => setCategory(e.target.value)}>
-            <option value="">All</option>
-            {CATEGORIES.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
-        </label>
-        <span role="status" className="reference-muted">
-          {shown.length} of {ENTRIES.length} entries
-        </span>
-      </div>
-      <div className="reference-scroll">
-        <table className="reference-table">
-          <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Category</th>
-              {STAT_KEYS.map((k) => (
-                <th scope="col" key={k}>
-                  {STAT_LABELS[k]}
-                </th>
-              ))}
-              <th scope="col">Source</th>
-              <th scope="col">
-                <span className="reference-sr">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((e) => (
-              <Row key={e.id} entry={e} overrides={overrides} setOverrides={setOverrides} />
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {shown.length === 0 && <p>No entries match.</p>}
-      <h3>Sources</h3>
-      <ul>
-        {Object.entries(SOURCES).map(([k, s]) => (
-          <li key={k}>
-            <strong>{k}</strong>: <a href={s.url} target="_blank" rel="noreferrer">{s.title}</a>
-          </li>
+      <input
+        type="search"
+        className="reference-search"
+        aria-label="Search the reference"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search, e.g. water, PowerBloc, 3 x 3"
+      />
+      <div className="reference-chips" role="group" aria-label="Category">
+        {chips.map((c) => (
+          <button
+            key={c || 'all'}
+            type="button"
+            className="reference-chip"
+            aria-pressed={category === c}
+            onClick={() => setCategory(c)}
+          >
+            {c || 'All'}
+          </button>
         ))}
-      </ul>
+      </div>
+      <p role="status" className="reference-muted reference-count">
+        {shown.length === ENTRIES.length ? `${shown.length} entries` : `${shown.length} of ${ENTRIES.length} entries`}
+        {undo && (
+          <>
+            {' '}
+            · Restored sourced values for {undo.name}.{' '}
+            <button
+              type="button"
+              className="reference-link"
+              onClick={() => {
+                setOverrides(() => undo.prev)
+                setUndo(null)
+              }}
+            >
+              Undo
+            </button>
+          </>
+        )}
+      </p>
+      {shown.length === 0 ? (
+        <p>
+          Nothing matches.{' '}
+          {(query || category) && (
+            <button
+              type="button"
+              className="reference-link"
+              onClick={() => {
+                setQuery('')
+                setCategory('')
+              }}
+            >
+              Clear search
+            </button>
+          )}
+        </p>
+      ) : (
+        <ul className="reference-list">
+          {shown.map((e) => (
+            <Card key={e.id} entry={e} overrides={overrides} setOverrides={setOverrides} onReset={reset} />
+          ))}
+        </ul>
+      )}
+      <details className="reference-about">
+        <summary>About this data</summary>
+        <p className="reference-muted">
+          Collected from community guides. Footprints are inventory cells (width x height); power is kJ per night unless
+          stated. Values change between patches: anything marked unverified has sources that disagree. Open an entry to see
+          its sources or correct a value for yourself (saved in this browser).
+        </p>
+        <ul>
+          {Object.entries(SOURCES).map(([k, s]) => (
+            <li key={k}>
+              <strong>{k}</strong>:{' '}
+              <a href={s.url} target="_blank" rel="noreferrer">
+                {s.title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </details>
     </>
   )
 }

@@ -2,71 +2,141 @@
   color: var(--muted);
 }
 
-.reference-controls {
+.reference-search {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  font-size: 1.05rem;
+}
+
+.reference-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 20px;
-  align-items: center;
-  margin: 12px 0;
+  gap: 6px;
+  margin: 12px 0 4px;
 }
 
-.reference-controls input,
-.reference-controls select,
-.reference-input,
-.reference-actions button {
-  font: inherit;
-  color: inherit;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 4px 8px;
-}
-
-.reference-actions button {
-  cursor: pointer;
-  margin: 2px;
-}
-
-.reference-controls :focus-visible,
-.reference-input:focus-visible,
-.reference-actions button:focus-visible,
-.reference-src:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.reference-scroll {
-  overflow-x: auto;
-}
-
-.reference-table {
-  border-collapse: collapse;
+.reference-chip {
+  border-radius: 999px;
+  padding: 2px 12px;
   font-size: 0.875rem;
-  min-width: 900px;
 }
 
-.reference-table th,
-.reference-table td {
-  border-bottom: 1px solid var(--border);
-  padding: 6px 8px;
-  text-align: left;
-  vertical-align: top;
+.reference-chip[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
 }
 
-.reference-table tbody th {
-  min-width: 180px;
+.reference-count {
+  font-size: 0.875rem;
+  margin: 8px 0;
 }
 
-.reference-input {
-  width: 100%;
-  min-width: 90px;
-  box-sizing: border-box;
+.reference-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.reference-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.reference-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 12px 14px;
+  font-size: 0.9375rem;
+}
+
+.reference-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.reference-card h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.reference-cat {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.reference-desc {
+  margin: 4px 0 8px;
+}
+
+.reference-stats,
+.reference-all {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.reference-stats div,
+.reference-all div {
+  display: flex;
+  gap: 8px;
+}
+
+.reference-stats dt,
+.reference-all dt {
+  flex: none;
+  width: 6.5em;
+  color: var(--muted);
+}
+
+.reference-stats dd,
+.reference-all dd {
+  margin: 0;
+}
+
+.reference-more {
+  margin-top: 8px;
+}
+
+.reference-more[open] > summary {
+  margin-bottom: 6px;
+}
+
+.reference-srcs {
+  font-size: 0.875rem;
+  margin: 8px 0;
+}
+
+.reference-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.reference-edit {
+  display: grid;
+  gap: 6px;
+  font-size: 0.875rem;
+}
+
+.reference-edit label {
+  display: grid;
+  gap: 2px;
 }
 
 .reference-note {
   display: block;
   color: var(--muted);
-  font-weight: normal;
 }
 
 .reference-tag {
@@ -78,16 +148,6 @@
   color: var(--accent);
 }
 
-.reference-src {
-  display: block;
-  color: var(--accent);
-}
-
-.reference-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+.reference-about {
+  margin-top: 24px;
 }
