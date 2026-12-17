@@ -193,3 +193,8 @@ export function addOrMerge(items: Item[], input: ItemInput, id: string): { items
   }
   return { items: items.map((it) => (it === old ? item : it)), item, merged: true }
 }
+
+// Money columns show once any line has a cost or value, unless the player chose with the "Track money" box
+// (stored as true/false; null means they never touched it).
+export const showMoney = (choice: boolean | null, items: Item[]) =>
+  choice ?? items.some((it) => it.unitCost > 0 || it.unitValue > 0)

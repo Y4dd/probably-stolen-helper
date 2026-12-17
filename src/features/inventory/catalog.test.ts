@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { CATALOG, findCatalogItem, searchCatalog, type CatalogItem } from './catalog'
+import { SEED_RECIPES } from '../chemicals/recipes'
+import { inventoryAmounts, shoppingList } from '../chemicals/calc'
 
 const fixture: CatalogItem[] = [
-  { name: 'Energy Cell', category: 'Item' },
+  { name: 'Energy Cell', category: 'Energy cells' },
   { name: 'PowerBloc', category: 'Power' },
   { name: 'Recharger', category: 'Power' },
   { name: 'Caffeine Pill', category: 'Chemicals' },
@@ -45,5 +47,23 @@ describe('CATALOG', () => {
     expect(CATALOG.some((i) => i.name.includes(' / '))).toBe(false)
     const lower = CATALOG.map((i) => i.name.toLowerCase())
     expect(new Set(lower).size).toBe(lower.length)
+  })
+})
+
+describe('catalog and Chemicals', () => {
+  it('lists every recipe ingredient under Chemicals, spelled as the recipe does', () => {
+    for (const ing of SEED_RECIPES.flatMap((r) => r.ingredients)) {
+      expect(findCatalogItem(CATALOG, ing.name)).toEqual({ name: ing.name, category: 'Chemicals' })
+    }
+  })
+  it('a catalog-picked ingredient fills Have in the shopping list', () => {
+    const r = SEED_RECIPES[0]
+    const picked = findCatalogItem(CATALOG, r.ingredients[0].name)!
+    const have = inventoryAmounts([{ name: picked.name, quantity: 3 }])
+    expect(shoppingList(SEED_RECIPES, [{ recipeId: r.id, count: 1 }], have, {})[0].inventory).toBe(3)
+  })
+  it('has no catch-all "Item" category and still finds names typed with an "Item" suffix', () => {
+    expect(CATALOG.some((i) => i.category === 'Item')).toBe(false)
+    expect(findCatalogItem(CATALOG, 'Energy Cell Item')?.name).toBe('Energy Cell')
   })
 })

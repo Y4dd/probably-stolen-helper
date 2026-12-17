@@ -7,15 +7,23 @@ export type CatalogItem = { name: string; category: string }
 
 // Reference entries that are not things you can own: vendors, a salvage overview and a network upgrade.
 const NOT_ITEMS = new Set(['ruined-machines', 'scrapping-upgrades'])
+// Reference files Energy Cell and the water kit under a catch-all "Item" category, which read as a name suffix
+// ("Energy Cell Item") in the suggestions. Use the inventory's own starter categories instead.
+const CATEGORY_FOR: Record<string, string> = { 'energy-cell': 'Energy cells', 'water-testing': 'Tools' }
 
 function build(): CatalogItem[] {
   const out: CatalogItem[] = []
   for (const e of ENTRIES) {
     if (e.category === 'Vendor' || NOT_ITEMS.has(e.id)) continue
     // "Screwdriver / Wire Cutter / Plasma Cutter" and "Water Testing Kit / AquaScan" are separate items.
-    for (const name of e.name.split(' / ')) out.push({ name, category: e.category })
+    const category = CATEGORY_FOR[e.id] ?? (e.category === 'Item' ? 'Misc' : e.category)
+    for (const name of e.name.split(' / ')) out.push({ name, category })
   }
-  for (const r of SEED_RECIPES) out.push({ name: r.name, category: 'Chemicals' })
+  for (const r of SEED_RECIPES) {
+    out.push({ name: r.name, category: 'Chemicals' })
+    // Spelled exactly as the recipe does: Chemicals matches Inventory by name to fill "Have".
+    for (const ing of r.ingredients) out.push({ name: ing.name, category: 'Chemicals' })
+  }
   const seen = new Set<string>()
   return out.filter((it) => !seen.has(it.name.toLowerCase()) && seen.add(it.name.toLowerCase()))
 }
@@ -46,5 +54,8 @@ export function searchCatalog(catalog: CatalogItem[], query: string, limit = 8):
 }
 
 // Exact (case-insensitive) catalog match for a typed name, so typing a full name also fills the category.
+// A trailing " Item" is ignored, so the old "Energy Cell Item" spelling still finds "Energy Cell".
+const bare = (s: string) => s.trim().toLowerCase().replace(/\s+item$/, '')
 export const findCatalogItem = (catalog: CatalogItem[], name: string) =>
-  catalog.find((it) => it.name.toLowerCase() === name.trim().toLowerCase())
+  catalog.find((it) => it.name.toLowerCase() === name.trim().toLowerCase()) ??
+  catalog.find((it) => bare(it.name) === bare(name))

@@ -291,3 +291,11 @@
   cursor: pointer;
   color: var(--muted);
 }
+
+.inventory-more + .inventory-more {
+  margin-top: 8px;
+}
+
+.inventory-intro {
+  margin-top: 0;
+}
