@@ -1,0 +1,29 @@
+.chemicals button,
+.chemicals input,
+.chemicals select,
+.chemicals textarea {
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.chemicals button { cursor: pointer; }
+.chemicals button:hover, .chemicals button:focus-visible { border-color: var(--accent); }
+.chemicals input[type='number'] { width: 7em; }
+.chemicals-unit { width: 4em; }
+.chemicals-row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; margin: 8px 0; }
+.chemicals-block { display: block; margin: 8px 0; }
+.chemicals-block textarea { display: block; width: 100%; box-sizing: border-box; }
+.chemicals-table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+.chemicals-table th, .chemicals-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.chemicals-table thead th { color: var(--muted); font-weight: 600; }
+.chemicals-actions { white-space: nowrap; }
+.chemicals-actions button + button { margin-left: 6px; }
+.chemicals-short { color: var(--accent); font-weight: 600; }
+.chemicals-ok { color: var(--muted); }
+.chemicals-warn { color: var(--accent); font-size: 0.9em; }
+.chemicals-editor { border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; margin: 16px 0; }
+.chemicals-editor fieldset { border: 1px solid var(--border); border-radius: 6px; margin: 8px 0; }
+.chemicals-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
