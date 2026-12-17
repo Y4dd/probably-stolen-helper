@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { useLocalStorage } from '../../lib/useLocalStorage'
-import { inventoryAmounts, listText, migrateList, runsFor, shoppingList, type ListEntry } from './calc'
+import { inventoryAmounts, isEntry, listText, migrateList, runsFor, shoppingList, type ListEntry } from './calc'
 import { SEED_RECIPES, type Recipe } from './recipes'
 import './chemicals.css'
 
@@ -30,7 +30,7 @@ export default function Chemicals() {
   const [initialList] = useState(() =>
     migrateList(readKey('chemicals:list'), readKey('chemicals:selected'), readKey('chemicals:target'), recipes))
   const [savedList, setList] = useLocalStorage<ListEntry[]>('chemicals:list', initialList)
-  const list = (Array.isArray(savedList) ? savedList : []).filter((e) => recipes.some((r) => r.id === e.recipeId))
+  const list = (Array.isArray(savedList) ? savedList : []).filter(isEntry).filter((e) => recipes.some((r) => r.id === e.recipeId))
   // Typed amounts you have; they win over Inventory. Same key and shape as wave 1 (null = not typed).
   const [savedOnHand, setOnHand] = useLocalStorage<Record<string, number | null>>('chemicals:onHand', {})
   const onHand = savedOnHand && typeof savedOnHand === 'object' ? savedOnHand : {}
@@ -47,10 +47,11 @@ export default function Chemicals() {
 
   function add(e: React.FormEvent) {
     e.preventDefault()
-    if (!byId(addId) || !(addCount > 0)) return
-    setList(list.some((x) => x.recipeId === addId)
-      ? list.map((x) => (x.recipeId === addId ? { ...x, count: (x.count > 0 ? x.count : 0) + addCount } : x))
-      : [...list, { recipeId: addId, count: addCount }])
+    const id = (byId(addId) ?? recipes[0])?.id
+    if (!id || !(addCount > 0)) return
+    setList(list.some((x) => x.recipeId === id)
+      ? list.map((x) => (x.recipeId === id ? { ...x, count: (x.count > 0 ? x.count : 0) + addCount } : x))
+      : [...list, { recipeId: id, count: addCount }])
     setAddCount(1)
     setCopied('')
   }
@@ -234,7 +235,7 @@ function Editor({ initial, onSave, onCancel }: { initial: Recipe; onSave: (r: Re
     <form className="chemicals-editor" onSubmit={submit} aria-label="Edit recipe">
       <h3>{initial.name ? `Edit ${initial.name}` : 'New recipe'}</h3>
       <div className="chemicals-row">
-        <label>Name <input value={r.name} onChange={(e) => set({ name: e.target.value })} required /></label>
+        <label>Name <input autoFocus value={r.name} onChange={(e) => set({ name: e.target.value })} required /></label>
         <label>Machine <input value={r.machine} onChange={(e) => set({ machine: e.target.value })} /></label>
       </div>
       <div className="chemicals-row">

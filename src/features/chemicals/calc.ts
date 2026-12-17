@@ -13,7 +13,7 @@ export function runsFor(target: number, outputPerRun: number): number {
 /** One line of the shopping list: make `count` of a recipe. Stored in "chemicals:list". */
 export type ListEntry = { recipeId: string; count: number }
 
-const isEntry = (e: unknown): e is ListEntry =>
+export const isEntry = (e: unknown): e is ListEntry =>
   typeof e === 'object' && e !== null && typeof (e as ListEntry).recipeId === 'string' && typeof (e as ListEntry).count === 'number'
 
 /**
