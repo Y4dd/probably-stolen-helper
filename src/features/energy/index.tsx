@@ -2,13 +2,16 @@ import { useState } from 'react'
 import { useLocalStorage } from '../../lib/useLocalStorage'
 import { CELL_PRESETS, CHARGE_SOURCES, MACHINE_PRESETS, POWER_SERVICE_NOTE, REACTOR } from './data'
 import {
-  chargeAfter, EXPLODE_THRESHOLD, netPerNight, nightsUntilEmpty, nightsUntilFull,
-  nightsUntilIntegrity, reactorLoss, reactorOutput, STORE_POWER_THRESHOLD, type Machine,
+  chargeAfter, EXPLODE_THRESHOLD, reactorLoss, reactorOutput, STORE_POWER_THRESHOLD, type Machine,
 } from './projection'
+import { generatorText, SOON_NIGHTS, simulate, status, statusText, worstFirst } from './simulate'
+import { applyBay, bayTargets, readBay } from './bay'
 import './energy.css'
 
 const num = (v: string) => Math.max(0, Number(v) || 0)
-const nights = (n: number | null, never: string) => (n === null ? never : `${n} night${n === 1 ? '' : 's'}`)
+const CUSTOM = '__custom'
+const DEFAULT_CELL = CELL_PRESETS[0].capacity
+const drawFor = (name: string) => MACHINE_PRESETS.find((p) => p.name.toLowerCase() === name.toLowerCase())?.draw ?? 0
 
 export default function Energy() {
   const [machines, setMachines] = useLocalStorage<Machine[]>('energy:machines', [])
@@ -17,135 +20,179 @@ export default function Energy() {
     baseLoss: REACTOR.baseLossPerNight.value,
     upgrades: 0,
   })
-  const [preset, setPreset] = useState('')
+  const [nights, setNights] = useState(0) // how many simulated nights are shown
+  const [undo, setUndo] = useState<{ label: string; machines: Machine[] } | null>(null)
 
-  const add = () => {
-    const p = MACHINE_PRESETS.find((x) => x.name === preset)
+  const bayItems = readBay(localStorage.getItem('bay:layout'))
+  const loss = reactorLoss(reactor.baseLoss, reactor.upgrades)
+
+  const add = (value: string) => {
+    if (!value) return
+    const p = MACHINE_PRESETS.find((x) => x.name === value)
     setMachines([...machines, {
-      id: crypto.randomUUID(),
-      name: p?.name ?? 'Machine',
-      capacity: CELL_PRESETS[0].capacity,
-      charge: CELL_PRESETS[0].capacity,
-      draw: p?.draw ?? 0,
-      received: 0,
+      id: crypto.randomUUID(), name: p?.name ?? 'Custom machine',
+      capacity: DEFAULT_CELL, charge: DEFAULT_CELL, draw: p?.draw ?? 0, received: 0,
     }])
   }
   const update = (id: string, patch: Partial<Machine>) =>
     setMachines(machines.map((m) => (m.id === id ? { ...m, ...patch } : m)))
+  const remove = (m: Machine) => {
+    setUndo({ label: `Removed ${m.name}.`, machines })
+    setMachines(machines.filter((x) => x.id !== m.id))
+  }
+  const fillFromBay = () => {
+    if (!bayItems) return
+    setUndo({ label: 'Filled in kJ from your bay.', machines })
+    setMachines(applyBay(machines, bayTargets(bayItems), drawFor, DEFAULT_CELL))
+  }
 
-  const loss = reactorLoss(reactor.baseLoss, reactor.upgrades)
-  const storeNights = nightsUntilIntegrity(reactor.integrity, loss, STORE_POWER_THRESHOLD)
-  const explodeNights = nightsUntilIntegrity(reactor.integrity, loss, EXPLODE_THRESHOLD)
+  const sorted = worstFirst(machines)
+  const sim = simulate(sorted, reactor.integrity, loss, nights)
 
   return (
     <div className="energy">
-      <h2>Energy budget</h2>
-      <p className="muted">
-        One row per machine battery. "Received" is the kJ it gets each night from PowerBlocs, the reactor, eels or a
-        self-charging cell. Charge is capped at the battery's max.
-      </p>
+      <h2>Energy</h2>
+      <p className="muted">Add the machines in your store to see which batteries make it through the night.</p>
 
       <div className="energy-row">
-        <label>
-          Preset
-          <select value={preset} onChange={(e) => setPreset(e.target.value)}>
-            <option value="">Custom machine</option>
-            {MACHINE_PRESETS.map((p) => (
-              <option key={p.name} value={p.name}>
-                {p.name} ({p.draw} kJ{p.note ? `, ${p.note}` : ''})
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="button" onClick={add}>Add machine</button>
+        <select className="energy-add" aria-label="Add a machine" value="" onChange={(e) => add(e.target.value)}>
+          <option value="">+ Add a machine…</option>
+          {MACHINE_PRESETS.map((p) => (
+            <option key={p.name} value={p.name}>{p.name} (uses {p.draw} kJ{p.note ? `, ${p.note}` : ''})</option>
+          ))}
+          <option value={CUSTOM}>Other machine (type your own numbers)</option>
+        </select>
+        {bayItems && (
+          <button type="button" onClick={fillFromBay} title="Each PowerBloc touching a machine in your bay gives it 2 kJ a night">
+            Use kJ from my bay
+          </button>
+        )}
+        {/* inline so it doesn't push the table down under the pointer */}
+        <span className="energy-undo" role="status">
+          {undo && <>
+            {undo.label}{' '}
+            <button type="button" onClick={() => { setMachines(undo.machines); setUndo(null) }}>Undo</button>
+          </>}
+        </span>
       </div>
 
       {machines.length === 0 ? (
-        <p className="muted">No machines yet.</p>
+        <p className="muted">Pick a machine above to start. Batteries start full at {DEFAULT_CELL} kJ (a basic Energy Cell).</p>
       ) : (
-        <div className="energy-wrap">
-          <datalist id="energy-capacities">
-            {CELL_PRESETS.map((c) => <option key={c.name} value={c.capacity} label={c.name} />)}
-          </datalist>
-          <table className="energy-table">
-            <thead>
-              <tr>
-                <th scope="col">Machine</th>
-                <th scope="col">Max kJ</th>
-                <th scope="col">Charge kJ</th>
-                <th scope="col">Draw/night</th>
-                <th scope="col">Received/night</th>
-                <th scope="col">Net/night</th>
-                <th scope="col">Tomorrow</th>
-                <th scope="col">Runs out in</th>
-                <th scope="col"><span className="muted">Remove</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {machines.map((m) => {
-                const net = netPerNight(m)
-                const empty = nightsUntilEmpty(m)
-                const full = nightsUntilFull(m)
-                const field = (key: 'capacity' | 'charge' | 'draw' | 'received', label: string) => (
-                  <input
-                    type="number" min={0} inputMode="decimal" aria-label={`${m.name} ${label}`}
-                    list={key === 'capacity' ? 'energy-capacities' : undefined}
-                    value={m[key]} onChange={(e) => update(m.id, { [key]: num(e.target.value) })}
-                  />
-                )
-                return (
-                  <tr key={m.id}>
-                    <td>
-                      <input className="energy-name" aria-label="Machine name" value={m.name}
-                        onChange={(e) => update(m.id, { name: e.target.value })} />
-                    </td>
-                    <td>{field('capacity', 'max charge kJ')}</td>
-                    <td>
-                      {field('charge', 'current charge kJ')}
-                      {m.charge > m.capacity && <small> capped to {m.capacity}</small>}
-                    </td>
-                    <td>{field('draw', 'draw per night kJ')}</td>
-                    <td>{field('received', 'received per night kJ')}</td>
-                    <td className={net < 0 ? 'energy-neg' : undefined}>{net > 0 ? `+${net}` : net}</td>
-                    <td>{chargeAfter(m, 1)}</td>
-                    <td>
-                      {empty === null ? 'Self-sustaining' : nights(empty, '')}
-                      {empty === null && full !== null && full > 0 && <small> (full in {nights(full, '')})</small>}
-                    </td>
-                    <td>
-                      <button type="button" aria-label={`Remove ${m.name}`}
-                        onClick={() => setMachines(machines.filter((x) => x.id !== m.id))}>×</button>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-          <p className="muted">
-            Total net: {machines.reduce((s, m) => s + netPerNight(m), 0)} kJ/night. Order of charging vs. draw within
-            a night isn't documented; this applies the net once per night.
-          </p>
-        </div>
+        <section aria-labelledby="energy-tonight">
+          <h3 id="energy-tonight">Tonight</h3>
+          <div className="energy-wrap">
+            <datalist id="energy-capacities">
+              {CELL_PRESETS.map((c) => <option key={c.name} value={c.capacity} label={c.name} />)}
+            </datalist>
+            <table className="energy-table">
+              <thead>
+                <tr>
+                  <th scope="col">Machine</th>
+                  <th scope="col">Charge now</th>
+                  <th scope="col">Battery max</th>
+                  <th scope="col">Uses / night</th>
+                  <th scope="col">Gets / night</th>
+                  <th scope="col">By morning</th>
+                  <th scope="col">Status</th>
+                  <th scope="col"><span className="energy-sr">Remove</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {sorted.map((m) => {
+                  const s = status(m)
+                  const field = (key: 'capacity' | 'charge' | 'draw' | 'received', label: string) => (
+                    <input
+                      type="number" min={0} inputMode="decimal" aria-label={`${m.name} ${label}`}
+                      list={key === 'capacity' ? 'energy-capacities' : undefined}
+                      value={m[key]} onChange={(e) => update(m.id, { [key]: num(e.target.value) })}
+                    />
+                  )
+                  return (
+                    <tr key={m.id}>
+                      <th scope="row">
+                        <input className="energy-name" aria-label="Machine name" value={m.name}
+                          onChange={(e) => update(m.id, { name: e.target.value })} />
+                      </th>
+                      <td>{field('charge', 'charge now, kJ')}</td>
+                      <td>{field('capacity', 'battery max, kJ')}</td>
+                      <td>{field('draw', 'uses per night, kJ')}</td>
+                      <td>{field('received', 'gets per night, kJ')}</td>
+                      <td>{chargeAfter(m, 1)} kJ</td>
+                      <td className={`energy-status energy-${s.kind}`}>{statusText(s)}</td>
+                      <td>
+                        <button type="button" className="energy-x" aria-label={`Remove ${m.name}`} onClick={() => remove(m)}>×</button>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
 
-      <details>
-        <summary>Nightly charge sources</summary>
-        <ul>
-          {CHARGE_SOURCES.map((s) => (
-            <li key={s.name}>{s.name}: {s.kj} kJ (<a href={s.source}>source</a>)</li>
-          ))}
-          <li>{POWER_SERVICE_NOTE.note} (<a href={POWER_SERVICE_NOTE.source}>source</a>)</li>
-        </ul>
-      </details>
+      <section className="energy-panel energy-gen" aria-labelledby="energy-gen">
+        <h3 id="energy-gen">Generator</h3>
+        <label>
+          Integrity{' '}
+          <input type="number" min={0} value={reactor.integrity}
+            onChange={(e) => setReactor({ ...reactor, integrity: num(e.target.value) })} />
+        </label>
+        <p aria-live="polite">
+          Stops powering the store <strong>{generatorText(reactor.integrity, loss, STORE_POWER_THRESHOLD)}</strong>.
+          Explodes <strong>{generatorText(reactor.integrity, loss, EXPLODE_THRESHOLD)}</strong>.
+          <small> Loses {loss} a night.</small>
+        </p>
+      </section>
 
-      <section className="energy-panel" aria-labelledby="energy-reactor">
-        <h3 id="energy-reactor">Generator (Makeshift Micro Nuclear Reactor)</h3>
+      {machines.length > 0 && (
+        <section aria-labelledby="energy-sim">
+          <h3 id="energy-sim">Night by night</h3>
+          <div className="energy-row">
+            <button type="button" className="energy-primary" onClick={() => setNights(nights + 1)}>Next night</button>
+            {nights < SOON_NIGHTS && (
+              <button type="button" onClick={() => setNights(SOON_NIGHTS)}>Show {SOON_NIGHTS} nights</button>
+            )}
+            {nights > 0 && <button type="button" onClick={() => setNights(0)}>Start over</button>}
+          </div>
+          {nights > 0 && (
+            <div className="energy-wrap">
+              <table className="energy-table energy-sim" aria-live="polite">
+                <caption className="energy-sr">Battery charge each morning, kJ</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Morning after night</th>
+                    {sorted.map((m) => <th scope="col" key={m.id}>{m.name}</th>)}
+                    <th scope="col">Generator</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sim.map((n) => (
+                    <tr key={n.night}>
+                      <th scope="row">{n.night}</th>
+                      {sorted.map((m) => (
+                        <td key={m.id} className={n.charges[m.id] === 0 ? 'energy-tonight' : undefined}>
+                          {n.charges[m.id]}{n.dry.includes(m.id) && ' (runs dry)'}
+                        </td>
+                      ))}
+                      <td className={n.integrity <= STORE_POWER_THRESHOLD ? 'energy-tonight' : undefined}>
+                        {n.integrity}
+                        {n.integrity <= EXPLODE_THRESHOLD ? ' (exploded)' : n.integrity <= STORE_POWER_THRESHOLD ? ' (store unpowered)' : ''}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      <details className="energy-more">
+        <summary>More options</summary>
+        <h4>Generator tuning</h4>
         <div className="energy-row">
-          <label>
-            Integrity
-            <input type="number" min={0} value={reactor.integrity}
-              onChange={(e) => setReactor({ ...reactor, integrity: num(e.target.value) })} />
-          </label>
           <label>
             Base loss per night
             <input type="number" min={0} value={reactor.baseLoss}
@@ -157,20 +204,27 @@ export default function Energy() {
               onChange={(e) => setReactor({ ...reactor, upgrades: Math.min(REACTOR.maxUpgrades.value, num(e.target.value)) })} />
           </label>
         </div>
-        <dl aria-live="polite">
-          <dt>Loss per night</dt><dd>{loss}</dd>
-          <dt>Stops powering the store (≤ {STORE_POWER_THRESHOLD})</dt>
-          <dd>{storeNights === 0 ? 'Now' : nights(storeNights, 'Never')}</dd>
-          <dt>Explodes (0)</dt>
-          <dd>{explodeNights === 0 ? 'Now' : nights(explodeNights, 'Never')}</dd>
-          <dt>Gives adjacent batteries</dt><dd>{reactorOutput(reactor.upgrades)} kJ/night <small>(unverified tiers)</small></dd>
-        </dl>
         <p className="energy-sources">
-          Repairs: {REACTOR.repairs.note}. Sources: <a href={REACTOR.storePowerAbove.source}>GameWith</a>,{' '}
+          Gives adjacent batteries {reactorOutput(reactor.upgrades)} kJ/night (unverified tiers). Repairs: {REACTOR.repairs.note}.
+          Sources: <a href={REACTOR.storePowerAbove.source}>GameWith</a>,{' '}
           <a href={REACTOR.baseLossPerNight.source}>Prodigy Gamers</a> (18/night base, output tiers),{' '}
           <a href={REACTOR.startIntegrity.source}>T-Pose Gaming</a> (starts at 100).
         </p>
-      </section>
+        <h4>Where nightly kJ comes from</h4>
+        <ul>
+          {CHARGE_SOURCES.map((s) => (
+            <li key={s.name}>{s.name}: {s.kj} kJ (<a href={s.source}>source</a>)</li>
+          ))}
+          <li>{POWER_SERVICE_NOTE.note} (<a href={POWER_SERVICE_NOTE.source}>source</a>)</li>
+        </ul>
+        <p className="energy-sources">
+          The game doesn't say whether charging or use happens first in a night; this applies the difference once per
+          night and keeps each battery between 0 and its max. Machine draws: {' '}
+          {[...new Set(MACHINE_PRESETS.map((p) => p.source))].map((s, i) => (
+            <span key={s}>{i > 0 && ', '}<a href={s}>{new URL(s).hostname}</a></span>
+          ))}.
+        </p>
+      </details>
     </div>
   )
 }

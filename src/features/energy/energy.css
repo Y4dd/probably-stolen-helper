@@ -14,3 +14,21 @@
 .energy-panel dd { margin: 0; font-weight: 600; }
 .energy small, .energy-sources { color: var(--muted); font-size: 0.85em; }
 .energy a { color: var(--accent); }
+.energy-add { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--accent); border-radius: 6px; padding: 6px 10px; min-width: 16em; }
+.energy-add:focus-visible, .energy input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.energy-table input.energy-name { border-color: transparent; font-weight: 600; }
+.energy-table input.energy-name:hover, .energy-table input.energy-name:focus { border-color: var(--border); }
+.energy-table th[scope="row"] { font-weight: normal; }
+.energy-status { white-space: nowrap; }
+.energy-tonight { color: var(--accent); font-weight: 700; }
+.energy-soon { color: var(--accent); }
+.energy-ok, .energy-self { color: var(--muted); }
+.energy button.energy-primary { border-color: var(--accent); background: var(--accent); color: var(--bg); font-weight: 600; }
+.energy button.energy-x { padding: 2px 8px; }
+.energy-undo { display: flex; gap: 8px; align-items: center; }
+.energy-gen { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; margin-top: 16px; }
+.energy-gen h3, .energy-gen p { margin: 0; }
+.energy-gen input { width: 5em; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 2px 4px; }
+.energy-more { margin-top: 24px; }
+.energy-more summary { cursor: pointer; }
+.energy-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
