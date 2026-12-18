@@ -1,9 +1,14 @@
-/* Inventory: the list is the tool. From 960px it is a pane the height of the screen that scrolls inside itself,
-   so the find field, column heads, Add item and Storage never leave view. Below that the page scrolls. */
+/* Inventory: the list is the tool, and it scrolls with the page. Its head (find, chips, column heads) is one shared
+   .win-sticky block that stays on screen; Add item, Storage and Places are the sticky side column from 960px.
+   Shared parts used: .win-sticky, .find, .stepper, .chip, .scroll-row, .rows, details.fold, .empty + .empty-actions,
+   .unlit, .undo-line.is-toast + button.link, .flash, mark. */
 .inventory {
-  /* the screen, less the page's top and bottom padding and the one-line footer under the split */
-  --inv-pane: max(420px, calc(100dvh - var(--gutter) - var(--s-7) - var(--s-4) - 44px));
-  --inv-ctl: 32px; /* control height in the list's toolbar and the add form */
+  --inv-ctl: 32px; /* control height in the add form */
+  /* the columns after the name: the table's <col>s and the sticky column heads both read these */
+  --inv-c-quantity: 112px;
+  --inv-c-unitValue: 84px;
+  --inv-c-location: 184px;
+  --inv-step: 28px; /* a stepper button; a grouped row's total is padded by the same, so the counts line up */
 }
 
 .inv-split {
@@ -17,6 +22,7 @@
 
 .inventory .inv-check {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: var(--s-2);
   font-size: var(--text-sm);
@@ -38,17 +44,6 @@
   color: var(--ok);
 }
 
-.inventory .inv-link {
-  border: 0;
-  background: none;
-  padding: 0 2px;
-  color: var(--link);
-  font-weight: 600;
-  text-align: left;
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
-}
-
 /* tone-* (global) sets --tone; only applied when the player set a limit */
 .inv-toned {
   color: var(--tone);
@@ -66,72 +61,37 @@
   white-space: nowrap;
 }
 
-.inv-swatch-none {
-  background: none;
-  box-shadow: inset 0 0 0 1.5px var(--control);
-}
-
 /* ---------- Items window ---------- */
 .inv-list {
-  position: relative; /* the undo toast docks to its foot */
-  overflow: clip; /* clip, not hidden: focus can't scroll the window, and the column heads can stick to the screen */
+  position: relative; /* holds the rows' visually hidden text */
 }
 
-.inv-list .win-meta b {
-  color: var(--tone, var(--text));
-}
 
+/* find field, group toggle, chips and column heads: one sticky block (shared .win-sticky) */
 .inv-tools {
   flex-wrap: nowrap;
+  gap: var(--s-3);
   padding: 10px var(--s-3) 0;
 }
 
-.inv-find {
-  position: relative;
-  flex: 1;
-  min-width: 0;
+.inv-tools .find {
+  flex: 0 1 22rem;
 }
 
-.inv-find > svg {
-  position: absolute;
-  left: 10px;
-  top: calc((var(--inv-ctl) - 16px) / 2);
-  color: var(--muted);
-  pointer-events: none;
+.inv-tools .inv-check {
+  flex: none;
 }
 
-.inventory .inv-find input {
-  width: 100%;
-  height: var(--inv-ctl);
-  padding: 0 var(--inv-ctl) 0 32px;
-  background: var(--bg);
-  border-color: var(--border);
-}
-
-.inventory .inv-find input:hover,
-.inventory .inv-find input:focus {
-  border-color: var(--control);
-}
-
-/* the browser's clear button is replaced by ours, drawn from the icon set */
-.inv-find input::-webkit-search-cancel-button {
-  display: none;
-}
-
-.inventory .inv-find-clear {
-  position: absolute;
-  right: 0;
-  top: 0;
-  width: var(--inv-ctl);
-  height: var(--inv-ctl);
-}
-
-/* one line that scrolls sideways, however many categories there are: the list below never moves */
 .inv-chiprow {
   display: flex;
   gap: 6px;
-  padding: var(--s-2) var(--s-5) var(--s-2) var(--s-3);
+  padding-block: var(--s-2) 0;
+  padding-left: var(--s-3);
   scrollbar-width: none;
+}
+
+.inv-chiprow::-webkit-scrollbar {
+  display: none;
 }
 
 .inv-chiprow .chip {
@@ -141,35 +101,92 @@
 
 .inv-chip-n {
   font-weight: 400;
-  opacity: 0.8;
+  opacity: 0.85;
 }
 
-.inv-scroll {
-  position: relative; /* holds the rows' visually hidden text, which would otherwise stretch the window */
+/* "Not sorted" goes last and steps back, so the real groups lead */
+.inv-chip-quiet:not([aria-pressed='true']) {
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+}
+
+.inv-chip-place .icon {
+  margin-right: -4px;
+}
+
+/* the column heads: the rows' grid, drawn in the head so they stay on screen */
+.inv-cols {
+  display: grid;
+  align-items: center;
+  min-height: 30px;
+  margin-top: var(--s-2);
   border-top: 1px solid var(--border);
-  scrollbar-width: thin;
-  scrollbar-color: var(--control) transparent;
 }
 
-.inv-scroll .empty {
+.inv-cols > span {
+  box-sizing: border-box;
+  padding: 0 var(--s-2);
+  color: var(--muted);
+  font: 700 0.8rem/1.3 var(--font-label);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.inv-cols > span:first-child {
+  padding-left: 6px;
+}
+
+.inv-cols > span:last-child {
+  padding-right: var(--s-3);
+}
+
+.inv-cols button {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 24px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+}
+
+.inv-cols button:hover,
+.inv-cols button.is-on {
+  color: var(--text);
+}
+
+.inv-cols .icon.is-asc {
+  transform: rotate(180deg);
+}
+
+.inv-h-quantity {
+  text-align: center;
+}
+
+.inv-h-unitValue,
+.inv-worth {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.inv-h-name button {
+  margin-left: 22px; /* over the names, past the row chevrons */
+}
+
+.inv-rows .empty {
   padding-block: var(--s-7);
 }
 
 .inv-table {
   width: 100%;
   table-layout: fixed;
-}
-
-.inv-col-quantity {
-  width: 112px;
-}
-
-.inv-col-unitValue {
-  width: 84px;
-}
-
-.inv-col-location {
-  width: 184px;
 }
 
 .inv-table th,
@@ -186,56 +203,6 @@
 
 .inv-table :where(th, td):last-child {
   padding-right: var(--s-3);
-}
-
-/* column heads stay put while the rows scroll; the rule is drawn, since collapsed borders don't travel */
-.inv-table thead th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  height: 30px;
-  border-bottom: 0;
-  background: var(--surface);
-  box-shadow: inset 0 -1px 0 var(--border);
-  white-space: nowrap;
-}
-
-.inv-table thead button {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  min-height: 24px;
-  padding: 0 4px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  font: inherit;
-  color: inherit;
-  text-transform: inherit;
-  letter-spacing: inherit;
-}
-
-.inv-table thead button:hover,
-.inv-table thead th:not([aria-sort='none']) button {
-  color: var(--text);
-}
-
-.inv-table thead th[aria-sort='ascending'] .icon {
-  transform: rotate(180deg);
-}
-
-.inv-h-quantity {
-  text-align: center;
-}
-
-.inv-h-unitValue,
-.inv-worth {
-  text-align: right;
-  white-space: nowrap;
-}
-
-.inv-h-name button {
-  margin-left: 22px; /* over the names, past the row chevrons */
 }
 
 .inv-row > th {
@@ -261,6 +228,11 @@
   min-width: 0;
 }
 
+/* the phone's "{place} · {category}" line; the Where column and the tag beside the name say it from 641px */
+.inv-sub {
+  display: none;
+}
+
 .inventory .inv-expand {
   flex: 0 1 auto;
   display: inline-flex;
@@ -273,6 +245,8 @@
   border-radius: var(--radius-sm);
   background: none;
   text-align: left;
+  /* a row walked to by keyboard stops clear of the sticky head above and the floating foot below */
+  scroll-margin: 200px 0 64px;
 }
 
 .inv-expand .icon {
@@ -280,6 +254,10 @@
   color: var(--muted);
   transform: rotate(-90deg);
   transition: transform var(--dur-fast) ease-out;
+}
+
+.inv-expand:hover .icon {
+  color: var(--text);
 }
 
 .inv-expand[aria-expanded='true'] .icon {
@@ -299,61 +277,52 @@
   overflow-wrap: anywhere;
 }
 
-/* what the find field matched: the selection colour, quieter */
-.inv-name mark {
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--link) 32%, transparent);
-  color: inherit;
-}
-
 .inv-zero .inv-name,
-.inv-zero .inv-step .inv-cell {
+.inv-zero .stepper .inv-cell {
   color: var(--muted);
 }
 
-/* count between two quiet buttons: no outline, the buttons light up with the row */
-.inv-step {
-  display: grid;
-  grid-template-columns: 28px minmax(2.5em, auto) 28px;
-  align-items: center;
-  justify-content: center;
-}
-
-.inv-total {
-  grid-column: 2;
+/* ---------- Qty: one structure on every row. A stepper, or a grouped row's total padded to the stepper's width ---------- */
+.inv-qty {
   text-align: center;
-  font-weight: 700;
 }
 
-.inv-row:hover .inv-step > .icon:not(:disabled),
-.inv-row:focus-within .inv-step > .icon:not(:disabled) {
+.inventory .inv-qty .stepper > .icon {
+  width: var(--inv-step);
+  height: var(--inv-step);
+  color: var(--muted);
+}
+
+.inv-row:hover .stepper > .icon:not(:disabled),
+.inv-row:focus-within .stepper > .icon:not(:disabled) {
   color: var(--text);
 }
 
-/* at rest the column reads as numbers; the buttons wake with the row (touch screens and phones keep them lit) */
-@media (hover: hover) and (min-width: 641px) {
-  .inv-step > .icon {
-    opacity: 0.6;
-    transition: opacity var(--dur-fast) ease-out, color var(--dur-fast) ease-out, background-color var(--dur-fast) ease-out;
-  }
-
-  .inv-row:hover .inv-step > .icon:not(:disabled),
-  .inv-row:focus-within .inv-step > .icon:not(:disabled) {
-    opacity: 1;
-  }
-}
-
-.inventory .inv-step > .icon:disabled {
+.inventory .inv-qty .stepper > .icon:disabled {
   text-decoration: none;
   opacity: 0.4;
 }
 
-@media (min-width: 641px) {
-  .inventory .inv-step > .icon,
-  .inventory .inv-chips .icon {
-    width: 28px;
-    height: 28px;
-  }
+/* the count inside a stepper is a click-to-type cell */
+.inventory .stepper > .inv-cell {
+  min-width: 2.75em;
+  padding: 0 2px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.inventory .stepper > .inv-cell-input {
+  width: 4.5ch;
+  text-align: center;
+}
+
+.inv-qsum {
+  display: inline-flex;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: calc(2.75em + 2 * var(--inv-step));
+  padding-inline: calc(var(--inv-step) + 2px);
+  border: 1px solid transparent;
 }
 
 /* a value you can click to change: plain text until the row is pointed at */
@@ -377,37 +346,12 @@
   background: var(--bg);
 }
 
-.inventory .inv-step .inv-cell {
-  padding: 0 2px;
-  text-align: center;
-  font-weight: 700;
-}
-
 .inventory .inv-cell-input {
   width: 100%;
   height: 28px;
   padding: 0 6px;
   border-radius: var(--radius-sm);
   background: var(--bg);
-}
-
-.inventory .inv-step .inv-cell-input {
-  grid-column: 1 / -1;
-  text-align: center;
-}
-
-.inv-blank {
-  color: var(--muted);
-}
-
-/* in list rows an empty cell stays blank until the row is hovered or focused */
-.inv-row .inv-blank {
-  visibility: hidden;
-}
-
-.inv-row:hover .inv-blank,
-.inv-row:focus-within .inv-blank {
-  visibility: visible;
 }
 
 .inv-where {
@@ -513,15 +457,54 @@
   display: block;
 }
 
-/* Key hints in the title bar, shown only while a row has keyboard focus. Always laid out, so nothing shifts. */
+/* ---------- The floating foot: undo and key hints ----------
+   No height, sticky near the bottom of the screen inside the window, with what it holds hanging below it: it rides the
+   foot of the screen while the list is on screen and settles into the room the window makes at its foot. */
+.inv-float {
+  position: sticky;
+  bottom: calc(var(--s-4) + 36px); /* the pill (34px) hangs below this line, 16px off the foot of the screen */
+  z-index: 4;
+  height: 0;
+}
+
+@media (min-width: 641px) {
+  /* while the pill shows, the window's foot makes room for it, so on a short list it never covers the last row
+     (only what is below the window moves; the rows stay put) */
+  .inv-list:has(.inv-float .undo-line:not(:empty), .inv-row .inv-expand:focus-visible) {
+    padding-bottom: 52px;
+  }
+
+  .inv-float > p {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    translate: -50% 0;
+    width: max-content;
+    max-width: calc(100% - var(--s-5));
+    box-sizing: border-box;
+    margin: 0;
+    padding: 6px var(--s-3);
+    border: 1px solid var(--control);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    box-shadow: var(--shadow-pop);
+    color: var(--text);
+    font-size: var(--text-sm);
+  }
+
+  .inventory .inv-float > .undo-line:not(:empty) {
+    animation: inv-rise var(--dur) var(--ease);
+  }
+
+  .inv-float .undo-line .link {
+    margin-left: var(--s-2);
+  }
+}
+
+/* key hints: shown only while a row's name has keyboard focus, and never over an Undo */
 .inv-keys {
   display: flex;
   gap: var(--s-3);
-  margin: 0 auto 0 var(--s-4);
-  color: var(--text);
-  font: 400 var(--text-sm) / 1.2 var(--font);
-  letter-spacing: 0;
-  text-transform: none;
   white-space: nowrap;
   opacity: 0;
   visibility: hidden;
@@ -533,52 +516,16 @@
   line-height: 1.2;
 }
 
-.inv-list:has(.inv-row .inv-expand:focus-visible) .inv-keys {
+.inv-list:has(.inv-row .inv-expand:focus-visible) .inv-float:has(.undo-line:empty) .inv-keys {
   opacity: 1;
   visibility: visible;
   transition-delay: 0s;
 }
 
-/* Undo: docked at the foot of the pane so nothing in the list shifts. The live region is always in the tree. */
-.inv-toast {
-  position: absolute;
-  z-index: 4;
-  left: 0;
-  right: 0;
-  bottom: var(--s-3);
-  display: flex;
-  justify-content: center;
-  margin: 0;
-  max-width: none;
-  pointer-events: none;
-}
-
-.inv-toast > span {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  max-width: calc(100% - var(--s-5));
-  box-sizing: border-box;
-  padding: 6px var(--s-3);
-  border: 1px solid var(--control);
-  border-radius: var(--radius);
-  background: var(--surface-2);
-  box-shadow: var(--shadow-pop);
-  font-size: 0.9rem;
-  pointer-events: auto;
-  animation: inv-toast-in var(--dur) var(--ease);
-}
-
-.inventory .inv-toast .inv-link {
-  flex: none;
-  min-height: 28px;
-  padding: 0 4px;
-}
-
-@keyframes inv-toast-in {
+@keyframes inv-rise {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    translate: -50% 8px;
   }
 }
 
@@ -636,6 +583,12 @@
   min-height: 2.7em; /* two lines, so the hint changing never moves Storage */
 }
 
+.inventory button.inv-add-more {
+  justify-self: start;
+  margin-top: calc(var(--s-1) * -1);
+  text-align: left;
+}
+
 .inv-combo {
   position: relative;
 }
@@ -686,32 +639,52 @@
 }
 
 /* ---------- Storage ---------- */
-.inv-sum .win-body {
+.inv-sum-body {
   display: grid;
   gap: var(--s-3);
 }
 
-.inv-sum-none,
-.inv-count {
+.inv-sum :where(p),
+.inv-sum-fold :where(p) {
   margin: 0;
 }
 
+/* the count left, what it is worth right, on one baseline */
 .inv-count {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 6px;
+  justify-content: space-between;
+  gap: 2px var(--s-3);
+}
+
+.inv-count-main {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
 }
 
 .inv-of {
   font-weight: 600;
 }
 
-.inv-count .fine {
+.inv-worth-total {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+}
+
+.inv-worth-total b {
+  font-size: var(--text-xl);
+  line-height: 1.1;
+}
+
+.inv-left {
   flex-basis: 100%;
 }
 
-/* usage bar: category colours; with a limit, it fills only as far as used and the rim takes the tone */
+/* usage bar: category colours, the chips above the list are its legend; with a limit, it fills only as far as used
+   and the rim takes the tone */
 .inv-bar {
   height: 12px;
   padding: 2px;
@@ -743,52 +716,17 @@
   opacity: 0.3;
 }
 
-.inv-cats {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.inv-cats li {
-  display: flex;
-  align-items: baseline;
-  gap: var(--s-2);
-  padding: 3px 0;
-}
-
-.inv-cats .swatch {
-  align-self: center;
-}
-
-.inv-cats-name {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.inv-cats b {
-  min-width: 2.2em;
-  text-align: right;
+.inv-bar-note {
+  margin-top: calc(var(--s-1) * -1);
 }
 
 .inv-money {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--s-1) var(--s-2);
-  padding-top: var(--s-3);
-  border-top: 1px solid var(--border);
 }
 
 .inv-money .stat > dd {
   font-size: var(--text-lg);
-}
-
-.inv-money-view {
-  grid-column: 1 / -1;
-  margin: 0;
-}
-
-.inv-opts summary {
-  font-size: var(--text-sm);
 }
 
 .inv-opts[open] {
@@ -802,6 +740,41 @@
 
 .inventory .inv-limit input {
   width: 7em;
+}
+
+/* Places: a list of filters by where things are */
+.inv-places-head {
+  margin: 0;
+  padding: var(--s-2) var(--s-3) var(--s-1);
+  border-top: 1px solid var(--border);
+}
+
+.inv-places-head .fine {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.inventory .inv-place {
+  min-height: 36px;
+  padding-block: 6px;
+  font-size: var(--text-sm);
+}
+
+.inv-place .row-end b {
+  font-size: var(--text-md);
+}
+
+/* pressed: the shared selected fill */
+.inventory .inv-place[aria-pressed='true'] {
+  background: var(--select);
+  color: #fff;
+}
+
+.inv-places-more {
+  margin: 0;
+  padding: var(--s-2) var(--s-3) var(--s-3);
+  border-top: 1px solid var(--border);
 }
 
 /* ---------- Footer folds: side by side from 960px so the whole tool fits one screen ---------- */
@@ -850,68 +823,47 @@
   border-radius: 99px;
 }
 
-/* Add category sits in a fold beside the tool's one lit button: a default button */
-.inventory .inv-plain {
-  background: var(--surface);
-  border-color: var(--control);
-  color: var(--text);
-  font-weight: 600;
-  box-shadow: none;
+/* ---------- From 641px: every category chip in view, wrapping to a second line rather than clipping ---------- */
+@media (min-width: 641px) {
+  .inventory .inv-chiprow {
+    flex-wrap: wrap;
+    overflow: visible;
+    padding-inline-end: var(--s-3);
+    mask-image: none;
+  }
 }
 
-.inventory .inv-plain:hover {
-  background: var(--surface-2);
-  border-color: var(--text);
-}
-
-/* ---------- Wide: the list is a pane ---------- */
+/* ---------- Wide: side by side ---------- */
 @media (min-width: 960px) {
-  .inv-list {
-    display: flex;
-    flex-direction: column;
-    max-height: var(--inv-pane);
-  }
-
-  .inv-list.is-tall {
-    height: var(--inv-pane);
-  }
-
-  .inv-scroll {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    scroll-padding-top: 34px; /* a row walked to by keyboard stops below the column heads */
-  }
-
   .inv-foot {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .inventory .inv-chips .icon {
+    width: 28px;
+    height: 28px;
   }
 
   /* empty: the window still stands as tall as the side column */
   .inv-list > .win-body:has(> .empty) {
     display: grid;
     align-content: center;
-    min-height: 328px;
+    min-height: 232px; /* as tall as Add item beside it */
     box-sizing: border-box;
   }
 }
 
-/* the rail layout is narrower: trim the side column and the place column, and show a category as its swatch */
+/* the rail layout is narrower: trim the side column and the counts. The names need the room, so the tag beside a name
+   steps aside (no lone dot); the chips above and the opened row still say the category */
 @media (min-width: 960px) and (max-width: 1179px) {
+  .inventory {
+    --inv-c-quantity: 100px;
+    --inv-c-unitValue: 72px;
+    --inv-c-location: 184px;
+  }
+
   .inv-split {
     --aside: 264px;
-  }
-
-  .inv-col-quantity {
-    width: 96px;
-  }
-
-  .inv-col-unitValue {
-    width: 72px;
-  }
-
-  .inv-col-location {
-    width: 176px;
   }
 
   .inv-where {
@@ -927,54 +879,68 @@
   }
 
   .inv-row .inv-cat {
-    font-size: 0;
-    gap: 0;
+    display: none;
   }
 
-  /* no room beside a long count in the title bar */
-  .inv-keys {
-    display: none;
+  /* the stepper fits its narrower column */
+  .inv-table .inv-qty {
+    padding-inline: 2px;
+  }
+
+  .inventory .stepper > .inv-cell {
+    min-width: 2.25em;
+  }
+
+  .inv-qsum {
+    min-width: calc(2.25em + 2 * var(--inv-step));
   }
 }
 
-/* ---------- One column: Add item first, then the list, then Storage; the page scrolls ---------- */
+/* ---------- One column: Add item, the Storage line, then the list ---------- */
 @media (max-width: 959px) {
   .inv-aside {
     display: contents;
   }
 
-  .inv-keys {
-    display: none;
-  }
-
-  /* the list can be thousands of pixels long: the find field travels with it */
-  .inv-tools {
-    position: sticky;
-    top: 0;
-    z-index: 3;
-    padding-bottom: var(--s-2);
-    border-bottom: 1px solid var(--border);
-    background: var(--surface);
-  }
-
-  .inv-chiprow {
-    padding-block: var(--s-2);
-  }
-
-  /* a row brought into view stops below the find field */
-  .inv-expand {
-    scroll-margin-top: 76px;
-  }
-
-  .inv-addwin {
+  .inv-addwin,
+  .inv-sum-fold {
     order: -1;
   }
 
-  .inv-toast {
-    position: fixed;
-    z-index: 15;
-    left: var(--rail-w);
-    bottom: var(--s-4);
+  /* first run: the empty state's lit "Load my save" leads; adding by hand follows */
+  .inventory:has(.inv-list > .win-body .empty-actions) .inv-addwin {
+    order: 0;
+  }
+
+  .inv-sum-fold {
+    margin-top: 0;
+  }
+
+  .inv-sum-fold > summary {
+    gap: var(--s-2);
+    color: var(--text);
+    font-weight: 400;
+  }
+
+  .inv-sum-fold > summary > span:first-of-type {
+    flex: 1;
+  }
+
+  .inv-sum-fold > summary b {
+    font-weight: 700;
+  }
+
+  .inv-sum-body {
+    padding: var(--s-3) var(--s-3) var(--s-2);
+  }
+
+  .inv-sum-fold .inv-places-head {
+    padding-inline: 0;
+    margin-inline: var(--s-3);
+  }
+
+  .inv-sum-fold .inv-places-more {
+    border-top: 0;
   }
 }
 
@@ -1002,21 +968,29 @@
   }
 }
 
+/* ---------- Phone ---------- */
 @media (max-width: 640px) {
   .inventory {
     --inv-ctl: 44px;
+    --inv-step: 44px;
   }
 
-  .inv-toast {
-    left: 0;
-    bottom: calc(var(--tabbar-h) + var(--s-2) + env(safe-area-inset-bottom));
+  /* the count between a 44px minus and plus is a tap target too: tap it to type a number */
+  .inventory .stepper > .inv-cell {
+    min-height: 44px;
+    min-width: 44px;
   }
 
+  .inv-qsum {
+    min-width: calc(44px + 2 * var(--inv-step));
+  }
+
+  .inv-keys,
   .inv-wide-only {
     display: none;
   }
 
-  /* Add item is one row: item, how many, Add. Prices and the hint appear once it is in use. */
+  /* Add item is one row: item, how many, Add. The hint and the prices link appear once it is in use. */
   .inv-add {
     grid-template-columns: minmax(0, 1fr) 58px auto;
   }
@@ -1048,6 +1022,10 @@
     min-height: 0;
   }
 
+  .inventory button.inv-add-more {
+    margin-top: 0;
+  }
+
   /* the title bar names the form: until it is in use the two labels are read out, not shown */
   .inv-add:not(:focus-within) :where(.inv-add-item > label, .inv-add-qty > span) {
     position: absolute;
@@ -1059,7 +1037,6 @@
   }
 
   .inv-add:not(:focus-within) .inv-add-hint,
-  .inv-add:not(:focus-within) .inv-add-money,
   .inv-add:not(:focus-within) button.inv-add-more {
     display: none;
   }
@@ -1077,32 +1054,74 @@
     padding-top: var(--s-2);
   }
 
-  .inv-find > svg {
-    left: 12px;
+  .inventory .inv-limit input {
+    height: 44px;
   }
 
-  .inventory .inv-find input {
-    padding-left: 36px;
+  .inventory .inv-place {
+    min-height: 44px;
   }
 
-  /* chips keep their size; the tap area grows to 44px */
+  /* chips and sort pills keep their size; the tap area grows to 44px */
   .inv-chiprow .chip,
-  .inv-table thead button {
+  .inv-cols button {
     position: relative;
     min-height: 32px;
   }
 
   .inv-chiprow .chip::after,
-  .inv-table thead button::after {
+  .inv-cols button::after {
     content: '';
     position: absolute;
     inset: -6px 0;
   }
 
+  .inv-chiprow {
+    padding-block: var(--s-2);
+  }
 
-  /* each row stacks: name over place, the count and its 44px buttons at the right */
+  /* the column heads become the sort control: the rows no longer line up in columns */
+  .inv-cols {
+    display: flex;
+    gap: 6px;
+    margin-top: 0;
+    padding: var(--s-2) var(--s-3);
+  }
+
+  .inv-cols::before {
+    content: 'Sort';
+    margin-right: 2px;
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+
+  .inv-cols > span,
+  .inv-cols > span:is(:first-child, :last-child) {
+    padding: 0;
+  }
+
+  .inv-h-name button {
+    margin: 0;
+  }
+
+  .inv-cols button {
+    padding: 0 12px;
+    border: 1.5px solid var(--control);
+    border-radius: 999px;
+    color: var(--text);
+    font: 600 var(--text-sm) / 1 var(--font);
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  .inv-cols button.is-on {
+    border-color: var(--select);
+    background: var(--select);
+    color: #fff;
+  }
+
+  /* each row: name (up to two lines) over "{place} · {category}", the count and its 44px buttons at the right */
   .inv-table,
-  .inv-table thead,
   .inv-table tbody,
   .inv-details,
   .inv-details > td {
@@ -1113,49 +1132,9 @@
     display: none;
   }
 
-  /* the column heads become the sort control: the rows no longer line up in columns */
-  .inv-table thead tr {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: var(--s-2) var(--s-3);
-    border-bottom: 1px solid var(--border);
-  }
-
-  .inv-table thead tr::before {
-    content: 'Sort';
-    margin-right: 2px;
-    color: var(--muted);
-    font-size: var(--text-sm);
-  }
-
-  .inv-table thead th {
-    position: static;
-    height: auto;
-    padding: 0;
-    box-shadow: none;
-  }
-
-  .inv-table thead button {
-    margin: 0;
-    padding: 0 12px;
-    border: 1.5px solid var(--control);
-    border-radius: 999px;
-    color: var(--text);
-    font: 600 var(--text-sm) / 1 var(--font);
-    text-transform: none;
-    letter-spacing: 0;
-  }
-
-  .inv-table thead th:not([aria-sort='none']) button {
-    border-color: var(--select);
-    background: var(--select);
-    color: #fff;
-  }
-
   .inv-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     column-gap: var(--s-2);
     min-height: 56px;
@@ -1182,65 +1161,35 @@
     background: color-mix(in srgb, var(--bg) 45%, transparent);
   }
 
-  .inv-row > th {
-    grid-column: 1 / 3;
-    grid-row: 1;
+  /* the second line says the place and the category in words; the columns and the lone tag step aside */
+  .inv-table .inv-row > :is(.inv-where, .inv-worth),
+  .inv-row .inv-cat {
+    display: none;
   }
 
-  .inv-row > .inv-where {
-    grid-column: 1;
-    grid-row: 2;
-    min-width: 0;
-    padding-left: 26px;
-    overflow: hidden;
-    font-size: var(--text-sm);
-    line-height: 1.3;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .inv-row > .inv-worth {
-    grid-column: 2;
-    grid-row: 2;
+  /* the place and the category in full: a long pair wraps (the category never splits) rather than losing its end */
+  .inv-sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--s-2);
+    margin-top: 2px;
+    padding-left: 22px;
     color: var(--muted);
     font-size: var(--text-sm);
     line-height: 1.3;
   }
 
-  .inv-row > .inv-worth:not(:empty)::before {
-    content: 'worth ';
-  }
-
-  /* the second line is the place; worth joins it only while the list is sorted by worth */
-  .inv-table .inv-row > .inv-worth {
-    display: none;
-  }
-
-  .inv-table:has(.inv-h-unitValue:not([aria-sort='none'])) .inv-row > .inv-worth:not(:has(.inv-blank)) {
-    display: block;
-  }
-
-  .inv-row > .inv-qty {
-    grid-column: 3;
-    grid-row: 1 / 3;
-  }
-
-  /* on a phone the second line is read-only; place and worth are changed in the opened row, at full size */
-  .inventory .inv-row :where(.inv-where, .inv-worth) .inv-cell {
-    min-height: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    font-size: inherit;
-    line-height: inherit;
+  .inv-sub-cat {
+    display: inline-flex;
     white-space: nowrap;
-    vertical-align: top;
-    pointer-events: none;
+    align-items: center;
+    gap: 5px;
   }
 
-  .inv-row .inv-worth .inv-cell:has(.inv-blank),
-  .inv-row > .inv-worth:has(.inv-blank) {
-    display: none;
+  .inv-sub-cat .swatch {
+    width: 8px;
+    height: 8px;
   }
 
   .inv-details .inv-where-more,
@@ -1253,6 +1202,7 @@
     position: relative;
     min-height: 24px;
     padding-block: 0;
+    scroll-margin: 176px 0 calc(var(--tabbar-h) + 72px);
   }
 
   .inv-expand::after {
@@ -1265,33 +1215,13 @@
     inset-block: -10px;
   }
 
-  /* 56px a row; a long name takes a second line */
   .inv-name {
     font-size: 0.95rem;
     line-height: 1.2;
   }
 
-  .inv-row .inv-cat {
-    font-size: 0; /* the swatch alone: the word would push the name out */
-    gap: 0;
-  }
-
-  .inv-step {
-    grid-template-columns: 44px minmax(2em, auto) 44px;
-  }
-
-  .inventory .inv-step .inv-cell {
-    min-height: 44px;
-  }
-
   .inv-member > th {
-    grid-column: 1 / 3;
-    grid-row: 1 / 3;
     padding-left: 22px;
-  }
-
-  .inv-member > .inv-where {
-    display: none;
   }
 
   .inv-table .inv-details > td {
@@ -1315,23 +1245,20 @@
     min-height: 44px;
   }
 
-  .inv-delete {
-    display: block;
-    margin-left: auto;
-  }
-
   .inventory .inv-details .inv-cell {
     min-height: 44px;
     min-width: 44px;
   }
 
   .inv-delete {
+    display: block;
     min-height: 44px;
+    margin-left: auto;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .inv-toast > span {
+  .inventory .inv-float > .undo-line:not(:empty) {
     animation-name: inv-fade;
   }
 

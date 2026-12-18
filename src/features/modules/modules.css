@@ -3,6 +3,9 @@
 .mod-up { color: var(--ok); }
 .mod-down { color: var(--danger); }
 
+/* the page is a grid: its blocks may shrink below their content (the chip row scrolls on phones) */
+.mod > * { min-width: 0; }
+
 /* the stack already spaces the footer fold */
 .mod > .disclosure { margin-top: 0; }
 
@@ -25,16 +28,9 @@
 
 .mod .seg > button[aria-pressed='true'] .mod-dot { background: currentColor; }
 
-/* ---------- One machine ---------- */
-.mod-one {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--s-4);
-  align-items: start;
-}
-
-.mod-nav { min-width: 0; }
-
+/* ---------- One machine ----------
+   Toolbar: the plan switch and the machine chips. Then a .split: the answer (Best layout, What you need) on the left,
+   the modules that feed it on the right. Both flow with the page: no sticky column, so nothing is cut at the viewport. */
 .mod-chipnav {
   flex: 1 1 100%;
   display: flex;
@@ -44,15 +40,51 @@
 
 .mod-chipnav .chip {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-height: 32px;
   white-space: nowrap;
 }
 
-.mod-machines { display: none; }
+/* how many modules a machine has, on its chip */
+.mod-chip-n {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--chip) 30%, transparent);
+  font-size: var(--text-xs);
+  line-height: 18px;
+  text-align: center;
+}
+
+.mod-chipnav .chip[aria-pressed='true'] .mod-chip-n { background: rgb(0 0 0 / 0.18); }
+
+.mod-one { --aside: 372px; }
+.mod-bar { display: flex; min-width: 0; }
+
+/* two columns: Your modules stays in view beside the answer, and a long module list scrolls inside it,
+   so the columns end level instead of the list running far past the answer */
+@media (min-width: 960px) {
+  .mod-plan {
+    position: sticky;
+    top: var(--sticky-top);
+    max-height: calc(100dvh - var(--sticky-top) * 2);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mod-plan > .win-body { flex: 1 1 auto; min-height: 0; scrollbar-width: thin; }
+}
+
+@media (max-width: 959px) {
+  .mod-plan > .scroll-pane { overflow: visible; }
+}
 
 @media (min-width: 641px) {
   /* room to show every machine: wrap instead of scrolling sideways */
   .mod-chipnav {
+    flex: 1 1 0;
     flex-wrap: wrap;
     overflow: visible;
     padding-inline-end: 0;
@@ -60,56 +92,47 @@
   }
 }
 
-@media (min-width: 960px) {
-  .mod-one { grid-template-columns: minmax(0, 1fr) minmax(0, 380px); }
-  .mod-nav { grid-column: 1 / -1; }
+/* one column (under 960px): the answer first, unless the machine has no modules yet: then the action (Your modules) leads.
+   Shown order differs from source order here (display: contents); the source order is the wide two-column reading. */
+@media (max-width: 959px) {
+  .mod-one .mod-main { display: contents; }
+  .mod-result { order: 1; }
+  .mod-plan { order: 2; }
+  .mod-goals { order: 3; }
+  .mod-one.is-bare .mod-plan { order: 0; }
+}
 
-  /* the answer stays in view while the module list scrolls; a long target list scrolls inside it */
-  .mod-side {
-    position: sticky;
-    top: var(--sticky-top);
-    max-height: calc(100dvh - var(--gutter));
-    box-sizing: border-box;
-    overflow-y: auto;
-    scrollbar-width: thin;
-    margin: 0 calc(var(--s-2) * -1) calc(var(--s-4) * -1);
-    padding: 0 var(--s-2) var(--s-4); /* keeps the windows' shadows from being cut by the scroll box */
+/* Best layout: the bay and what it adds up to side by side when the window has room, stacked when not */
+.mod-result > .win-body { container-type: inline-size; }
+
+.mod-layout {
+  display: grid;
+  gap: var(--s-3) var(--s-5);
+  align-items: start;
+}
+
+.mod-layout-bay,
+.mod-layout-sum { min-width: 0; }
+
+@container (min-width: 540px) {
+  .mod-layout { grid-template-columns: minmax(0, 300px) minmax(0, 1fr); }
+
+  /* beside the bay, each stat is its name and figure on one line with what it does under them */
+  .mod-layout .mod-totals {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    gap: 10px;
   }
-}
 
-@media (min-width: 1180px) {
-  .mod-one { grid-template-columns: 208px minmax(0, 1fr) 380px; }
-
-  .mod-nav {
-    grid-column: auto;
-    position: sticky;
-    top: var(--sticky-top);
-    display: grid;
-    gap: var(--s-4);
+  .mod-layout .mod-totals > div {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--s-3);
   }
 
-  .mod-nav .mod-switch { flex: 1; display: flex; }
-  .mod-nav .mod-switch > button { flex: 1; padding-inline: var(--s-1); }
-  .mod-chipnav { display: none; }
-  .mod-machines { display: block; }
+  .mod-layout .mod-totals dd.fine { grid-column: 1 / -1; }
+  .mod-layout .mod-how { margin-top: var(--s-3); }
 }
-
-.mod-machines .row {
-  gap: 10px;
-  min-height: 36px;
-  padding: var(--s-1) var(--s-3);
-  font-weight: 600;
-  font-size: 0.95rem;
-  cursor: pointer;
-}
-
-/* .row sets its own background, so the shared pressed fill needs saying again here */
-.mod-machines .row[aria-pressed='true'] {
-  background: var(--select);
-  color: #fff;
-}
-
-.mod-machines .row[aria-pressed='true'] .fine { color: inherit; }
 
 /* group heads inside "Your modules" */
 .mod-head {
@@ -123,7 +146,7 @@
 }
 
 .mod-tray + .mod-head { margin-top: 14px; }
-.mod-clear { padding: 0 var(--s-2); font-size: var(--text-sm); }
+.mod-clear { flex: none; padding: 0 var(--s-2); font-size: var(--text-sm); white-space: nowrap; }
 
 /* the tray: every module type as a compact tile; tap to add one */
 .mod-tray {
@@ -284,21 +307,12 @@
   gap: 2px var(--s-2);
 }
 
-.mod-stepper {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-}
-
-.mod-stepper b {
-  min-width: 2ch;
-  text-align: center;
-}
-
-.mod-slot .mod-x:hover:not(:disabled) { color: var(--danger); }
+/* remove sits clear of the stepper, red only on hover */
+.mod-slot .mod-x { margin-left: var(--s-1); }
+.mod-slot .mod-x:hover:not(:disabled) { color: var(--danger-text); }
 
 @media (min-width: 641px) {
-  .mod-slot-head button.icon {
+  .mod-slot .mod-x {
     width: 28px;
     height: 28px;
   }
@@ -500,7 +514,6 @@
 .mod-totals .is-off .mod-fig { color: var(--muted); }
 
 .mod-how { margin-top: 10px; }
-.mod-how summary { font-size: var(--text-sm); }
 .mod-how p { margin: 6px 0 0; }
 
 /* What you need: reached thresholds fold to one line, the rest show how far and what would close the gap */
@@ -614,6 +627,22 @@
 .mod-target-gap p { margin: 0; }
 .mod-target-gap b { color: var(--warn); }
 
+/* a wide window: each open target is one line. Mark, name, how far, what closes the gap, what it needs */
+.mod-goals > .win-body { container-type: inline-size; }
+
+@container (min-width: 540px) {
+  .mod-target:not(.is-done) {
+    grid-template-columns: 16px minmax(0, 1fr) 56px minmax(0, 15rem) 4.75rem;
+    gap: var(--s-3);
+    padding-block: 9px;
+  }
+
+  .mod-target-gap { display: contents; }
+  .mod-target-gap .meter { grid-area: 1 / 3; }
+  .mod-target-gap p { grid-area: 1 / 4; }
+  .mod-target-need { grid-area: 1 / 5; text-align: right; }
+}
+
 .mod-goals-foot {
   display: grid;
   gap: 6px;
@@ -627,65 +656,189 @@
 .mod-src { margin: 6px 0 0; }
 
 /* ---------- Whole shop ----------
-   One ranked list. Each machine is a small grid: rank, name, what to do, reorder; a Plan row adds its goal and share.
-   Phone first: every control full width under its label. */
-.shop-status:not(:empty) { padding: var(--s-3) var(--s-3) 0; }
-.shop-how p + p,
-.shop-done p + p { margin-top: 2px; }
-.shop-how p,
-.shop-done p { max-width: none; }
-
+   A .split: the ranked list, and beside it the spare modules with the one action (then the plan's totals).
+   A closed machine is one line that already answers: grip, rank, its bay at a glance, name over its settings,
+   the goal figure (now, or now → planned) over the tier it reaches, chevron. The whole line from rank to chevron opens it. */
+.shop-list { position: relative; }
+.shop-machine { position: relative; background: var(--surface); }
 .shop-machine + .shop-machine { border-top: 1px solid var(--border); }
-.shop-machine.is-moved { animation: mod-flash 0.7s ease-out; }
+.shop-machine.is-open { background: var(--surface-2); }
+.shop-machine.is-dragging { z-index: 1; box-shadow: var(--shadow-pop); background: var(--surface-2); }
 
-@keyframes mod-flash {
-  from { background: var(--select); }
+.shop-line {
+  display: flex;
+  align-items: stretch;
 }
 
-.shop-row {
+/* the drag handle: a pointer drags it, arrow keys move it while focused */
+.shop-grip {
+  flex: none;
+  align-self: center;
+  margin-left: var(--s-1);
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.shop-grip:focus-visible { outline-offset: -2px; }
+.shop-machine.is-dragging .shop-grip { cursor: grabbing; color: var(--text); }
+
+/* a machine's line: rank and bay at the left; name over its setting over its next step; the goal figure over its
+   threshold pips at the right; the chevron (it opens in place). The same three lines on every breakpoint. */
+.shop-toggle {
+  flex: 1;
+  min-width: 0;
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto;
+  grid-template-columns: 16px 47px minmax(0, 1fr) auto 16px;
+  grid-template-areas:
+    'rank thumb name fig  chev'
+    'rank thumb sub  sub  chev'
+    'rank thumb next next chev';
   align-items: center;
-  gap: var(--s-2) 10px;
-  padding: var(--s-3);
+  gap: 1px var(--s-3);
+  min-height: 56px;
+  padding: var(--s-2) var(--s-3) var(--s-2) var(--s-1);
+  border-bottom: 0;
+  cursor: pointer;
 }
 
-.shop-cols { display: none; }
-.shop-rank { grid-area: 1 / 1; color: var(--muted); font-weight: 700; text-align: center; }
-.shop-name { grid-area: 1 / 2; min-width: 0; line-height: 1.3; }
-.shop-name b { font-weight: 600; margin-right: 4px; }
-.shop-order { grid-area: 1 / 3; display: flex; gap: var(--s-1); justify-content: flex-end; }
-.shop-order .is-up .icon { transform: rotate(180deg); }
+.shop-machine.is-open .shop-toggle:hover { background: color-mix(in srgb, var(--text) 4%, var(--surface-2)); }
 
-.shop-mode,
-.shop-plan,
-.shop-note {
-  grid-column: 1 / -1;
+.shop-chev {
+  grid-area: chev;
+  color: var(--muted);
+  transition: transform var(--dur) var(--ease), color var(--dur-fast) ease-out;
+}
+
+.shop-toggle:hover .shop-chev { color: var(--text); }
+.shop-machine.is-open .shop-chev { transform: rotate(180deg); }
+
+.shop-rank {
+  grid-area: rank;
+  color: var(--muted);
+  font-weight: 700;
+  text-align: center;
+}
+
+/* the bay at a glance: dark slots, pieces in their cap colour */
+.mod-thumb {
+  display: inline-grid;
+  gap: 1px;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--floor);
+}
+
+.mod-thumb i {
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  background: var(--gridline);
+}
+
+.mod-thumb i.is-blocked { background: transparent; }
+.shop-toggle .mod-thumb { grid-area: thumb; justify-self: center; }
+/* no saved spots for its modules: a blank plate the size of a standard bay */
+.mod-thumb.is-unknown { width: 41px; height: 35px; box-sizing: border-box; }
+
+.shop-name,
+.shop-sum {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shop-name { grid-area: name; font-weight: 600; line-height: 1.3; }
+.shop-sum { grid-area: sub; justify-self: start; max-width: 100%; border-radius: var(--radius-sm); line-height: 1.35; }
+
+/* the next step, under every machine: the next threshold, the top one reached, or why there is no figure */
+.shop-next {
+  grid-area: next;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.shop-next > span:last-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.shop-next .tone-warn { color: var(--warn); font-weight: 600; }
+.shop-next-ok { flex: none; color: var(--ok); }
+
+/* the answer for this machine: the goal figure (now → planned), in the row's tone */
+.shop-fig {
+  grid-area: fig;
+  justify-self: end;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.shop-fig b { color: var(--tone, var(--text)); font: 700 var(--text-lg) / 1.2 var(--font); }
+
+/* how many of the goal's thresholds the figure reaches, leading its next step: one pip each, filled in the row's tone */
+.shop-pips {
+  flex: none;
+  display: flex;
+  gap: 3px;
+}
+
+.shop-pips i {
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--control);
+  border-radius: 2px;
+  transition: background-color var(--dur-slow) var(--ease), border-color var(--dur-slow) var(--ease);
+}
+
+.shop-pips i.is-on {
+  border-color: var(--tone, var(--text));
+  background: var(--tone, var(--text));
+}
+
+.shop-pips i.is-lost { border-color: var(--warn); }
+.shop-pips.is-count { color: var(--tone, var(--text)); font-size: var(--text-xs); font-weight: 700; }
+
+/* names the lavender dot once, under the list */
+.shop-legend {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
   margin: 0;
+  padding: var(--s-2) var(--s-3);
+  border-top: 1px solid var(--border);
   max-width: none;
 }
 
-.shop-plan {
-  display: grid;
-  gap: var(--s-2);
-}
+/* an open machine: rank, then its settings in one wrapping row, then the plan's result */
+.shop-open { padding-bottom: var(--s-1); }
 
-/* after planning: what the plan asks of this machine, said on its own row */
-.shop-verdict {
+.shop-edit {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  align-items: end;
+  gap: var(--s-3) var(--s-5);
+  padding: 2px var(--s-3) var(--s-3) 52px;
 }
 
-.shop-mode,
-.shop-goal,
-.shop-share {
-  display: grid;
+.shop-rankctl {
+  display: flex;
+  align-items: center;
   gap: var(--s-1);
 }
 
+.shop-rankctl .fine { margin-left: var(--s-1); }
+.shop-edit-note { margin: 0; padding-bottom: 6px; max-width: 46ch; }
 .shop .seg { display: flex; }
-.shop .seg > :where(button, label) { flex: 1 1 auto; }
 
 /* "Up to [n] %": the third choice of the share control, with its figure inside */
 .shop-upto {
@@ -702,6 +855,8 @@
   transition: background-color var(--dur-fast) ease-out, color var(--dur-fast) ease-out;
 }
 
+.shop-upto:hover:not(.is-on) { background: var(--surface-2); color: var(--text); }
+
 .shop-upto.is-on {
   background: var(--select);
   color: #fff;
@@ -709,7 +864,7 @@
 
 .shop-upto input {
   width: 3.4em;
-  height: 30px;
+  height: 24px;
   box-sizing: border-box;
   padding: 0 var(--s-1);
   border-radius: 4px;
@@ -721,18 +876,18 @@
 
 .shop-upto input::-webkit-inner-spin-button { appearance: none; }
 
-/* a machine's result, under its row on the raised tint */
+/* a machine's result, under its settings on a darker tint */
 .shop-result {
   display: grid;
-  gap: var(--s-3) var(--s-4);
+  gap: var(--s-3) var(--s-5);
+  margin: 0 var(--s-3) var(--s-2) 52px;
   padding: var(--s-3);
-  border-top: 1px solid var(--border);
-  background: var(--surface-2);
-  animation: fade-in var(--dur-slow) ease-out;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--bg) 45%, var(--surface-2));
 }
 
 .shop-bay .mod-bay {
-  width: calc(var(--bw) * 28px + 9px);
+  width: calc(var(--bw) * 24px + 9px);
   max-width: 100%;
   box-sizing: border-box;
   margin: 0;
@@ -740,7 +895,9 @@
 
 .shop-bay .mod-cell { border-radius: 4px; }
 .shop-bay .mod-cell b { font-size: 0.65rem; }
-.shop-bay .mod-key { justify-content: flex-start; max-width: calc(var(--bw) * 28px + 9px); }
+/* the key wraps to the drawing's width (--bw lives on the drawing, so size the column to it) */
+.shop-bay { width: min-content; min-width: min(100%, 12rem); max-width: 100%; }
+.shop-bay .mod-key { justify-content: flex-start; }
 
 .shop-result-main {
   display: grid;
@@ -749,7 +906,7 @@
   min-width: 0;
 }
 
-.shop-result-main p { margin: 0; }
+.shop-result-main p { margin: 0; max-width: none; }
 
 .shop-totals {
   display: flex;
@@ -784,13 +941,53 @@
 
 .shop-moves .mod-dot { transform: translateY(-1px); }
 
-@media (max-width: 640px) {
-  /* thumb sizes: segments 40px, chips and small buttons 44px */
-  .mod .seg > button,
-  .shop-upto { min-height: 40px; }
+/* the side column: the plan's totals once it has run, the spare modules, the one action */
+/* the plan, once run: the shared verdict, stacked in the side column */
+.shop-ready > .win-body { padding: var(--s-3) var(--s-4) var(--s-4); }
+.shop-ready .verdict-say { font-size: var(--text-xl); }
+.shop-ready-say { margin: var(--s-2) 0 0; max-width: none; }
 
-  .mod-switch { display: flex; flex: 1 1 100%; }
-  .mod-switch > button { flex: 1; }
+.shop-spares .row { min-height: 48px; cursor: default; }
+
+.shop-spare-shape {
+  flex: none;
+  width: 28px;
+  display: grid;
+  place-items: center;
+}
+
+.shop-spares .row-main {
+  display: grid;
+  line-height: 1.3;
+}
+
+.shop-spares .row-main b { font-weight: 600; }
+.shop-nospare { margin: 0; padding: var(--s-3); max-width: none; }
+
+.shop-go .primary { min-height: 40px; padding-inline: var(--s-5); }
+/* the help about sharing, inside the window it explains */
+.shop-how { padding: var(--s-1) var(--s-3) var(--s-2); border-top: 1px solid var(--border); }
+.shop-how > summary { min-height: 36px; }
+.shop-how p { margin: 0 0 6px; max-width: none; }
+
+/* Edit all, quiet in the list's title bar */
+.shop-all { margin-left: var(--s-2); }
+
+@media (min-width: 641px) {
+  .shop-edit .seg { display: inline-flex; }
+  .shop-result { grid-template-columns: auto minmax(0, 1fr); }
+}
+
+/* fine pointers get tighter controls in an open row */
+@media (min-width: 641px) and (pointer: fine) {
+  .shop .seg > button { min-height: 28px; }
+}
+
+@media (max-width: 640px) {
+  /* thumb sizes: segments keep the shared 44px; chips and small buttons 44px too */
+  .shop-upto { min-height: 44px; }
+  .shop-how > summary { min-height: 44px; }
+
   .mod-chipnav .chip,
   .mod-traits .chip,
   .mod-left button,
@@ -817,68 +1014,35 @@
   .mod-ctl .seg { flex: 1 1 100%; }
   .mod-ctl .seg > button { padding-inline: 6px; }
 
-  .mod-totals > div { grid-template-columns: 104px 58px minmax(0, 1fr); }
-
-  .shop .seg > button { padding-inline: var(--s-2); }
-
-  /* the action bar carries "Plan my shop" here */
+  /* the action bar carries "Plan my shop" */
   .shop-go { display: none; }
-}
 
-@media (min-width: 641px) {
-  .shop-row {
-    grid-template-columns: 24px minmax(0, 1fr) 236px 68px;
-    gap: 6px var(--s-3);
-    padding: var(--s-2) var(--s-3);
+
+  /* a closed machine: the same three lines; the bay drawing waits in the open row, and the figure drops its word
+     (the setting line names the goal instead) */
+  .shop-grip { margin-left: 0; }
+  .shop-toggle {
+    grid-template-columns: 14px minmax(0, 1fr) auto 16px;
+    grid-template-areas:
+      "rank name fig  chev"
+      "rank sub  sub  chev"
+      "rank next next chev";
+    gap: 1px var(--s-2);
+    padding-left: 0;
   }
 
-  .shop-cols {
-    display: grid;
-    padding-block: 6px;
-    border-bottom: 1px solid var(--border);
-  }
+  .shop-pips { gap: 2px; }
+  .shop-pips i { width: 6px; height: 6px; }
 
-  .shop-cols .shop-order { justify-content: center; }
-  .shop-mode { grid-area: 1 / 3; }
-  .shop-mode .label { display: none; }
-  .shop-cols .shop-mode { display: block; }
-  .shop-order { grid-area: 1 / 4; }
-  .shop-plan,
-  .shop-note { grid-column: 2 / -1; }
+  .shop-toggle .mod-thumb,
+  .shop-stat,
+  .shop-from { display: none; }
 
-  .shop-plan {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px var(--s-5);
-  }
-
-  .shop-goal,
-  .shop-share {
-    display: flex;
-    align-items: center;
-    gap: var(--s-2);
-  }
-
-  .shop .shop-plan .seg { display: inline-flex; }
-  .shop-upto input { height: 22px; }
-
-  .shop-result {
-    grid-template-columns: auto minmax(0, 1fr);
-    padding-left: 48px;
-  }
-}
-
-/* fine pointers get tighter rows: a Plan row is two 32px lines */
-@media (min-width: 641px) and (pointer: fine) {
-  .shop .seg > button { min-height: 26px; }
-}
-
-/* wide: name, then what to do right beside it; a kept or emptied machine is one line with its note */
-@media (min-width: 960px) {
-  .shop-row { grid-template-columns: 24px 264px 236px minmax(0, 1fr) 68px; }
-  .shop-note { grid-area: 1 / 4; }
-  .shop-order { grid-area: 1 / 5; }
-  .shop-plan { grid-area: 2 / 2 / auto / -1; }
+  .shop-edit { display: grid; padding: 2px var(--s-3) var(--s-4); }
+  .shop-result { margin-left: var(--s-3); }
+  .shop .seg > :where(button, label) { flex: 1 1 auto; padding-inline: var(--s-2); }
+  .shop-upto input { height: 32px; }
+  .shop-rankctl .icon { width: 44px; height: 44px; }
 }
 
 /* ---------- Module guide ---------- */
@@ -927,5 +1091,18 @@
 @media (prefers-reduced-motion: reduce) {
   .mod-tile-have { animation: none; }
   .mod-slot-pick > .icon,
+  .shop-toggle > .icon,
   .mod-target.is-done summary > .icon:last-child { transition: none; }
 }
+
+/* an edge-to-edge slot that isn't a .row: keep its focus ring inside the clipping window */
+.mod-slot-pick:focus-visible { outline-offset: -2px; }
+
+
+/* the goal is named by the figure on wider screens; on phones the figure drops its word, so the settings line names it */
+.shop-sum-goal { display: none; }
+
+@media (max-width: 640px) {
+  .shop-sum-goal { display: inline; }
+}
+.mod-undo:not(:empty) { margin: 0 0 var(--s-2); }

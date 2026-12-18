@@ -52,6 +52,19 @@ export function BayGrid({ mask, layout }: { mask: boolean[][]; layout: Layout })
   )
 }
 
+/** A machine's bay at a glance, small enough for a list row: each piece in its cap colour, no labels. */
+export function BayThumb({ mask, placed }: { mask: boolean[][]; placed: Placed[] }) {
+  const color = new Map<string, string>()
+  placed.forEach((p) => p.cells.forEach(([x, y]) => color.set(`${x},${y}`, pieceColor(p))))
+  return (
+    <span className="mod-thumb" style={{ gridTemplateColumns: `repeat(${mask[0].length}, 5px)` }} aria-hidden="true">
+      {mask.flatMap((row, y) =>
+        row.map((ok, x) => <i key={`${x},${y}`} className={ok ? undefined : 'is-blocked'} style={color.has(`${x},${y}`) ? { background: color.get(`${x},${y}`) } : undefined} />),
+      )}
+    </span>
+  )
+}
+
 /** Names the two-letter marks on the grid: one entry per kind of piece placed. */
 export function BayKey({ layout }: { layout: Layout }) {
   const seen = new Map(layout.placed.map((p) => [pieceName(p), pieceColor(p)]))

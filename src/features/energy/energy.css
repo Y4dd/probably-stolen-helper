@@ -1,39 +1,102 @@
-/* Energy: the power desk. Verdict, then the machines worst first, with the store generator in a side column that
-   stays in view; night by night below as a week-wide band table. Built on the shared .split / .verdict / .toolbar / .stats / .field / .empty.
-   --tone (from the global .tone-* classes) is status only; --swatch is a machine's identity colour, as on the Bay. */
+/* Energy: the power desk. The answer, then the machines worst first, beside the store generator and the ways to
+   charge; the week below, full width. Built on the shared .win / .verdict / .toolbar / .facts / .fold / .find / .rows /
+   .stepper / .undo-line / .scroll-pane. --tone (from the global .tone-* classes) is status only; --swatch is a machine's
+   identity colour, as on the Bay. */
 
 /* the page's .stack already spaces the footer fold */
 .energy > .disclosure { margin-top: 0; }
 .energy :where(p, li, dd) { max-width: none; }
 .energy a:not(.primary) { color: var(--link); }
-.energy input, .energy select { max-width: 100%; box-sizing: border-box; }
-.energy-how h4 { margin: 12px 0 4px; }
+.energy input { max-width: 100%; box-sizing: border-box; }
 .energy-how .fine { margin: 0 0 8px; }
 
-/* Four windows in phone order; from 960px the generator takes the side column beside the other three. */
+/* Two columns of windows that end level, the week under both. Below 960px the columns dissolve into one list in
+   phone order: verdict, monitor, generator, night by night, ways to charge. */
 .energy-desk { --aside: 320px; }
-@media (min-width: 960px) {
-  .energy-desk > * { grid-column: 1; }
-  .energy-desk > .energy-gen { grid-column: 2; grid-row: 1 / span 3; }
-  .energy-desk.is-empty > .energy-gen { grid-row: 1 / span 2; }
+.energy-col { display: grid; gap: var(--s-4); align-content: start; }
+@media (max-width: 959px) {
+  .energy-col { display: contents; }
+  .energy-charge { order: 1; }
 }
-
-/* the rail widths: a narrower generator keeps each machine on one line */
+@media (min-width: 960px) {
+  .energy-nights { grid-column: 1 / -1; }
+}
+/* the rail widths: a narrower side column keeps each machine on one line */
 @media (min-width: 960px) and (max-width: 1179px) {
   .energy-desk { --aside: 280px; }
 }
 
-/* verdict sentences here name a machine and a second clause, so they get a wider measure than the shared 26ch */
+/* Verdict: across the page like Tonight's. The answer names a machine, so it gets a wider measure than the shared 26ch;
+   its tags follow it on the same line, and the action with its hint sits at the line's end. */
 .energy .verdict-say { max-width: 36ch; }
-.energy .verdict-actions > .energy-undo:empty { display: none; }
+.energy-verdict-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2) var(--s-4); }
+.energy-verdict-head > .verdict-tags { flex: 0 1 auto; min-width: 0; margin: 0; translate: 0 -3px; }
+@media (min-width: 960px) {
+  .energy .verdict-actions > .fine { max-width: 26ch; text-wrap: balance; }
+}
+.energy .verdict-actions > a { margin: 0; }
+.energy .verdict-actions > .fine b { color: var(--text); }
+.energy .verdict-actions > .energy-undo { flex-basis: 100%; justify-content: flex-end; }
+/* the empty verdict's by-hand path: a plain link, 44px to tap on phones without stretching the line */
+.energy a.energy-golink { font-weight: 600; text-underline-offset: 0.18em; }
 
 /* monitor toolbar */
 .energy-tools { margin-bottom: var(--s-2); }
-.energy .energy-add { width: 15rem; border-color: var(--control); background: var(--surface-2); }
-.energy-undo { display: inline-flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
-.energy-tools > .energy-undo { flex-basis: 100%; }
-.energy-tools > .energy-undo:empty { display: none; }
-.energy-monitor .empty { padding-block: var(--s-7); }
+/* the monitor's head runs the window's full width, so rows scrolling under it never show at its sides */
+.energy-monitor .win-sticky { margin: -10px -12px var(--s-2); padding: 10px 12px; border-radius: 0; }
+.energy-monitor > .win-body > .energy-undo:not(:empty) { margin: 0 0 var(--s-2); }
+/* Edit all: a quiet title-bar toggle, as on Modules */
+.energy-monitor .win-meta { display: inline-flex; align-items: center; gap: var(--s-2); }
+
+
+/* Add a machine: a default button with a popover list. */
+.energy-addwrap { position: relative; }
+.energy-addwrap > button { display: inline-flex; align-items: center; gap: 6px; padding-left: 8px; }
+.energy-addwrap > button[aria-expanded='true'] { border-color: var(--text); background: var(--surface-2); }
+.energy-pop {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 360px;
+  box-sizing: border-box;
+  padding: var(--s-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-pop);
+  animation: energy-pop var(--dur) var(--ease);
+}
+@keyframes energy-pop {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+.energy-pop .find > input { background: var(--surface); }
+
+/* the machine list, in the popover and as the empty monitor's working surface */
+.energy-pick { display: grid; gap: var(--s-2); }
+.energy-pick-list { position: relative; max-height: 296px; margin: 0; padding: 0; list-style: none; border-radius: var(--radius); }
+.energy-pop .energy-pick-list { --pane-bg: var(--surface-2); }
+.energy-pick-list > .row { gap: 10px; min-height: 40px; padding: 6px 8px; border: 0; border-radius: 6px; cursor: pointer; }
+.energy-pick-list > .row:hover { background: var(--surface-2); }
+.energy-pop .energy-pick-list > .row:hover { background: var(--titlebar); }
+.energy-pop .energy-pick-list > .row:hover .fine { color: var(--text); } /* muted is 4.4:1 on the title-bar grey */
+/* the keyboard's place in the list shows only while the find field has focus */
+.energy-pick:focus-within .energy-pick-list > .row[aria-selected='true'] { background: var(--select); }
+.energy-pick:focus-within .energy-pick-list > .row[aria-selected='true'] .fine { color: var(--text); } /* muted fails on the selection grey */
+.energy-pick-list > .row.is-other { margin-top: 2px; }
+.energy-pick-list .row-main { display: grid; }
+.energy-pick-list .row-main > .fine { line-height: 1.25; }
+.energy-pick-name { font-weight: 600; }
+.energy-pick-list .row-end b { color: var(--text); font-size: var(--text-md); }
+/* a row you pick to add ends in the shared plus plate (it lights with the row under the pointer or the keyboard) */
+.energy-pick-list > .row > .row-add { margin-left: calc(var(--s-1) * -1); }
+/* Other machine has no colour of its own yet: an open swatch */
+.energy-pick-list .swatch.is-open { background: none; box-shadow: inset 0 0 0 1.5px var(--control); }
+
+/* empty monitor: the machine list is the working surface */
+.energy-empty { display: grid; gap: var(--s-3); }
+.energy-empty > p { margin: 0; }
+.energy-empty .energy-pick-list { max-height: 352px; }
 
 /* Machine rows: one status row each, on fixed columns so figures, names and batteries line up down the list.
    Status rides on a full tone border and a light tint, like the verdict. */
@@ -43,9 +106,9 @@
   grid-template-columns: 64px minmax(0, 1fr) auto auto;
   align-items: center;
   column-gap: var(--s-3);
-  min-height: 58px;
+  min-height: 52px;
   box-sizing: border-box;
-  padding: 4px 6px 4px 4px;
+  padding: 3px 6px 3px 4px;
   border: 1.5px solid color-mix(in srgb, var(--tone) 70%, transparent);
   border-radius: var(--radius);
   background: color-mix(in srgb, var(--tone) 8%, var(--surface-2));
@@ -58,16 +121,16 @@
 .energy-row.tone-ok:not(.is-open):hover { background: color-mix(in srgb, var(--surface-2) 90%, white); }
 .energy-row.is-open { cursor: auto; }
 
-.energy-fig { display: grid; justify-items: center; gap: 1px; color: var(--tone); }
-.energy-fig .big-num { margin: 0; }
+.energy-fig { display: grid; justify-items: center; color: var(--tone); }
+.energy-num { font: 700 var(--text-2xl) / 1 var(--font); }
 /* the small unit is lightened a step: plain red on the red-tinted row is 4.1:1, this is 5.3:1 */
 .energy-unit { color: color-mix(in srgb, var(--tone) 72%, white); font: 700 0.7rem/1.1 var(--font-label); letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; }
 
-.energy-main { min-width: 0; display: grid; gap: 1px; }
+.energy-main { min-width: 0; display: grid; }
 .energy-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s-2); }
 .energy-name { font-weight: 600; overflow-wrap: anywhere; }
 .energy-detail { text-wrap: pretty; }
-.energy-detail b, .energy-morning b { color: var(--text); font-size: var(--text-md); }
+.energy-morning b { color: var(--text); font-size: var(--text-md); }
 
 .energy-gauge { display: grid; justify-items: start; gap: 3px; width: 142px; }
 .energy button.energy-setdraw { padding: 0 10px; font-size: var(--text-sm); line-height: 1.5; background: var(--surface); }
@@ -100,11 +163,9 @@
 .energy-battery i.on { background: var(--tone); }
 .energy-battery i.used { background: color-mix(in srgb, var(--tone) 40%, var(--bg)); box-shadow: inset 0 0 0 1px var(--tone); }
 
-.energy-acts { display: flex; gap: 2px; }
 .energy-open .icon { transition: transform var(--dur) var(--ease); }
 .energy-open[aria-expanded='true'] .icon { transform: rotate(180deg); }
 .energy button.energy-open[aria-expanded='true'] { background: var(--select); color: #fff; }
-.energy button.energy-x:hover { color: var(--danger); }
 
 /* one line under the row: the name takes the slack, four kJ figures, Done. The line above already says kJ, so the
    unit is spoken, not drawn, until the fields stack on a phone. */
@@ -125,117 +186,153 @@
 }
 .energy-edit .field { flex: 0 0 5em; white-space: nowrap; }
 .energy-edit .energy-edit-name { flex: 1 1 9em; }
-/* beside the generator on a rail-width screen the name takes its own line */
-@container (max-width: 600px) {
+/* beside the side column on a rail-width screen the name takes its own line */
+@container (max-width: 720px) {
   .energy-edit { flex-wrap: wrap; }
   .energy-edit .field { flex: 1 1 5em; }
   .energy-edit .energy-edit-name { flex-basis: 100%; }
 }
 .energy-edit input { width: 100%; padding-inline: 8px; }
 .energy-edit .energy-edit-max { flex-basis: 5.75em; } /* its preset list adds an arrow */
-.energy-edit-end { display: flex; gap: var(--s-2); }
+.energy-edit-end { display: flex; gap: var(--s-2); margin-left: auto; }
 .energy-u { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.energy-remove { display: none; } /* phones only: wider screens keep the x on the row */
 
-/* Generator: the integrity figure is the field you type in; its state sticker sits on the label line. */
+/* Generator: the integrity figure is the field you type in; its state sticker sits on the label line.
+   The 18 in the title bar is a rate, not a state: text colour. */
+.energy-gen .win-meta b { font-size: var(--text-lg); }
 .energy-integ { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s-1) var(--s-2); }
 .energy-integ > label { color: var(--muted); font-size: var(--text-sm); font-weight: 600; }
-.energy-integ-entry { grid-column: 1 / -1; display: flex; align-items: baseline; gap: var(--s-2); }
+.energy-integ-entry { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--s-3); }
+.energy-integ-entry > .fine { line-height: 1.3; }
 .energy .energy-integ-input {
+  flex: none;
   width: 3.4em;
   padding: 2px 8px;
   background: var(--bg);
   color: var(--tone);
   font: 700 var(--text-3xl) / 1.1 var(--font);
 }
+/* a guessed value is plain muted text: nothing about it is a state yet */
+.energy-gen.is-unset .energy-integ-input { color: var(--muted); }
 .energy-integ .sticker { white-space: nowrap; }
 .energy-integ-meter { margin-top: var(--s-3); }
 .energy-integ-bar {
   position: relative;
-  height: 16px;
+  height: 14px;
   overflow: hidden;
   border-radius: 999px;
-  /* the stretch below the store-power line is the red zone */
-  background: linear-gradient(to right, color-mix(in srgb, var(--danger) 22%, var(--bg)) var(--mark), var(--bg) var(--mark));
+  background: var(--bg);
   box-shadow: inset 0 0 0 1px var(--border);
 }
-.energy-integ-bar span { position: absolute; inset: 0 auto 0 0; width: var(--fill); border-radius: 999px; background: var(--tone); transition: width var(--dur-slow) var(--ease); }
+.energy-integ-bar > span { position: absolute; inset: 0 auto 0 0; width: var(--fill); border-radius: 999px; background: var(--tone); transition: width var(--dur-slow) var(--ease); }
+.energy-gen.is-unset .energy-integ-bar > span { background: var(--control); }
+/* the stretch below the store-power line is its own red zone, drawn over the fill so it reads at any integrity */
+.energy-integ-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--mark);
+  border-right: 2px solid var(--danger);
+  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--danger) 45%, transparent) 0 3px, color-mix(in srgb, var(--danger) 18%, transparent) 3px 6px);
+}
 /* one notch per night of loss */
-.energy-integ-bar i { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: color-mix(in srgb, var(--ink) 55%, transparent); transition: left var(--dur-slow) var(--ease); }
-/* the store-power line */
-.energy-integ-bar::after { content: ''; position: absolute; top: 0; bottom: 0; left: var(--mark); width: 3px; margin-left: -1px; background: var(--text); box-shadow: 0 0 0 1px var(--ink); }
-.energy-integ-scale { position: relative; display: flex; justify-content: space-between; margin: 3px 0 0; font-size: var(--text-xs); color: var(--muted); }
-.energy-integ-off { position: absolute; left: var(--mark); transform: translateX(-50%); white-space: nowrap; }
+.energy-integ-bar > i { position: absolute; top: 3px; bottom: 3px; width: 2px; margin-left: -1px; border-radius: 1px; background: color-mix(in srgb, var(--ink) 60%, transparent); transition: left var(--dur-slow) var(--ease); }
+.energy-integ-scale { display: flex; justify-content: space-between; gap: var(--s-2); margin: 4px 0 0; font-size: var(--text-xs); color: var(--muted); }
+.energy-integ-off { color: var(--danger-text); font-weight: 600; }
 /* the two answers as a ledger: what happens on the left, when on the right */
-.energy-gen-facts { margin: var(--s-3) 0; border-block: 1px solid var(--border); }
-.energy-gen-facts .row { min-height: 40px; padding: 6px 0; }
-.energy-gen-facts dt { color: var(--muted); font-size: var(--text-sm); font-weight: 600; }
-.energy-gen-facts dd { margin: 0; color: var(--tone, var(--text)); font: 700 var(--text-lg) / 1.1 var(--font); }
-.energy-hint { margin: 0; }
-.energy-hint b { color: var(--text); }
-.energy-more { margin-top: var(--s-2); }
-.energy-more summary { padding: 4px 0; }
-.energy-more .sticker { margin-inline: 2px; }
-.energy-settings { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-3); margin: var(--s-2) 0; }
+.energy-gen-facts { margin: var(--s-3) 0 var(--s-2); border-block: 1px solid var(--border); }
+.energy-gen-facts > div { align-items: center; min-height: 40px; box-sizing: border-box; }
+.energy-gen-facts dd { font: 700 var(--text-lg) / 1.1 var(--font); white-space: nowrap; }
+.energy-gen-facts dd.energy-ifnew { color: var(--muted); font: 400 var(--text-md) / 1.2 var(--font); }
+.energy-gen-facts dd.energy-ifnew > span { font-size: var(--text-sm); }
+.energy-gen .fold + .fold { margin-top: 2px; }
+.energy-gen .fold > .fine { margin: 0 0 var(--s-2); }
+.energy-gen .fold .sticker { margin-inline: 2px; }
+.energy-settings { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-3); margin: 0 0 var(--s-2); }
 .energy-settings input { width: 6em; }
 
-/* Night by night: one row per machine in the monitor's order, one column per morning. Columns are a fixed width, so
-   a week fits the work column with no sideways scroll; more nights scroll inside the box under a pinned name column. */
-.energy-step { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
-.energy-step > span { min-width: 5.2em; text-align: center; font-size: var(--text-sm); color: var(--muted); }
-.energy-step b { color: var(--text); font-size: var(--text-md); }
-.energy-step button.icon { width: 28px; height: 28px; }
+/* Folded until the player says they run one: one question and one default button, no guessed figures. */
+.energy-gen-ask { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--s-2) var(--s-3); }
+.energy-gen-ask > .icon { margin-top: 2px; color: var(--muted); }
+.energy-gen-ask > p { margin: 0; font-weight: 600; text-wrap: pretty; }
+.energy-gen-ask > p > .muted { display: block; font-weight: 400; font-size: var(--text-sm); }
+.energy-gen-ask > button { grid-column: 2; justify-self: start; }
+
+/* Ways to charge: what to add when a machine runs short */
+.energy-charge .row { min-height: 0; padding: 7px 12px; }
+.energy-charge .row-main { display: grid; gap: 1px; }
+.energy-charge-name { font-weight: 600; }
+/* the bay row leads: it is where every "gets" figure in the monitor comes from */
+.energy-charge a.row { padding: 8px 12px; color: var(--text); }
+.energy-charge a.row .fine { color: var(--muted); }
+.energy-charge-note { margin: 0; padding: var(--s-2) 12px 10px; border-top: 1px solid var(--border); }
+
+/* Night by night: one row per machine in the monitor's order, one column per morning. The name column is fixed and
+   the mornings share the rest; more nights than fit scroll inside the box under the pinned name column. */
+.energy-step-label { margin-left: calc(var(--s-2) * -1 + 2px); color: var(--muted); font-size: var(--text-sm); }
 .energy-key { display: flex; flex-wrap: wrap; gap: 2px var(--s-3); margin: 0 0 0 auto; padding: 0; list-style: none; }
 .energy-key li { display: inline-flex; align-items: center; gap: 6px; }
 .energy-key i { width: 12px; height: 12px; box-sizing: border-box; border: 1.5px solid var(--tone); border-radius: 3px; background: color-mix(in srgb, var(--tone) 30%, var(--surface)); }
+.energy-key .is-full { --tone: var(--control); background: transparent; }
 .energy-key .is-low { --tone: var(--warn); }
 .energy-key .is-empty { --tone: var(--danger); }
 .energy-sim {
-  --name: 180px;
+  --name: 220px;
   --col: 54px;
   table-layout: fixed;
   width: 100%;
   min-width: calc(var(--name) + var(--cols) * var(--col));
 }
-.energy-sim :where(td, th) { box-sizing: border-box; padding: 6px; vertical-align: baseline; }
-.energy-sim :where(td, thead th + th) { width: var(--col); text-align: right; white-space: nowrap; }
-/* the machine column stays put while the mornings scroll sideways */
-.energy-sim tr > :first-child { position: sticky; left: 0; z-index: 1; padding-left: 2px; background: var(--surface); text-align: left; }
+.energy-sim :where(td, th) { box-sizing: border-box; padding: 6px 8px; vertical-align: baseline; }
+.energy-sim thead th:first-child { width: var(--name); }
+.energy-sim :where(td, thead th + th) { text-align: right; white-space: nowrap; }
+/* the machine column stays put while the mornings scroll sideways (shared .has-key-col) */
+.energy-sim tr > :first-child { padding-left: 2px; text-align: left; }
 .energy-sim tbody th { font-weight: 600; }
 .energy-sim-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .energy-sim-name .swatch { margin-right: var(--s-2); }
+.energy-sim-name small { color: var(--muted); font-weight: 400; }
 .energy-sim td { font-weight: 600; transition: background-color var(--dur-fast) ease-out, color var(--dur-fast) ease-out; }
 .energy-sim td small { display: block; font-size: var(--text-xs); font-weight: 700; line-height: 1.2; }
 .energy-sim tbody tr:hover > :not(.is-low, .is-empty) { background: var(--surface-2); }
 /* today's column: plain figures, ruled off from the nights ahead */
 .energy-sim :is(td.is-now, thead th:nth-child(2)) { border-right: 1px solid var(--border); }
-.energy-sim .is-now, .energy-sim .is-unknown { color: var(--muted); font-weight: 400; }
-/* the nights a battery is low or flat read as a band across the row; 9% keeps the red figure at 4.5:1 */
+.energy-sim .is-now, .energy-sim .is-unknown, .energy-sim td.is-full { color: var(--muted); font-weight: 400; }
+/* the nights a battery is low or flat read as a band across the row; small red text takes the lighter red */
 .energy-sim td.is-low { color: var(--warn); font-weight: 700; background: color-mix(in srgb, var(--warn) 9%, var(--surface)); }
 .energy-sim td.is-empty { color: var(--danger); font-weight: 700; background: color-mix(in srgb, var(--danger) 9%, var(--surface)); }
+.energy-sim td.is-empty small { color: var(--danger-text); }
 .energy-sim-gen > * { border-top: 1px solid var(--control); border-bottom: 0; }
 .energy-sim-gen th { color: var(--muted); }
+/* a new generator's integrity is a guess: muted figures, no states */
+.energy-sim-gen.is-unset td { color: var(--muted); font-weight: 400; }
 
 /* Phones: figure | name over battery | one edit button. Two lines a row; the full numbers are in the edit fields. */
 @media (max-width: 640px) {
-  .energy-row { grid-template-columns: 48px minmax(0, 1fr) auto; column-gap: 6px; row-gap: 0; padding: 4px 2px 8px; }
+  .energy-row { grid-template-columns: 62px minmax(0, 1fr) auto; column-gap: 6px; row-gap: 0; padding: 4px 2px 8px; }
   .energy-fig { grid-row: 1 / span 2; }
   .energy-main { grid-area: 1 / 2; }
-  .energy-acts { grid-area: 1 / 3; }
-  .energy-detail, .energy-x { display: none; }
-  .energy-remove { display: inline-block; }
+  .energy-open { grid-area: 1 / 3; }
+  .energy-detail, .energy-worst { display: none; }
   .energy-gauge { grid-area: 2 / 2 / auto / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: auto; }
   .energy button.energy-setdraw { min-height: 44px; padding-inline: 14px; }
+  /* slimmer pips keep the battery and "100 kJ by morning" on one line beside the wider figure column */
+  .energy-battery i { width: 7px; }
   .energy-edit { display: grid; grid-template-columns: 1fr 1fr; padding-inline: 6px; }
   .energy-u { position: static; width: auto; height: auto; clip-path: none; }
   .energy-edit .energy-edit-name, .energy-edit-end { grid-column: 1 / -1; }
   .energy-edit-end { margin: var(--s-1) 0 0; }
+
+  .energy a.energy-golink { display: inline-flex; align-items: center; min-height: 44px; }
   .energy-edit-end > button { flex: 1; }
-  .energy-edit input, .energy-edit-end > button, .energy-settings input, .energy .energy-add, .energy-tools button:not(.icon) { min-height: 44px; }
-  .energy .energy-add { width: 100%; }
-  .energy-tools > button, .energy-tools > .toolbar-end, .energy-tools > .toolbar-end > button { flex: 1 1 auto; }
-  .energy-step button.icon { width: 44px; height: 44px; }
-  .energy-more summary { padding-block: 10px; }
+  .energy-edit input, .energy-edit-end > button, .energy-settings input, .energy-tools button:not(.icon), .energy-gen-ask > button { min-height: 44px; }
+  .energy-tools > button, .energy-tools > .energy-addwrap { flex: 1 1 auto; }
+  .energy-addwrap { position: static; }
+  .energy-addwrap > button { width: 100%; justify-content: center; }
+  .energy-pop { left: 0; right: 0; width: auto; top: auto; margin-top: 6px; }
+  .energy-pick-list > .row { min-height: 44px; }
+  .energy-pop .energy-pick-list { max-height: min(296px, 50dvh); }
+  .energy-empty .energy-pick-list { max-height: 300px; }
   .energy-key { flex-basis: 100%; margin-left: 0; }
   /* three mornings show whole and the fourth peeks in, so the table reads as one that scrolls */
   .energy-sim { --name: 108px; --col: 50px; }
@@ -244,6 +341,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .energy-open .icon, .energy-integ-bar span, .energy-integ-bar i { transition: none; }
-  .energy-edit { animation-name: fade-in; }
+  .energy-open .icon, .energy-integ-bar > span, .energy-integ-bar > i { transition: none; }
+  .energy-edit, .energy-pop { animation-name: fade-in; }
 }

@@ -5,8 +5,9 @@
   --bay-cell: 30px; /* fallback; the grid sizes its own cells to fit */
   --bay-sel: #ffffff; /* selection: white ring, brighter than any part */
   --bay-above: 0px; /* height of anything above the desk */
-  /* what a 100dvh screen needs besides the board: page padding, title bar, toolbar, the strip under the board */
-  --bay-room: calc(300px + var(--bay-above));
+  /* what a 100dvh screen needs besides the board: page padding (40), title bar (32), toolbar (52),
+     the floor's padding (8), the focus line (64) and the key under it (12 + 20 a line: States, then the initials) */
+  --bay-room: calc(212px + var(--bay-key-lines, 2) * 20px + var(--bay-above));
   --bay-desk-h: calc(100dvh - var(--gutter) - var(--sticky-top) - var(--bay-above));
 }
 
@@ -31,11 +32,11 @@
 }
 
 .bay-example {
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s-2) var(--s-3);
-  margin-bottom: var(--s-4);
 }
 
 .bay-example p {
@@ -48,19 +49,33 @@
   gap: var(--s-2);
 }
 
-/* phones: the bay leads, parts follow it */
+.bay-title {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+/* phones: the example choice, then the bay; the parts and the results follow it */
 @media (max-width: 640px) {
+  /* the whole bay window, legend included, ends above the action bar: top row and page padding (68), title bar (32),
+     toolbar (61), floor (8), the focus line (54), the key (12 + 20 a line; States takes two here), the action bar
+     and tab bar under it (130). The example banner is not counted: the first run reads the banner first. */
+  .bay,
+  .bay.has-example {
+    --bay-room: calc(367px + (var(--bay-key-lines, 2) + 1) * 20px + env(safe-area-inset-bottom));
+  }
+
+  .bay-example {
+    order: -2;
+  }
+
   .bay-window {
     order: -1;
   }
 
-  /* two short rows, so the board still starts high on the first screen */
   .bay-example {
     padding: var(--s-2) 10px;
-  }
-
-  .bay-example-more {
-    display: none;
   }
 
   .bay-example p {
@@ -80,8 +95,9 @@
 }
 
 @media (min-width: 960px) {
+  /* the rail: narrower side columns, so the bay keeps cells of 36px or more */
   .bay-desk {
-    grid-template-columns: 208px minmax(0, 1fr) 272px;
+    grid-template-columns: 184px minmax(0, 1fr) 248px;
   }
 
   .bay-parts,
@@ -93,19 +109,16 @@
     height: var(--bay-desk-h);
   }
 
-  /* the bay window is as tall as its neighbours; spare room goes to the strip under the board, never above it */
+  /* the bay window is as tall as its neighbours; spare height goes to the floor, so the strip sits on the window's foot */
   .bay-window {
     display: flex;
     flex-direction: column;
     min-height: var(--bay-desk-h);
   }
 
-  .bay-strip {
-    flex: 1;
-  }
-
-  .bay-strip .bay-status {
-    min-height: 2.7em; /* room for two lines, so a long message moves nothing */
+  .bay-board {
+    flex: 1 0 auto;
+    align-content: center; /* spare height splits above and below the bay, never a band at its foot */
   }
 
   .bay-res-body {
@@ -117,7 +130,7 @@
 
 @media (min-width: 1180px) {
   .bay-desk {
-    grid-template-columns: 208px minmax(0, 1fr) 288px;
+    grid-template-columns: 192px minmax(0, 1fr) 288px;
   }
 }
 
@@ -128,57 +141,53 @@
 }
 
 /* ---------- parts ---------- */
-.bay-find {
-  position: relative;
-  display: block;
+/* the shared find field, then how to use the list */
+.bay-parts-head {
   flex: none;
-  margin: var(--s-2);
-  color: var(--muted);
+  display: grid;
+  gap: 6px;
+  padding: var(--s-2) var(--s-2) var(--s-1);
 }
 
-.bay-find .icon {
-  position: absolute;
-  left: 9px;
-  top: 50%;
-  translate: 0 -50%;
-  pointer-events: none;
+.bay-parts-head .find {
+  flex: none;
 }
 
-.bay-find input {
-  width: 100%;
-  box-sizing: border-box;
-  min-height: 32px;
-  padding-left: 30px;
-  color: var(--text);
+.bay-parts-head .fine {
+  margin: 0;
+  padding-inline: 2px;
 }
 
-/* a tray two rows deep that scrolls sideways (under 960px); a list that scrolls down in the side column (wider) */
+/* Under 960px: one row of chips that scrolls sideways (the shared .scroll-row fade), each group's label held at the
+   left edge while its chips pass under it. Wider: a list that scrolls down in the side column (.scroll-pane). */
 .bay-tray {
   display: flex;
-  gap: var(--s-3);
-  overflow-x: auto;
-  /* right padding matches the fade, so the last part is clear once scrolled to the end */
-  padding: 0 40px var(--s-2) var(--s-2);
-  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  gap: var(--s-4);
+  overflow-y: hidden;
+  padding-block: 0 var(--s-2);
+  padding-inline-start: var(--s-2);
   user-select: none;
 }
 
 .bay-tray-group {
   flex: none;
+  display: flex;
+  flex-direction: column;
 }
 
 .bay .bay-tray-label {
+  position: sticky;
+  left: 0;
+  align-self: flex-start;
   margin: 0;
-  padding: 0 2px var(--s-1);
+  padding: 0 6px var(--s-1) 2px;
+  background: var(--surface);
   font-size: 0.7rem;
   white-space: nowrap;
 }
 
 .bay-tray ul {
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(2, minmax(44px, auto));
-  grid-auto-columns: 188px;
+  display: flex;
   gap: var(--s-1);
   margin: 0;
   padding: 0;
@@ -190,17 +199,14 @@
   max-width: 34ch;
 }
 
-/* one part: its shape in its colour, its name, its size; drag it or tap it */
+/* one part: its shape in its colour, its name (whole, never cut), how many are in the bay; drag it or tap it */
 .bay .bay-chip {
   position: relative;
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
   gap: var(--s-2);
-  width: 100%;
-  height: 100%;
   min-height: 44px;
-  padding: 4px 8px 4px 6px;
+  padding: 4px 12px 4px 6px;
   border: 1px solid transparent;
   background: var(--surface-2);
   text-align: left;
@@ -234,33 +240,36 @@
   background: var(--part);
 }
 
+.bay-chip-box {
+  flex: none;
+}
+
 .bay-chip-name {
   font-size: var(--text-sm);
   font-weight: 600;
   line-height: 1.15;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
+/* the size shows in the side list; a chip in the row keeps it in its title */
 .bay-chip .bay-dim {
+  display: none;
   font-size: var(--text-xs);
   font-weight: 400;
   white-space: nowrap;
 }
 
-/* how many of this part are in the bay: a badge on the corner of its shape */
-.bay-chip-n {
-  position: absolute;
-  top: 1px;
-  left: 24px;
-  min-width: 16px;
-  box-sizing: border-box;
-  padding: 0 4px;
-  border-radius: 999px;
-  box-shadow: 0 0 0 1.5px var(--surface);
-  background: var(--select);
-  color: #fff;
-  font: 700 0.7rem/16px var(--font);
-  text-align: center;
+/* how many of this part are in the bay: "have 3", muted, never on the glyph. After the name in the chip row; its own
+   right-aligned column before the size in the side list */
+.bay-chip-have {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.bay-chip-have:empty {
+  display: none;
 }
 
 @media (min-width: 960px) {
@@ -270,16 +279,16 @@
     min-height: 0;
     overflow: hidden auto;
     padding: 0 var(--s-1) var(--s-2);
-    mask-image: none;
+    mask-image: none; /* the list scrolls down: .scroll-pane's shadows, not the row's fade */
   }
 
   /* group names stay in view while their parts scroll under them */
   .bay .bay-tray-label {
-    position: sticky;
     top: 0;
+    left: auto;
     z-index: 1;
+    align-self: auto;
     padding: var(--s-2) 6px var(--s-1);
-    background: var(--surface);
     white-space: normal;
   }
 
@@ -287,10 +296,40 @@
     display: block;
   }
 
+  /* glyph, then the name over its size, then "have 3" in a fixed right-aligned column, so the counts line up
+     down the list and long names ("Cryptographic") keep their width */
   .bay .bay-chip {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) 2.5rem;
+    gap: 0 6px;
+    width: 100%;
     min-height: 36px;
+    padding-right: 8px;
     border-radius: 6px;
     background: transparent;
+  }
+
+  .bay-chip-box {
+    grid-row: span 2;
+  }
+
+  .bay-chip-name {
+    white-space: normal;
+  }
+
+  .bay-chip-have,
+  .bay-chip-have:empty {
+    display: block;
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: center;
+    text-align: right;
+  }
+
+  .bay-chip .bay-dim {
+    display: block;
+    grid-column: 2;
+    line-height: 1.2;
   }
 
   .bay .bay-chip:hover:not(:disabled) {
@@ -304,25 +343,14 @@
   border-top: 1px solid var(--border);
 }
 
-.bay-custom > summary .icon {
-  rotate: -90deg;
-  transition: rotate var(--dur) var(--ease);
-}
-
-.bay-custom[open] > summary .icon {
-  rotate: 0deg;
-}
-
 .bay-custom > summary {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   min-height: 36px;
-  box-sizing: border-box;
-  padding: var(--s-1) var(--s-3);
-  font-weight: 600;
-  font-size: var(--text-sm);
-  cursor: pointer;
+  padding-inline: var(--s-2);
+}
+
+.bay-custom[open] > summary {
+  margin-bottom: 0;
+  color: var(--text);
 }
 
 .bay-custom fieldset {
@@ -344,20 +372,6 @@
 .bay-custom input:not([type='checkbox']) {
   width: 100%;
   box-sizing: border-box;
-}
-
-/* a submit that is not the tool's lit button */
-.bay .bay-plain {
-  border-color: var(--control);
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 600;
-  box-shadow: none;
-}
-
-.bay .bay-plain:hover:not(:disabled) {
-  border-color: var(--text);
-  background: var(--surface-2);
 }
 
 /* ---------- the bay window ---------- */
@@ -420,6 +434,14 @@ p.bay-bar-say {
   width: 4.5em;
 }
 
+/* custom size: two small fields, "11 x 14" */
+.bay-dims {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  color: var(--muted);
+}
+
 /* bay size: a compact face over the native select (the title bar already carries the bay's name) */
 .bay-size {
   position: relative;
@@ -465,6 +487,13 @@ p.bay-bar-say {
   font-size: var(--text-sm);
 }
 
+/* the rail (641 to 1179px): the toolbar keeps one row with the short faces (.when-narrow) */
+@media (min-width: 641px) and (max-width: 1179px) {
+  .bay-bar {
+    column-gap: var(--s-2);
+  }
+}
+
 /* checkbox labels: the whole label is the tap target, never just the box */
 .bay-check {
   display: inline-flex;
@@ -479,6 +508,7 @@ p.bay-bar-say {
   height: 18px;
   margin: 0;
 }
+
 
 /* the title-bar figure nods when it changes */
 .bay-tick {
@@ -495,7 +525,6 @@ p.bay-bar-say {
 
 /* the floor runs to the window's edges; the grid takes every pixel of width it can use */
 .bay-board {
-  flex: none;
   container-type: inline-size;
   display: grid;
   justify-items: center;
@@ -755,46 +784,55 @@ p.bay-bar-say {
   font-size: var(--text-sm);
 }
 
-/* under the board: what is in focus (the selected part, a proposal, or how to start), then the status line and the key.
-   On the desk the strip takes the window's spare height, so it can grow without moving the board. */
+/* Under the board, two lines. Line 1 (the focus) is one height in every state: counts and key hints, the selected
+   part with its actions, the search, or the proposal. Line 2 is what just happened, else the key. */
 .bay-strip {
-  display: flex;
-  flex-direction: column;
+  flex: none;
   border-top: 1px solid var(--border);
 }
 
 .bay-focus {
-  flex: 1 0 auto;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  align-content: start;
-  gap: var(--s-1) var(--s-3);
-  min-height: 88px; /* two lines in every state, so selecting a part moves nothing */
+  gap: var(--s-2) var(--s-3);
+  min-height: 64px;
   box-sizing: border-box;
   padding: var(--s-2) var(--s-3);
   transition: background-color var(--dur) ease-out;
 }
 
-.bay-focus p {
-  flex: 1 1 100%;
+.bay-focus-say {
+  flex: 1 1 auto;
   min-width: 0;
+  max-width: none;
+  margin: 0;
+  line-height: 1.35;
+}
+
+.bay-focus-say p {
   max-width: none;
   margin: 0;
 }
 
-.bay-focus.is-sel {
-  background: var(--surface-2);
+.bay-facts {
+  flex: none;
 }
 
-.bay-focus.is-proposal {
-  flex-wrap: nowrap;
-  align-items: baseline;
-  background: color-mix(in srgb, var(--ok) 11%, var(--surface));
+/* idle: the count over the free cells, the key hints at the right */
+.bay-facts > .fine {
+  display: block;
 }
 
-.bay-focus.is-proposal p {
-  flex: 1;
+.bay-facts-sep {
+  display: none;
+  color: var(--muted);
+}
+
+.bay-keys {
+  flex: 0 1 auto;
+  max-width: 34ch;
+  margin: 0;
+  text-align: right;
 }
 
 .bay-keys-fine {
@@ -806,26 +844,53 @@ p.bay-bar-say {
   white-space: nowrap;
 }
 
-.bay-sel-name {
-  flex: 1 1 100%;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--s-2);
-  min-width: 0;
-  min-height: 34px;
-  align-content: center;
+.bay-focus.is-sel {
+  background: var(--surface-2);
 }
 
-.bay-sel-name .swatch {
-  align-self: center;
+.bay-focus.is-sel > .swatch {
+  align-self: flex-start;
+  margin-top: 5px;
+  width: 12px;
+  height: 12px;
   box-shadow: 0 0 0 2px var(--bay-sel);
 }
 
+/* selected: name and size over what it does here; each line stays one line, the name and facts end in an ellipsis */
+.is-sel .bay-focus-say > p {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.bay-sel-a > strong,
+.bay-sel-b > .fine {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bay-sel-a > .fine,
+.bay-sel-b > .bay-check {
+  flex: none;
+}
+
+.is-sel .bay-focus-say > .bay-sel-b {
+  align-items: center;
+}
+
+.bay-focus.is-proposal {
+  align-items: baseline;
+  background: color-mix(in srgb, var(--ok) 11%, var(--surface));
+}
+
+
 .bay-strip-actions {
+  flex: none;
   display: flex;
   gap: var(--s-2);
-  margin-left: auto;
 }
 
 .bay-strip-actions button {
@@ -835,36 +900,94 @@ p.bay-bar-say {
   background: var(--surface);
 }
 
+/* the key, with what just happened laid over it until the next change: the foot keeps the key's height either way,
+   so the board above never moves */
 .bay-strip-foot {
-  flex: none;
-  display: grid;
-  gap: var(--s-1);
-  padding: var(--s-2) var(--s-3);
+  position: relative;
+  box-sizing: border-box;
+  padding: 6px var(--s-3);
   border-top: 1px solid var(--border);
 }
 
-.bay-status {
-  min-height: 1.35em;
-  margin: 0;
-  font-size: var(--text-sm);
-  line-height: 1.35;
+.bay-status:not(:empty) {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  align-content: center;
+  padding: 2px var(--s-3);
+  background: var(--surface);
+  animation: fade-in var(--dur-fast) ease-out;
 }
 
+.bay-status:not(:empty) + .bay-key {
+  visibility: hidden;
+}
+
+.bay-status {
+  color: var(--text);
+}
+
+/* fine pointers: the strip never changes height, so the board above it never moves. Text past two lines is
+   clipped with an ellipsis (screen readers still get all of it; an idea's full sentence is in its title). */
+@media (min-width: 641px) {
+  .bay-focus {
+    height: 64px;
+  }
+
+  .bay-focus .bay-check {
+    min-height: 26px;
+    font-size: var(--text-sm);
+  }
+
+  .is-proposal .bay-focus-say,
+  .is-busy .bay-focus-say,
+  .bay-status:not(:empty) {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .bay-status {
+    line-height: 1.3;
+  }
+}
+
+/* two labelled lines on one grid: the labels form a column, each line's entries wrap inside their own cell */
 .bay-key {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 2px var(--s-3);
+  font-size: 0.8rem;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+.bay .bay-key-h {
+  margin: 0;
+  color: var(--muted);
+  font: 700 0.7rem/1.3 var(--font-label);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.bay-key ul {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-1) var(--s-3);
+  gap: 2px var(--s-3);
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.8rem;
-  color: var(--muted);
 }
 
 .bay-key li {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-height: 20px;
+  white-space: nowrap;
 }
 
 .bay-key-charged,
@@ -884,16 +1007,6 @@ p.bay-bar-say {
   border: 1px dashed var(--muted);
 }
 
-.bay .bay-link {
-  padding: 0 2px;
-  border: 0;
-  background: none;
-  color: var(--link);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
 /* ---------- results ---------- */
 .bay-res-head {
   display: grid;
@@ -906,8 +1019,48 @@ p.bay-bar-say {
   margin: 0;
 }
 
+/* "46 of 74 kJ" and its state, then what it means, then the meter */
+.bay-res-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-1) var(--s-2);
+  font-weight: 600;
+}
+
+/* "46 of 74 kJ" over "to machines": the big figure and its words in the tone, the rest text colour */
+.bay-res-fig {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+
 .bay-res-total .big-num {
-  color: var(--ok);
+  margin: 0;
+  color: var(--tone, var(--text));
+}
+
+.bay-res-of {
+  display: grid;
+  font-size: var(--text-md);
+  line-height: 1.1;
+}
+
+.bay-res-to {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.bay-res-total > .sticker {
+  align-self: flex-start;
+}
+
+/* the split: how the title bar's total adds up */
+.bay-res-split {
+  margin: 0;
 }
 
 /* the total, split by part: the same colours as on the bay */
@@ -929,23 +1082,15 @@ p.bay-bar-say {
   background: var(--bay-sel);
 }
 
-.bay-res-diff {
-  margin-left: var(--s-1);
-  vertical-align: middle;
+/* machines, then cells: a small label over each group */
+.bay .bay-res-label {
+  margin: 0;
+  padding: var(--s-3) 10px var(--s-1);
+  border-bottom: 1px solid var(--border);
 }
 
-/* machine draw: short = orange with a sticker, all fed = green; the sentence keeps the numbers */
-.bay-fed {
-  display: grid;
-  gap: 6px;
-  padding-top: var(--s-2);
+.bay-res-group + .bay-res-group {
   border-top: 1px solid var(--border);
-  font-size: 0.9rem;
-  line-height: 1.4;
-}
-
-.bay-fed b {
-  color: var(--tone);
 }
 
 .bay-res-list .row {
@@ -961,6 +1106,11 @@ p.bay-bar-say {
   text-decoration: none;
 }
 
+/* the part under the mouse on the bay */
+.bay-res-list .row.is-pointed {
+  background: var(--surface-2);
+}
+
 .bay-res-list .row.on {
   background: var(--surface-2);
 }
@@ -973,8 +1123,13 @@ p.bay-bar-say {
   box-shadow: 0 0 0 2px var(--bay-sel);
 }
 
+/* a long name takes a second line rather than an ellipsis; its number stays with the last word */
 .bay-res-name {
   overflow-wrap: anywhere;
+}
+
+.bay-res-no {
+  white-space: pre;
 }
 
 .bay-res-kj {
@@ -988,7 +1143,6 @@ p.bay-bar-say {
   color: var(--muted);
 }
 
-.bay-res-kj .bay-short,
 .bay-short {
   color: var(--warn);
 }
@@ -1006,25 +1160,49 @@ p.bay-bar-say {
   padding: var(--s-3);
 }
 
-/* battery pips: one per PowerBloc touching the item, like the game's battery icons */
-.bay-pips {
-  display: inline-flex;
-  gap: 2px;
+/* a battery that fills to kJ / need: green when the machine gets all it draws, orange while short.
+   A cell (no draw) is a full battery with a green edge. The figure beside it says the same in numbers. */
+.bay-batt {
+  position: relative;
+  flex: none;
+  width: 22px;
+  height: 12px;
+  box-sizing: border-box;
   padding: 2px;
-  border: 1px solid var(--control);
+  margin-right: 3px;
+  border: 1.5px solid var(--control);
   border-radius: 3px;
   background: var(--bg);
-  flex: none;
 }
 
-.bay-pips i {
-  width: 5px;
-  height: 10px;
+.bay-batt::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: -4px;
+  width: 2px;
+  height: 4px;
+  border-radius: 0 1px 1px 0;
+  background: var(--control);
+}
+
+.bay-batt i {
+  display: block;
+  width: calc(var(--fill) * 100%);
+  height: 100%;
   border-radius: 1px;
-  background: var(--border);
+  background: var(--ok);
 }
 
-.bay-pips i.on {
+.bay-batt.is-short i {
+  background: var(--warn);
+}
+
+.bay-batt.is-cell {
+  border-color: var(--ok);
+}
+
+.bay-batt.is-cell::after {
   background: var(--ok);
 }
 
@@ -1062,10 +1240,33 @@ p.bay-bar-say {
 }
 
 /* ---------- phone action bar ---------- */
-.bay-ab-say b {
-  color: var(--ok);
+/* two lines beside the button: "46 of 74 kJ" in its tone, then "to machines · 66 in all" */
+.bay-ab-say {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+}
+
+.bay-ab-fig {
+  color: var(--tone, var(--text));
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.bay-ab-fig b {
   font-size: var(--text-xl);
-  line-height: 1;
+}
+
+.bay-ab-sub {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .bay-ab-btns {
@@ -1075,7 +1276,8 @@ p.bay-bar-say {
 
 .bay-ab-btns button {
   min-height: 44px;
-  padding-inline: var(--s-4);
+  padding-inline: var(--s-3);
+  white-space: nowrap;
 }
 
 /* fine pointers get denser rows and the key hints; touch keeps 44px */
@@ -1110,21 +1312,55 @@ p.bay-bar-say {
     display: none;
   }
 
+  /* the action bar carries the total on phones, so the title bar's copy is only read out (it stays the live region) */
+  .bay-window > .win-title > .win-meta {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .bay-per {
     display: none;
   }
 
   .bay-size-face,
   .bay-check,
-  .bay-find input,
-  .bay-custom > summary,
   .bay-strip-actions button,
   .bay-example-btns button,
   .bay-reset button,
   .bay-res-sec > button,
   .bay-custom button,
-  .bay-bar .seg > button {
+  .bay-custom > summary,
+  .bay-custom input:not([type='checkbox']) {
     min-height: 44px;
+  }
+
+  /* idle: "21 parts · 22 of 154 cells free" on one line, the tap hint under it, so the key clears the action bar */
+  .bay-focus {
+    flex-wrap: wrap;
+    row-gap: 2px;
+    min-height: 0;
+    padding-block: 6px;
+  }
+
+  .bay-facts > .fine,
+  .bay-facts-sep {
+    display: inline;
+  }
+
+  .is-sel .bay-focus-say > p {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+
+
+  .bay-keys {
+    flex: 1 1 100%;
+    max-width: none;
+    text-align: left;
   }
 
   .bay-strip-actions {
@@ -1147,15 +1383,15 @@ p.bay-bar-say {
   .bay-pip {
     animation: none;
   }
-
-  .bay-custom > summary .icon {
-    transition: none;
-  }
 }
 
 /* nothing charged: the figure is plain, since green means power is flowing */
-.bay.is-zero .bay-tick,
-.bay.is-zero .bay-res-total .big-num,
-.bay.is-zero .bay-ab-say b {
+.bay.is-zero .bay-tick {
   color: var(--muted);
+}
+
+/* the rail's parts column is narrow: a part's size goes under its name, so names like "Cryptographic" fit whole */
+/* the board's initials, spelled out: "PB PowerBloc" */
+.bay-key-abbr b {
+  color: var(--text);
 }

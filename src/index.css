@@ -117,7 +117,7 @@
   /* frame: pages read these instead of hard-coding the shell's sizes */
   --side-w: 224px;
   --rail-w: 72px;
-  --tabbar-h: 56px; /* phone bottom bar, without the safe-area inset */
+  --tabbar-h: 60px; /* phone bottom bar, without the safe-area inset */
   --action-bar-h: 52px; /* the phone action bar (.action-bar) that sits above the tab bar */
   --gutter: 24px;
   --sticky-top: 16px; /* top offset for anything a page makes sticky */
@@ -340,10 +340,6 @@ body {
   color: inherit;
 }
 
-.app-tab-short {
-  display: none;
-}
-
 /* the figure: muted by default, a state tone when it is a warning; white on the current tab, where tones fail contrast */
 .app-tab-badge {
   margin-left: auto;
@@ -357,6 +353,22 @@ body {
   color: inherit;
 }
 
+/* More exists only in the phone bar: a tab, not a bordered button */
+.app-more-wrap {
+  display: none;
+}
+
+.app-more {
+  width: 100%;
+  border: 0;
+  background: transparent;
+}
+
+.app-more:hover:not(:disabled),
+.app-more[aria-expanded='true'] {
+  background: var(--surface);
+}
+
 /* key hint under the tools; the wide panel only */
 .app-hint {
   margin: 0;
@@ -366,35 +378,51 @@ body {
   line-height: 1.6;
 }
 
-/* Save status, pinned to the foot of the panel. The button opens the one loader dialog. */
+/* Save status, pinned to the foot of the panel: one quiet row (the action, then the loaded file) that opens the loader.
+   Quiet on purpose: chrome, so a page's own "Load my save" is the loud one. */
 .save-status {
-  display: grid;
-  gap: var(--s-2);
-  padding: 10px;
-  background: var(--surface);
-  border-radius: var(--radius-lg);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
-}
-
-.save-status-file {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-}
-
-.save-status-file b {
-  display: block;
-  color: var(--text);
+  padding-top: var(--s-2);
+  border-top: 1px solid var(--gridline);
 }
 
 .save-loader-toggle {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: var(--s-2);
-  min-height: 36px;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-color: transparent;
+  background: transparent;
+  text-align: left;
+}
+
+.save-loader-toggle:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--surface);
+}
+
+.save-loader-toggle > .icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.save-loader-label {
+  display: grid;
+  min-width: 0;
+}
+
+.save-loader-label > b {
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+
+.save-status-file {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .app-main {
@@ -420,6 +448,13 @@ body {
   }
 }
 
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
 /* Compact: the panel folds to a rail. */
 @media (max-width: 1179px) {
   body {
@@ -437,10 +472,12 @@ body {
     padding: 6px 0 0;
   }
 
+  /* hidden but read; pinned to the panel's top corner so neither pokes out under the screen */
   .app-title-full,
-  .app-tab-long,
   .save-loader-label {
     position: absolute;
+    top: 0;
+    left: 0;
     width: 1px;
     height: 1px;
     overflow: hidden;
@@ -492,8 +529,7 @@ body {
   }
 
   .app-search .kbd,
-  .app-hint,
-  .save-status-file {
+  .app-hint {
     display: none;
   }
 
@@ -503,57 +539,59 @@ body {
     padding: 2px 0;
   }
 
+  /* icon over the tool's one name; a long name takes two lines ("Machine / Bay") */
   .app-tab {
     flex-direction: column;
     justify-content: center;
     gap: 3px;
     min-height: 52px;
-    padding: 6px 0;
+    padding: 6px 2px;
     font-size: 0.7rem;
     line-height: 1.1;
-    white-space: nowrap;
+    text-align: center;
   }
 
-  .app-tab-short {
-    display: inline;
-  }
-
-  /* figures don't fit: warnings become a dot on the icon, the words stay for screen readers */
+  /* figures don't fit: only Tonight keeps one, its count of warnings as a small pill on the icon (Tonight explains them) */
   .app-tab-badge {
     display: none;
   }
 
-  .app-tab-badge.is-alert {
+  .app-tab-badge.is-summary {
     display: block;
     position: absolute;
-    top: 5px;
-    left: calc(50% + 6px);
-    width: 9px;
-    height: 9px;
+    top: 3px;
+    left: calc(50% + 4px);
+    min-width: 18px;
     box-sizing: border-box;
     margin: 0;
-    padding: 0;
-    overflow: hidden;
+    padding: 0 4px;
     border: 2px solid var(--bg-side);
-    border-radius: 50%;
+    border-radius: 999px;
     background: var(--tone);
-    font-size: 0;
+    color: var(--ink);
+    font: 700 0.7rem/14px var(--font);
+    text-align: center;
   }
 
-  .app-tab[aria-current='page'] .app-tab-badge.is-alert {
+  .app-tab[aria-current='page'] .app-tab-badge.is-summary {
     border-color: var(--select);
+    color: var(--ink);
   }
 
   .save-status {
     padding: 0;
-    background: none;
-    box-shadow: none;
+    border: 0;
   }
 
   .save-loader-toggle {
+    justify-content: center;
     width: 44px;
     height: 44px;
     padding: 0;
+  }
+
+  .save-loader-toggle > .icon {
+    color: var(--text);
   }
 
   .app-main {
@@ -561,7 +599,7 @@ body {
   }
 }
 
-/* Phones: one top row (name, search, save); tools in a fixed bottom bar in the thumb zone, all seven visible. */
+/* Phones: one top row (name, search, save); four tools and More in a fixed bottom bar in the thumb zone. */
 @media (max-width: 640px) {
   body {
     background: none;
@@ -634,11 +672,6 @@ body {
     width: calc(100% - var(--s-4) * 2);
   }
 
-  .save-loader-toggle {
-    border-color: transparent;
-    background: transparent;
-  }
-
   .app-tabs {
     position: fixed;
     z-index: 20;
@@ -656,14 +689,85 @@ body {
     border-top: 1px solid var(--border);
   }
 
+  /* four tools and More; labels at 12px have room for "Machine Bay" on one line */
   .app-tab {
     flex: 1 1 0;
     min-width: 0;
-    min-height: 48px;
+    min-height: 52px;
+    font-size: var(--text-xs);
+    white-space: nowrap;
   }
 
-  .app-tab-badge.is-alert {
-    border-color: var(--bg-side);
+  .app-tab.is-overflow {
+    display: none;
+  }
+
+  .app-more-wrap {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .app-more.is-current {
+    background: var(--select);
+    color: #fff;
+  }
+
+  .app-more.is-current .icon {
+    color: inherit;
+  }
+
+  /* More: the other tools in a sheet over the bar's right end, as full rows with their figures */
+  .app-more-sheet {
+    position: fixed;
+    right: var(--s-2);
+    bottom: calc(var(--tabbar-h) + var(--s-2) + env(safe-area-inset-bottom));
+    display: grid;
+    gap: 2px;
+    width: min(16rem, calc(100vw - 16px));
+    box-sizing: border-box;
+    padding: var(--s-1);
+    border: 1px solid var(--control);
+    border-radius: var(--radius-lg);
+    background: var(--surface-2);
+    box-shadow: var(--shadow-pop);
+    animation: sheet-in var(--dur) var(--ease);
+  }
+
+  .app-more-sheet[hidden] {
+    display: none;
+  }
+
+  .app-more-sheet .app-tab {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    min-height: 48px;
+    padding: 0 var(--s-3);
+    font-size: var(--text-md);
+  }
+
+  .app-more-sheet .app-tab:hover {
+    background: var(--surface);
+  }
+
+  .app-more-sheet .app-tab[aria-current='page'] {
+    background: var(--select);
+  }
+
+  /* in the sheet a figure has room again: the words, not a dot */
+  .app-more-sheet .app-tab-badge {
+    display: block;
+    position: static;
+    width: auto;
+    height: auto;
+    margin-left: auto;
+    padding: 0 0 0 var(--s-2);
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    font-size: 0.8rem;
   }
 
   /* room so the fixed bar never covers the end of a page */
@@ -707,11 +811,7 @@ li {
   text-wrap: pretty;
 }
 
-/* Every tab: <h2 class="visually-hidden">Tab name</h2>, then at most one <p class="page-lead">. The tab bar already names the page. */
-.page-lead {
-  margin: 0 0 calc(var(--cell) * 2);
-  color: var(--muted);
-}
+/* Every tab opens with <h2 class="visually-hidden">Tab name</h2>, then its first window: the side panel already names the page. */
 
 .app-main :where(p, li, dd) {
   max-width: 60ch; /* ch is the 0 glyph; Barlow runs ~75 characters a line at this width */
@@ -735,6 +835,16 @@ li {
   text-transform: uppercase;
   letter-spacing: 0.05em;
   white-space: nowrap;
+}
+
+/* a unit inside an uppercase sticker or label keeps its case: "SHORT 28 kJ", never "KJ" */
+.unit {
+  text-transform: none;
+}
+
+/* named source links (src/lib/sources.tsx) join their parent's flow, so a flex line spaces each link */
+.source-links {
+  display: contents;
 }
 
 .sticker.is-filled {
@@ -846,6 +956,16 @@ li {
   border-color: color-mix(in srgb, var(--accent) 85%, white);
 }
 
+/* the lit button when it can't act yet: an unlit slate button, so no teal shows that does nothing */
+:where(button[type='submit'], button.primary):where(:disabled) {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--muted);
+  box-shadow: none;
+  text-decoration: none;
+  opacity: 1;
+}
+
 :where(table) {
   border-collapse: collapse;
 }
@@ -885,7 +1005,7 @@ li {
 
 /* Footer disclosure: the one fold for "How this works / sources", "Edit recipes", "Import / export", "Edit categories".
    <details class="disclosure"><summary>Label</summary>…</details> below the tool's windows: a slate bar with a drawn chevron.
-   Small inline folds inside a window ("Why?", "Where's my save?", "More options") stay plain <details>. */
+   Small folds inside a window ("Why?", "Generator settings", "How this is worked out") are details.fold. */
 .disclosure {
   margin-top: calc(var(--cell) * 2);
   padding: 0 12px;
@@ -966,7 +1086,7 @@ html {
 .win {
   background: var(--surface);
   border-radius: calc(var(--radius) + 2px);
-  overflow: hidden;
+  overflow: clip; /* clips like hidden, but is no scroll box, so a .win-sticky head inside sticks to the screen */
   box-shadow: var(--shadow-win);
   min-width: 0;
 }
@@ -991,6 +1111,22 @@ html {
   color: inherit;
 }
 
+/* a quiet button in a title bar ("Edit all", "Clear") sits inside the 32px bar without stretching it */
+.win-title button.quiet:not(.icon) {
+  margin-block: -4px;
+  margin-right: -8px;
+  padding: 2px var(--s-2);
+  font-size: var(--text-sm);
+  line-height: 1.2;
+}
+
+@media (max-width: 640px) {
+  .win-title button.quiet:not(.icon) {
+    min-height: 44px;
+    margin-block: -8px;
+  }
+}
+
 /* numbers and side info in a title bar: Barlow, since Pixelify's 2 reads as an 8 at small sizes */
 .win-meta {
   white-space: nowrap;
@@ -998,10 +1134,10 @@ html {
   letter-spacing: 0.02em;
 }
 
-/* set --tone on the b (or .win-meta) to recolour: green by default */
+/* a title-bar figure is text colour (a total, a count); give the b a tone class only when it is a state (rule 26) */
 .win-meta b {
   font: 700 1.25rem/1 var(--font);
-  color: var(--tone, var(--ok));
+  color: var(--tone, var(--text));
   margin-right: 2px;
 }
 
@@ -1027,7 +1163,11 @@ html {
 /* a link styled as the primary button */
 :where(a.primary, a.primary:hover) {
   color: var(--ink);
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  box-sizing: border-box;
   padding: 6px 14px;
   border-radius: var(--radius);
   text-decoration: none;
@@ -1082,10 +1222,6 @@ html {
   display: grid;
   gap: var(--s-4);
   min-width: 0;
-}
-
-.stack.is-tight {
-  gap: var(--s-2);
 }
 
 /* work area plus a side column that stays in view: <div class="split"><div>…</div><aside class="split-aside">…</aside></div>
@@ -1296,6 +1432,13 @@ html {
   padding: 0;
 }
 
+/* edge-to-edge rows: the window clips anything outside it, so their focus ring sits inside (pages may still override) */
+:where(.win-body.is-flush) .row:focus-visible,
+:where(.win-body.is-flush) > :is(button, a):focus-visible,
+:where(.win-body.is-flush .rows > li) > :is(button, a):focus-visible {
+  outline-offset: -2px;
+}
+
 /* label over a figure: <div class="stats"><div class="stat"><span class="label">Worth</span><b>27,810</b></div>…</div> */
 .stats {
   display: grid;
@@ -1377,21 +1520,46 @@ html {
   border-radius: var(--radius);
 }
 
-/* The one verdict per tool: a window whose title bar and ring take the state tone.
-   <section class="win verdict tone-danger"><div class="win-title">…</div><div class="win-body"><h3 class="verdict-say">…</h3>
-   <ul class="verdict-tags">stickers</ul><div class="verdict-actions">primary + hint</div></div></section> */
+/* The one verdict per tool: the answer, what it means, one action.
+   <section class="win verdict tone-danger"><div class="win-title">…</div><div class="win-body">
+   <h3 class="verdict-say">28 kJ short a night</h3><p class="verdict-sub">Your bay feeds 46 of the 74 kJ…</p>
+   <ul class="verdict-tags">at most 3 stickers</ul><div class="verdict-actions">one primary + hint</div></div></section>
+   Danger, warn and ok fill the title bar and ring the window in their tone. Anything else (tone-info, "can't tell yet",
+   nothing loaded) is neutral: the grey title bar, no tint, no ring. Changing state cross-fades: the app's one authored motion. */
 .win.verdict {
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tone) 60%, transparent), 0 8px 24px rgb(0 0 0 / 0.4);
+  transition: box-shadow var(--dur-slow) var(--ease);
 }
 
 .verdict > .win-title {
   background: var(--tone);
   color: var(--ink);
+  transition: background-color var(--dur-slow) var(--ease), color var(--dur-slow) var(--ease);
 }
 
 .verdict > .win-body {
   padding: var(--s-4) var(--s-5) 20px;
   background: linear-gradient(color-mix(in srgb, var(--tone) 14%, var(--surface)), var(--surface) 75%);
+}
+
+.win.verdict:not(.tone-danger, .tone-warn, .tone-ok) {
+  box-shadow: var(--shadow-win);
+}
+
+.verdict:not(.tone-danger, .tone-warn, .tone-ok) > .win-title {
+  background: var(--titlebar);
+  color: var(--text);
+}
+
+.verdict:not(.tone-danger, .tone-warn, .tone-ok) > .win-body {
+  background: var(--surface);
+}
+
+/* one line under the answer: what it means, never an instruction */
+.verdict-sub {
+  max-width: 60ch;
+  margin: var(--s-2) 0 0;
+  color: var(--muted);
 }
 
 .verdict-say {
@@ -1421,6 +1589,37 @@ html {
 
 .verdict-actions > :where(p) {
   margin: 0;
+}
+
+/* .is-wide: a verdict that spans the page (Tonight). From 960px the answer and its meaning read on the left and the one
+   action sits at the end of the line; a verdict inside a column (Energy) stays stacked. */
+@media (min-width: 960px) {
+  .verdict.is-wide > .win-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--s-6);
+  }
+
+  .verdict.is-wide > .win-body > :not(.verdict-actions) {
+    grid-column: 1;
+  }
+
+  .verdict.is-wide .verdict-sub {
+    max-width: 72ch;
+  }
+
+  .verdict.is-wide .verdict-actions {
+    grid-area: 1 / 2 / span 3;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--s-2);
+    margin: 0;
+  }
+
+  .verdict.is-wide .verdict-actions > .fine {
+    text-align: right;
+  }
 }
 
 /* wide tables scroll inside their own box, never the page */
@@ -1475,13 +1674,35 @@ html {
     font-size: var(--text-xl);
   }
 
+  .verdict-sub {
+    font-size: var(--text-sm);
+  }
+
+  /* the verdict's one action, however deep a page nests it; a link-button keeps its own size */
+  .verdict-actions :where(button:not(.link), a.primary) {
+    min-height: 44px;
+  }
+
+  /* phones: every pick-one toggle, and the controls and listed links in footer folds, are 44px to tap */
+  .seg > button,
+  .disclosure :where(button:not(.link), input:not([type='checkbox'], [type='radio']), select) {
+    min-height: 44px;
+  }
+
+  .disclosure li > a:only-child {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
   :where(button).icon {
     width: 44px;
     height: 44px;
   }
 }
 
-@media (pointer: coarse) {
+/* touch tablets: 40px pick-one toggles (phones keep 44px above) */
+@media (pointer: coarse) and (min-width: 641px) {
   .seg > button {
     min-height: 40px;
   }
@@ -1500,6 +1721,11 @@ html {
   align-items: center;
   flex: 1 1 12rem;
   min-width: 0;
+}
+
+/* a find field stacked in a column (a side list's head): no flex growth, or its 12rem basis turns into height */
+.find.is-block {
+  flex: none;
 }
 
 .find > .icon:first-child {
@@ -1581,6 +1807,7 @@ html {
   align-items: center;
   gap: var(--s-2);
   min-height: 28px;
+  font-size: var(--text-sm);
   list-style: none;
 }
 
@@ -1610,6 +1837,7 @@ html {
 
 /* a button that reads as a link, for in-page jumps and Undo (tabs own the URL hash, so these can't be anchors) */
 :where(button).link {
+  position: relative;
   padding: 0;
   border: 0;
   border-radius: 2px;
@@ -1676,7 +1904,7 @@ html {
   text-align: right;
 }
 
-/* the icon at the head of a link row: <span class="icon-plate"><Icon name="energy" /></span> */
+/* the icon at the head of a link row: <span class="icon-plate"><Icon name="energy" /></span>. Takes the row's tone. */
 .icon-plate {
   flex: none;
   display: grid;
@@ -1684,8 +1912,13 @@ html {
   width: 36px;
   height: 36px;
   border-radius: var(--radius);
-  background: var(--surface-2);
+  background: color-mix(in srgb, var(--tone, var(--muted)) 14%, var(--surface-2));
   color: var(--tone, var(--muted));
+  transition: background-color var(--dur-fast) ease-out;
+}
+
+.row:hover > .icon-plate {
+  background: color-mix(in srgb, var(--tone, var(--muted)) 24%, var(--surface-2));
 }
 
 /* a figure with its unit, at the end of a row: <span class="fig"><b>212</b> items</span> */
@@ -1700,14 +1933,57 @@ html {
   font: 700 var(--text-xl) / 1.1 var(--font);
 }
 
-/* a row the verdict is about: a faint wash of its tone (add a tone-* class). Words still say the state. */
-.row.is-flagged {
-  background: color-mix(in srgb, var(--tone) 8%, transparent);
+/* a state mark for dense table rows: a 10px dot in the tone. The word rides in title and visually-hidden text, and a legend
+   or column head names it: <span class="sticker is-dot tone-unverified" title="Unverified"><span class="visually-hidden">unverified</span></span> */
+.sticker.is-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  box-sizing: border-box;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--tone);
+  vertical-align: 0.1em;
 }
 
-/* a long sticker may wrap in a narrow column instead of spilling out */
-.sticker.is-wrap {
-  white-space: normal;
+/* an inner scroll area whose top and bottom shadows show only while there is more that way. Give it a max-height.
+   The covers scroll with the content; the shadows stay on the box, so the covers hide them at either end. */
+.scroll-pane {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background:
+    linear-gradient(var(--pane-bg, var(--surface)) 30%, transparent) top / 100% 24px no-repeat local,
+    linear-gradient(transparent, var(--pane-bg, var(--surface)) 70%) bottom / 100% 24px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgb(0 0 0 / 0.45), transparent) top / 100% 10px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, rgb(0 0 0 / 0.45), transparent) bottom / 100% 10px no-repeat scroll;
+  background-color: var(--pane-bg, var(--surface));
+}
+
+/* two faces of one label: the long one from 1180px, the short one below. Keep the full words in aria-label or title.
+   .when-split / .when-stacked switch at 960px instead, where .split puts its columns side by side ("on the left" / "above"). */
+.when-narrow,
+.when-stacked {
+  display: none;
+}
+
+@media (max-width: 959px) {
+  .when-split {
+    display: none;
+  }
+
+  .when-stacked {
+    display: revert;
+  }
+}
+
+@media (max-width: 1179px) {
+  .when-wide {
+    display: none;
+  }
+
+  .when-narrow {
+    display: revert;
+  }
 }
 
 /* the matched part of a name while finding */
@@ -1739,12 +2015,183 @@ mark {
     height: 44px;
   }
 
+  /* the typed count is 44px wide with its padding, the same as the buttons beside it */
+  .stepper > input {
+    box-sizing: border-box;
+  }
+
   .fold > summary {
     min-height: 44px;
   }
 
-  :where(button).link {
-    min-height: 44px;
+  /* a 44px target that doesn't stretch the line, bar or heading the link sits in */
+  :where(button).link::after {
+    content: '';
+    position: absolute;
+    inset: 50% -4px auto;
+    height: 44px;
+    translate: 0 -50%;
+  }
+}
+
+/* ---------- Shared parts (lead pass 3) ----------
+   One ending per row type, one empty state, one page-level mode bar, sticky list heads, and an undo toast for phones.
+   See DESIGN.md "Primitives" and "Row ends". */
+
+/* Row ends. A row that opens something ends in .row-go (the arrow); a row you pick to add ends in .row-add (a quiet plus
+   that lights teal while the row is pointed at or focused); a row with a count ends in a .stepper. Same on every breakpoint.
+   <a class="row" href="#bay">…<span class="fig"><b>212</b> items</span><Icon name="arrow" className="row-go" /></a>. Both marks may sit anywhere in the row (inside .row-end too). */
+.row-go {
+  flex: none;
+  color: var(--muted);
+  transition: color var(--dur-fast) ease-out, translate var(--dur) var(--ease);
+}
+
+:where(a, button).row:where(:hover, :focus-visible) .row-go {
+  color: var(--text);
+  translate: 2px 0;
+}
+
+/* <button class="row">…<span class="row-add"><Icon name="plus" /></span></button>; the row's aria-label says "Add …".
+   A listbox option row (li[role=option].row in a listbox beside its label.find combobox) lights under the pointer and while it is the keyboard's pick. */
+.row-add {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--muted);
+  transition: background-color var(--dur-fast) ease-out, color var(--dur-fast) ease-out, box-shadow var(--dur-fast) ease-out;
+}
+
+:where(a, button).row:where(:hover, :focus-visible) .row-add,
+[role='option'].row:hover .row-add,
+:has(> .find > [role='combobox']:focus) > [role='listbox'] > [role='option'][aria-selected='true'].row .row-add {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--accent);
+}
+
+/* a submit or lit button that is not this view's one action: drawn as a default button (Inventory's Add while the
+   empty state's "Load my save" is lit) */
+:where(button[type='submit'], button.primary, a.primary).unlit {
+  background: var(--surface);
+  border-color: var(--control);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+:where(button[type='submit'], button.primary, a.primary).unlit:hover:not(:disabled) {
+  background: var(--surface-2);
+  border-color: var(--text);
+}
+
+/* the empty state's ways forward: the lit "Load my save" (when nothing works without a save), then one link.
+   <div class="empty"><p>No machines yet</p><p class="muted">…</p><div class="empty-actions"><button class="primary">Load my save</button>
+   <button class="link">or plan one machine</button></div></div> */
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+  margin-top: var(--s-2);
+}
+
+/* a page-level mode switch with its context (Modules: One machine / Whole shop). Sits above the first window.
+   <div class="page-bar"><div class="seg">…</div><p class="page-bar-meta">7 machines, 4 spare modules</p></div> */
+.page-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+  margin-bottom: var(--s-4);
+}
+
+.page-bar > .seg {
+  display: flex;
+  width: min(100%, 22rem);
+  box-sizing: border-box;
+}
+
+.page-bar > .seg > button {
+  flex: 1;
+}
+
+/* 36px from tablet up; phones keep the shared 44px (and 40px on touch) */
+@media (min-width: 641px) and (pointer: fine) {
+  :where(.page-bar > .seg) > button {
+    min-height: 36px;
+  }
+}
+
+/* in a .stack page the stack's gap already spaces it */
+.stack > .page-bar {
+  margin-bottom: 0;
+}
+
+.page-bar-meta {
+  margin: 0 0 0 auto;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* a list head that stays in view while a long list scrolls with the page (Inventory's find, chips and column heads).
+   Put it inside the .win, first after the title bar; windows clip without being scroll boxes, so it sticks to the screen. */
+.win-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--surface);
+  box-shadow: 0 1px 0 var(--border), 0 6px 10px -6px rgb(0 0 0 / 0.5);
+}
+
+/* a wide table on a phone: the first column stays put while the rest scrolls; add .scroll-row on the wrapper for the fade.
+   <div class="table-wrap scroll-row has-key-col" tabIndex={0} role="region" aria-label="…"><table>…</table></div> */
+.has-key-col :where(th, td):first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+
+/* undo as a toast on phones: the line floats above the tab bar (and the action bar: set --toast-lift on the page to
+   calc(var(--action-bar-h) + var(--s-2))), so the way back is in reach after a remove far down a list.
+   On wider screens it stays in place. <p class="undo-line is-toast" role="status">…</p> */
+@media (max-width: 640px) {
+  .undo-line.is-toast:not(:empty) {
+    position: fixed;
+    z-index: 16;
+    left: var(--s-2);
+    right: var(--s-2);
+    bottom: calc(var(--tabbar-h) + var(--s-2) + var(--toast-lift, 0px) + env(safe-area-inset-bottom));
+    align-items: center;
+    min-height: 48px;
+    box-sizing: border-box;
+    padding: var(--s-2) var(--s-3);
+    border: 1px solid var(--control);
+    border-radius: var(--radius-lg);
+    background: var(--surface-2);
+    box-shadow: var(--shadow-pop);
+    color: var(--text);
+    animation: sheet-in var(--dur) var(--ease);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row-go {
+    transition: color var(--dur-fast) ease-out;
+  }
+
+  :where(a, button).row:where(:hover, :focus-visible) .row-go {
+    translate: none;
+  }
+
+  .undo-line.is-toast {
+    animation-name: fade-in;
   }
 }
 
@@ -1805,7 +2252,8 @@ dialog[open]::backdrop {
     transition: none;
   }
 
-  dialog[open] {
+  dialog[open],
+  .app-more-sheet {
     animation-name: fade-in;
   }
 }

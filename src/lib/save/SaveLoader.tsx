@@ -3,6 +3,7 @@ import { STORE_KEY } from '../../features/bay/model'
 import { parseSave, SaveError, type ParsedSave } from './parse'
 import { INVENTORY_KEY, MODULES_KEY, SAVE_FOLDER, SHOP_KEY, SPARES_KEY, toShop, nextBayStore, nextInventory, nextModules, readSaveRecord, SAVE_KEY, toPieces, undo, write, type SaveRecord, type Snapshot } from './apply'
 import { OPEN_EVENT } from './open'
+import { ENERGY_KEY, energyFromBay } from './energyFill'
 import { ago } from '../../features/tonight/summary'
 import { Icon } from '../Icon'
 import './save.css'
@@ -84,7 +85,13 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
   function loadBay() {
     const bay = save?.data.bays[bayIndex]
     if (!bay) return
-    apply({ [STORE_KEY]: nextBayStore(get(STORE_KEY), bay) }, `Loaded ${bay.name} into Machine Bay, replacing the bay you had open.`)
+    const store = nextBayStore(get(STORE_KEY), bay)
+    // the same bay fills Energy's Power monitor, so Tonight can answer without a trip to Energy; one Undo reverts both
+    const machines = energyFromBay(get(ENERGY_KEY), store)
+    apply(
+      { [STORE_KEY]: store, ...(machines ? { [ENERGY_KEY]: machines } : {}) },
+      `Loaded ${bay.name} into Machine Bay, replacing the bay you had open${machines ? ', and added its powered machines to Energy' : ''}.`,
+    )
   }
 
   function loadModules() {
@@ -134,14 +141,14 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
   const close = () => dialogRef.current?.close()
   return (
     <>
-      {/* app chrome, not the page's primary action: slate, so each tool keeps its one teal button */}
+      {/* app chrome, not the page's first step: one quiet row, so a page's own "Load my save" is the loud one */}
       <div className="save-status">
-        <p className="save-status-file">
-          {loaded ? <><b>{loaded.fileName}</b> loaded {ago(loaded.at, Date.now())}</> : 'No save loaded'}
-        </p>
         <button type="button" className="save-loader-toggle" aria-haspopup="dialog" title={label} onClick={show}>
           <Icon name="save" />
-          <span className="save-loader-label">{label}</span>
+          <span className="save-loader-label">
+            <b>{label}</b>
+            <span className="save-status-file">{loaded ? `${loaded.fileName}, loaded ${ago(loaded.at, Date.now())}` : 'No save loaded yet'}</span>
+          </span>
         </button>
       </div>
       <dialog

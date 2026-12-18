@@ -1,6 +1,16 @@
-/* Tonight: the night's verdict, four link rows in a fixed order (power, buying, inventory, modules) and a small
-   picture of the player's own bay beside them. Layout, verdict, rows, meter and empty state are the shared
-   primitives (src/index.css); this file only styles what sits inside them. The global .tone-* classes set --tone. */
+/* Tonight: the night's verdict, four link rows in a fixed order (power, buying, inventory, modules), what runs short,
+   and a small picture of the player's own bay beside them. Layout, verdict, rows, meter, figure and swatch are the
+   shared primitives (src/index.css); this file only places what sits inside them. The global .tone-* classes set --tone. */
+
+.tonight > .split {
+  --aside: 340px;
+}
+
+@media (min-width: 1180px) {
+  .tonight > .split {
+    --aside: 380px;
+  }
+}
 
 /* a title bar that holds a real heading plus its figure */
 .tonight .win-title h3 {
@@ -9,7 +19,7 @@
   letter-spacing: inherit;
 }
 
-/* verdict actions: the lit link and, with no save, the loader button */
+/* the verdict's one action, with the arrow that says it goes somewhere */
 .tonight .tonight-go {
   display: inline-flex;
   align-items: center;
@@ -19,15 +29,30 @@
   padding: 6px 16px;
 }
 
-.tonight .verdict-actions .fine {
-  flex: 1 1 28ch;
-}
-
-/* ---------- Your night: one link per row ---------- */
+/* ---------- Your night: icon, name + one fine line, then a figure or a step, then the arrow; all centred ---------- */
 .tonight-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto 16px;
+  grid-template-rows: auto auto;
+  align-content: center;
+  gap: 0 var(--s-3);
   min-height: 60px;
   padding: var(--s-2) var(--s-3) var(--s-2) var(--s-4);
-  outline-offset: -2px; /* the window clips anything outside it */
+}
+
+.tonight-row > .icon-plate,
+.tonight-row > .tonight-end,
+.tonight-row > .row-go {
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+.tonight-row > .tonight-end {
+  grid-column: 3;
+}
+
+.tonight-row > .row-go {
+  grid-column: 4;
 }
 
 /* a warning row carries a faint wash of its tone, so the row the verdict is about is found at a glance */
@@ -39,33 +64,9 @@
   background: color-mix(in srgb, var(--tone) 13%, var(--surface-2));
 }
 
-.rows > :last-child > .tonight-row {
-  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-}
-
-/* the tool's own icon (the same one as in the side panel), on a small plate that takes the row's tone */
-.tonight-icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--tone, var(--muted)) 14%, var(--surface-2));
-  color: var(--tone, var(--muted));
-  transition: background-color var(--dur-fast) ease-out;
-}
-
-.tonight-row:hover .tonight-icon {
-  background: color-mix(in srgb, var(--tone, var(--muted)) 24%, var(--surface-2));
-}
-
-.tonight-row .row-main {
-  display: grid;
-  gap: 1px;
-}
-
 .tonight-name {
+  grid-area: 1 / 2;
+  align-self: end;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -75,69 +76,150 @@
 }
 
 .tonight-facts {
-  display: grid;
+  grid-area: 2 / 2;
+  align-self: start;
   overflow-wrap: anywhere;
 }
 
-/* names inside the fine print step up to the text colour; a generator answer takes its own tone */
+/* names inside the fine print step up to the text colour */
 .tonight-facts b {
-  color: var(--tone, var(--text));
-  font-weight: 600;
-}
-
-.tonight-facts b:not([class]) {
   color: var(--text);
-}
-
-.tonight-row .row-end {
-  display: grid;
-  justify-items: end;
-}
-
-.tonight-fig {
-  display: block;
-  color: var(--tone, var(--text));
-  font: 700 var(--text-xl) / 1.1 var(--font);
-}
-
-/* no figure yet: the row shows its next step instead */
-.tonight-step {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--link);
   font-weight: 600;
+}
+
+.tonight-end.fig > b .icon {
+  vertical-align: -3px;
+}
+
+/* no figure yet: the row shows its next step instead, quiet until pointed at, so the verdict's button stays the one lit thing */
+.tonight-step {
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: color var(--dur-fast) ease-out;
+}
+
+.tonight a.row:is(:hover, :focus-visible) .tonight-step {
+  color: var(--link);
+}
+
+/* ---------- What runs short: swatch, name, meter, fed of need, Energy's nights. One line a row from tablet up, where the
+   list is one grid and each row a subgrid, so the figure and nights columns line up down the list whatever their width. ---------- */
+.tonight-short-row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px var(--s-3);
+  min-height: 44px;
+  padding: 6px var(--s-3) 6px var(--s-4);
+  transition: background-color var(--dur-fast) ease-out;
+}
+
+.tonight-short-row:hover {
+  background: var(--surface-2);
+}
+
+.tonight-short-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.tonight-arrow {
-  flex: none;
+.tonight-short-kj {
   color: var(--muted);
-  transition: transform var(--dur) var(--ease), color var(--dur-fast) ease-out;
+  font-size: var(--text-sm);
+  text-align: right;
+  white-space: nowrap;
 }
 
-/* the arrow leans toward where the row goes */
-.tonight-row:hover .tonight-arrow,
-.tonight-row:focus-visible .tonight-arrow {
+.tonight-short-kj b {
+  color: var(--warn);
+  font-size: var(--text-md);
+}
+
+/* Energy's count for the same machine: when it runs dry, or a muted dash with the reason in its title */
+.tonight-short-dry {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tonight-short-dry b {
   color: var(--text);
-  transform: translateX(3px);
+}
+
+/* soon is orange, tonight red (the small-text red that holds 4.5:1), the way Energy marks them */
+.tonight-short-dry.tone-warn,
+.tonight-short-dry.tone-warn b {
+  color: var(--warn);
+}
+
+.tonight-short-dry.tone-danger,
+.tonight-short-dry.tone-danger b {
+  color: var(--danger-text);
+}
+
+.tonight-short-dry.is-none {
+  cursor: help;
+}
+
+/* the key to the nights column, under the list */
+.tonight-short-foot {
+  max-width: none;
+  margin: 0;
+  padding: var(--s-2) var(--s-4);
+  border-top: 1px solid var(--border);
+}
+
+@media (min-width: 641px) {
+  .tonight-short .rows {
+    display: grid;
+    /* the first and last tracks are the row's side padding: a subgrid's own padding would eat into its fixed edge tracks */
+    grid-template-columns: 4px 10px minmax(10.5rem, 2fr) minmax(32px, 1fr) auto auto 0;
+    column-gap: var(--s-3);
+  }
+
+  .tonight-short .rows > li {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    padding-inline: 0;
+  }
+
+  .tonight-short-row > .swatch { grid-column: 2; }
+  .tonight-short-row > .tonight-short-name { grid-column: 3; }
+  .tonight-short-row > .meter { grid-column: 4; }
+  .tonight-short-row > .tonight-short-kj { grid-column: 5; }
+  .tonight-short-row > .tonight-short-dry { grid-column: 6; }
+
+  .tonight-short .rows > li > .row {
+    grid-column: 1 / -1;
+  }
+
+  .tonight-short-dry {
+    min-width: 7.5em;
+  }
+}
+
+.tonight-more {
+  padding-left: var(--s-4);
+  color: var(--link);
+  font-weight: 600;
 }
 
 /* ---------- Machine Bay picture ----------
    Drawn like the Bay's own grid: dark floor, cell lines, one block per part in its hue. Fill says which part it is;
    the green edge says a PowerBloc charges it (the Bay's rule). The board is a CSS grid of the bay's cells, so it
    scales with the column it sits in. */
-.tonight-bay-link {
-  display: block;
-  color: inherit;
-  text-decoration: none;
-  outline-offset: -2px;
-}
-
 .tonight-floor {
   display: block;
   padding: var(--s-3);
+  border-bottom: 1px solid var(--border);
   background: var(--floor);
+  color: inherit;
+  text-decoration: none;
 }
 
 .tonight-board {
@@ -146,7 +228,7 @@
   grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
   aspect-ratio: var(--cols) / var(--rows);
   /* --tonight-max caps the height; the width follows from the bay's proportions */
-  width: min(100%, calc(var(--tonight-max, 440px) * var(--cols) / var(--rows)));
+  width: min(100%, calc(var(--tonight-max, 560px) * var(--cols) / var(--rows)));
   margin: 0 auto;
   background-image: linear-gradient(to right, var(--gridline) 1px, transparent 1px), linear-gradient(to bottom, var(--gridline) 1px, transparent 1px);
   background-size: calc(100% / var(--cols)) 100%, 100% calc(100% / var(--rows));
@@ -155,9 +237,8 @@
   transition: box-shadow var(--dur-fast) ease-out;
 }
 
-/* the picture is a link: its frame lights when pointed at */
-.tonight-bay-link:hover .tonight-board,
-.tonight-bay-link:focus-visible .tonight-board {
+/* the picture is a pointer shortcut to the bay: its frame lights when pointed at */
+a.tonight-floor:hover .tonight-board {
   box-shadow: 0 0 0 1px var(--control);
 }
 
@@ -171,6 +252,7 @@
   border-radius: 3px;
   background: var(--part, #4a5560);
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.3), inset 0 2px 0 rgb(255 255 255 / 0.25);
+  transition: opacity var(--dur-fast) ease-out;
 }
 
 /* charged by a PowerBloc: the Bay's green edge, over a dark hairline so it holds on bright parts */
@@ -178,13 +260,13 @@
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.3), inset 0 2px 0 rgb(255 255 255 / 0.25), 0 0 0 2px var(--ok);
 }
 
-/* pointing at a machine in the list under the picture finds it here: it keeps its colour, the rest step back */
-.tonight-part {
-  transition: opacity var(--dur-fast) ease-out;
+/* pointing at a machine in "What runs short" finds it here: it keeps its colour, the rest step back */
+.tonight-board.has-hint .tonight-part:not(.is-hint) {
+  opacity: 0.25;
 }
 
-.tonight-board.has-hint .tonight-part:not(.is-hint) {
-  opacity: 0.3;
+.tonight-board.has-hint .tonight-part.is-hint {
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.3), inset 0 2px 0 rgb(255 255 255 / 0.25), 0 0 0 2px var(--text);
 }
 
 /* parts that never take a charge step back, so the PowerBlocs and what they feed read first */
@@ -230,118 +312,63 @@
   }
 }
 
-.tonight-bay-cap {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s-3);
-  min-height: 44px;
-  box-sizing: border-box;
-  padding: var(--s-2) var(--s-3);
-  border-bottom: 1px solid var(--border);
-  transition: background-color var(--dur-fast) ease-out;
+/* no bay yet: the empty floor, with what fills it written across the middle */
+.tonight-floor.is-empty {
+  position: relative;
+  border-bottom: 0;
 }
 
-.tonight-bay-link:hover .tonight-bay-cap {
-  background: var(--surface-2);
+.tonight-ghost {
+  position: absolute;
+  inset: var(--s-3);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--s-1);
+  padding: var(--s-4);
+  text-align: center;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--floor) 92%, transparent), transparent);
 }
 
-.tonight-bay-name {
-  min-width: 0;
-  overflow-wrap: anywhere;
+.tonight-ghost p {
+  margin: 0;
   font-weight: 600;
 }
 
-.tonight-bay-cap .icon {
-  transition: transform var(--dur) var(--ease);
+
+/* one link row under the picture: where it goes, and the key to the picture's edges */
+.tonight-open {
+  min-height: 56px;
+  padding-left: var(--s-4);
 }
 
-.tonight-bay-link:hover .tonight-bay-cap .icon,
-.tonight-bay-link:focus-visible .tonight-bay-cap .icon {
-  transform: translateX(3px);
-}
-
-.tonight-bay-info {
-  display: grid;
-  gap: var(--s-2);
-  padding: 10px var(--s-3) var(--s-3);
-}
-
-.tonight-bay-info p {
-  margin: 0;
-}
-
-.tonight-bay-info .sticker {
-  margin-right: 4px;
-  vertical-align: 1px;
-}
-
-/* machines that get less than they draw: name, then "2 of 6 kJ" on one aligned column */
-.tonight-hungry {
+.tonight-open .row-main {
   display: grid;
   gap: 2px;
-  margin: var(--s-1) 0 0;
-  padding: 0;
-  list-style: none;
 }
 
-.tonight-hungry li {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--s-3);
-  margin: 0 -6px;
-  padding: 1px 6px;
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-  transition: background-color var(--dur-fast) ease-out;
+.tonight-open-name {
+  font-weight: 600;
 }
 
-.tonight-hungry li[data-part]:hover {
-  background: var(--surface-2);
-}
-
-.tonight-hungry li > :first-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tonight-hungry li > :last-child {
-  flex: none;
-  color: var(--muted);
-}
-
-.tonight-hungry b {
-  color: var(--warn);
-}
-
-/* what the edges in the picture mean, with the counts */
 .tonight-key {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px var(--s-3);
-  margin: 0;
-  padding: var(--s-2) 0 0;
-  border-top: 1px solid var(--border);
-  list-style: none;
+  gap: 0 var(--s-3);
 }
 
-.tonight-key li {
+.tonight-key > span {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 
-.tonight-key-lit,
-.tonight-key-unlit,
-.tonight-key-never {
+.tonight-key i {
   flex: none;
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
   border-radius: 2px;
-  background: var(--control);
+  background: var(--part, var(--control));
 }
 
 .tonight-key-lit {
@@ -352,61 +379,117 @@
   opacity: 0.45;
 }
 
+@media (min-width: 960px) {
+  /* columns end level in every state: the left column sets the height and the bay picture fills what it gives,
+     down to a floor that keeps the picture readable */
+  .tonight > .split {
+    align-items: stretch;
+  }
+
+  .tonight > .split > .stack {
+    align-content: start;
+  }
+
+  .tonight .split-aside {
+    position: static;
+    display: grid;
+  }
+
+  .tonight-bay,
+  .tonight-bay > .win-body {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .tonight-bay > .win-body {
+    flex: 1;
+  }
+
+  .tonight-floor {
+    flex: 1 1 0;
+    display: grid;
+    place-content: center;
+    min-height: 260px;
+    container-type: size;
+  }
+
+  .tonight-board {
+    width: min(100cqw, 100cqh * var(--cols) / var(--rows));
+  }
+}
+
 @media (max-width: 959px) {
   /* one column: the picture stays a glance, not a second page */
   .tonight-board {
-    --tonight-max: 320px;
+    --tonight-max: 340px;
   }
 }
 
 @media (max-width: 640px) {
-  .tonight-row {
+  .tonight-row,
+  .tonight-short-row,
+  .tonight-open,
+  .tonight-more {
     padding-left: var(--s-3);
   }
 
   .tonight-board {
-    --tonight-max: 280px;
+    --tonight-max: 300px;
   }
 
-  /* name and answer share the first line; the facts run full width under them, so they wrap once at most */
+  /* the end item and the arrow sit on the name's line, so they read as one line; the fine line runs full width under them */
   .tonight-row {
-    display: grid;
-    grid-template-columns: 36px minmax(0, 1fr) auto 16px;
-    gap: 2px var(--s-3);
-    align-content: center;
+    column-gap: 10px;
   }
 
-  .tonight-row .row-main {
-    display: contents;
+  .tonight-row > .tonight-end {
+    grid-row: 1;
+    align-self: end;
   }
 
-  .tonight-icon,
-  .tonight-arrow {
-    grid-row: 1 / span 2;
+  .tonight-row > .row-go {
+    grid-row: 1;
     align-self: center;
   }
 
-  .tonight-name {
-    grid-area: 1 / 2;
-    align-self: end;
-  }
-
-  .tonight-row .row-end {
-    grid-area: 1 / 3;
-    display: flex;
-    align-items: baseline;
-    align-self: end;
-    gap: 5px;
-    margin: 0;
-  }
-
-  .tonight-fig {
+  .tonight-row .fig > b {
     font-size: var(--text-lg);
   }
 
   .tonight-facts {
-    grid-area: 2 / 2 / auto / span 2;
-    align-self: start;
+    grid-column: 2 / span 2;
+  }
+
+  /* name and figure on the first line; the bar and Energy's nights under them */
+  .tonight-short-row > .swatch {
+    grid-row: 1;
+  }
+
+  .tonight-short-row > .meter {
+    grid-area: 2 / 2;
+  }
+
+  .tonight-short-row > .tonight-short-dry {
+    grid-area: 2 / 3;
+  }
+
+  /* the end column fits Energy's longest words, so every bar under a name ends at the same place */
+  .tonight-short-row {
+    grid-template-columns: 10px minmax(0, 1fr) minmax(6.5em, auto);
+  }
+
+  /* a long name takes two lines rather than lose its end */
+  .tonight-short-name {
+    white-space: normal;
+  }
+
+  /* no bay yet: a short floor, so the placeholder stays a glance */
+  .tonight-floor.is-empty .tonight-board {
+    --tonight-max: 180px;
+  }
+
+  .tonight-short-foot {
+    padding-inline: var(--s-3);
   }
 }
 
@@ -417,16 +500,15 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .tonight-arrow,
-  .tonight-bay-cap .icon {
-    transition: none;
-  }
 
-  .tonight-row:hover .tonight-arrow,
-  .tonight-row:focus-visible .tonight-arrow,
-  .tonight-bay-link:hover .tonight-bay-cap .icon,
-  .tonight-bay-link:focus-visible .tonight-bay-cap .icon {
-    transform: none;
+/* phones: the short list's title bar keeps one line; "to machines" stays for screen readers (the rows say it) */
+@media (max-width: 640px) {
+  .tonight-to {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }

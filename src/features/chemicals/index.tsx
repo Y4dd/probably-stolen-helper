@@ -3,8 +3,10 @@ import { useLocalStorage } from '../../lib/useLocalStorage'
 import { inventoryAmounts, isEntry, listText, migrateList, runsFor, shoppingList, type ListEntry, type ShopRow } from './calc'
 import { SEED_RECIPES, type Recipe } from './recipes'
 import Extraction, { MakeSteps } from './Extraction'
-import { CHAINS, chainBuys, rowChain, type ChainBuy } from './chain'
+import { SourceLinks } from '../../lib/sources'
+import { CHAINS, chainBuys, chainFor, rowChain, type ChainBuy } from './chain'
 import { Icon } from '../../lib/Icon'
+import { jumpTo } from '../../lib/jump'
 import './chemicals.css'
 
 // Read-only peek at a key: useLocalStorage would write it back.
@@ -15,10 +17,6 @@ function readKey(key: string): unknown {
   } catch {
     return undefined
   }
-}
-
-const host = (url: string) => {
-  try { return new URL(url, location.href).hostname } catch { return url }
 }
 
 // One fixed colour per starter recipe, spread round the hue wheel (green and teal are left out: they mean
@@ -42,7 +40,6 @@ const blank = (): Recipe => ({
 })
 
 const swatch = (color: string) => <i className="swatch" style={{ '--swatch': color } as CSSProperties} aria-hidden="true" />
-const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** A figure that tints for a moment when its value changes, so the eye finds what a tap just altered. */
 function Amount({ value, children }: { value: string | number; children: ReactNode }) {
@@ -154,14 +151,18 @@ export default function Chemicals() {
   // arrival fades are for rows the player just added, not for the whole list when the tab opens
   const [live, setLive] = useState(false)
   useEffect(() => setLive(true), [])
-  const scrollTo = (el: Element | null | undefined) =>
-    el?.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' })
   const stepsId = (name: string) => `${ids}-steps-${name.replace(/\W+/g, '-')}`
   function toCalculator() {
     const calc = document.getElementById(`${ids}-calc`)
-    calc?.querySelector('input')?.focus({ preventScroll: true })
-    scrollTo(calc)
+    jumpTo(calc, calc?.querySelector('input'))
   }
+  // A recipe row swaps its Add button for a stepper and back: focus follows to whichever is there after the render.
+  const focusNext = useRef<string | null>(null)
+  useEffect(() => {
+    if (!focusNext.current) return
+    document.getElementById(focusNext.current)?.focus()
+    focusNext.current = null
+  })
 
   const buy = rows.filter((r) => r.short > 0 && !rowChain(r))
   const make = rows.filter((r) => r.short > 0 && rowChain(r))
@@ -202,7 +203,7 @@ export default function Chemicals() {
         {link.dots}
         <span className="chem-item-name">{b.name}</span>
         <span className="fine chem-item-note">
-          For {b.forName}.{b.unit === 'ml' ? '' : ' Enough to blend into this much mush; guides give no cap count.'}
+          For {b.forName}{b.unit === 'ml' ? '.' : ', as mush: no guide gives a cap count.'}
         </span>
         <span className="chem-amt is-wide tone-warn"><Amount value={span}>{span}</Amount> {b.unit === 'ml' ? 'ml' : 'ml mush'}</span>
       </li>
@@ -253,42 +254,71 @@ export default function Chemicals() {
                     const runs = on ? runsFor(on.count, r.outputPerRun) : 0
                     const made = runs * r.outputPerRun
                     const moreId = `${ids}-more-${r.id}`
-                    const drop = () => {
-                      change(list.filter((x) => x.recipeId !== r.id))
-                      document.getElementById(moreId)?.focus() // the minus button is about to go
+                    const addId = `${ids}-add-${r.id}`
+                    const ingredients = r.ingredients.map((i) => `${i.amount} ${i.unit} ${i.name}`).join(', ')
+                    // the save matters here: how many of this product Inventory holds (the same read as "Already have")
+                    const have = inventory[r.name.trim().toLowerCase()]
+                    // a recipe whose extract you cook from mush opens the alcohol calculator
+                    const cooks = r.ingredients.some((i) => chainFor(i.name) === CHAINS['dream cap extract'])
+                    const hover = {
+                      onPointerEnter: () => setHot(r.id), onPointerLeave: () => setHot(null),
+                      onFocus: (e: React.FocusEvent) => { if (e.target.matches(':focus-visible')) setHot(r.id) },
+                      onBlur: () => setHot(null),
                     }
-                    return (
-                      // the whole row adds one for a pointer; the plus button is the keyboard path
-                      <li key={r.id} className={`row chem-recipe${on ? ' is-on' : ''}`}
-                        onPointerEnter={() => setHot(r.id)} onPointerLeave={() => setHot(null)}
-                        onFocus={(e) => { if (e.target.matches(':focus-visible')) setHot(r.id) }} onBlur={() => setHot(null)}
-                        onClick={(e) => { if (!(e.target as Element).closest('button, input')) addRecipe(r.id) }}>
+                    const what = (
+                      <>
                         {swatch(recipeColor(r.id))}
                         <span className="row-main">
                           <span className="chem-recipe-name">
-                            {name}
+                            <span>{name}</span>
                             {r.unverified && <span className="sticker tone-unverified" title="Check the numbers in game">unverified</span>}
                           </span>
                           <span className="fine">
-                            {r.ingredients.map((i) => `${i.amount} ${i.unit} ${i.name}`).join(', ')}
-                            {runs > 0 && made !== on!.count && <b className="chem-runs"> {runs} run{runs === 1 ? '' : 's'}, makes {made}</b>}
+                            {ingredients}
+                            {/* the dot ends the line before it, so a wrap never starts a line with it */}
+                            {have !== undefined && <> · <span className="chem-have">you have {have.toLocaleString()}</span></>}
+                            {runs > 0 && made !== on!.count && <> · <b className="chem-runs">{runs} run{runs === 1 ? '' : 's'}, makes {made}</b></>}
                           </span>
                         </span>
-                        {/* one wrapper either way, so the plus keeps its place and its focus when the count arrives */}
-                        <span className={on ? 'stepper is-boxed' : 'stepper'} role={on ? 'group' : undefined}
-                          aria-label={on ? `${name}, how many` : undefined}>
-                          {on && (
-                            <button type="button" className="icon quiet" onClick={() => (n <= 1 ? drop() : setCount(r.id, n - 1))}
-                              aria-label={n <= 1 ? `Remove ${name}` : `One less ${name}`}><Icon name="minus" size={16} /></button>
-                          )}
-                          {on && (
-                            <input type="number" min="0" step="1" inputMode="numeric" aria-label={`How many ${name}`}
-                              value={Number.isFinite(on.count) ? on.count : ''}
-                              onChange={(e) => setCount(r.id, e.target.valueAsNumber)} />
-                          )}
+                      </>
+                    )
+                    const calcLink = cooks && (
+                      <button type="button" className="link chem-calc-link" onClick={toCalculator}>Work out the alcohol</button>
+                    )
+                    const rowClass = `row chem-recipe${on ? ' is-on' : ''}${cooks ? ' has-link' : ''}`
+                    // Not on the list: the whole row is the Add button. On it: a stepper, and a tap on the rest adds one more.
+                    // The calculator link is the row's sibling, since a button can't hold a button.
+                    return on ? (
+                      <li key={r.id} className="chem-recipe-li">
+                      <div className={rowClass} {...hover}
+                        onClick={(e) => { if (!(e.target as Element).closest('button, input')) addRecipe(r.id) }}>
+                        {what}
+                        <span className="stepper is-boxed" role="group" aria-label={`${name}, how many`}>
+                          <button type="button" className="icon quiet"
+                            onClick={() => {
+                              if (n > 1) return setCount(r.id, n - 1)
+                              focusNext.current = addId // the stepper is about to go: focus lands on the row's Add button
+                              change(list.filter((x) => x.recipeId !== r.id))
+                            }}
+                            aria-label={n <= 1 ? `Remove ${name}` : `One less ${name}`}><Icon name="minus" size={16} /></button>
+                          <input type="number" min="0" step="1" inputMode="numeric" aria-label={`How many ${name}`}
+                            value={Number.isFinite(on.count) ? on.count : ''}
+                            onChange={(e) => setCount(r.id, e.target.valueAsNumber)} />
                           <button type="button" id={moreId} className="icon quiet" onClick={() => addRecipe(r.id)}
-                            aria-label={on ? `One more ${name}` : `Add ${name}${r.unverified ? ', unverified' : ''}`}><Icon name="plus" size={16} /></button>
+                            aria-label={`One more ${name}`}><Icon name="plus" size={16} /></button>
                         </span>
+                      </div>
+                      {calcLink}
+                      </li>
+                    ) : (
+                      <li key={r.id} className="chem-recipe-li">
+                        <button type="button" id={addId} className={rowClass} {...hover}
+                          aria-label={`Add ${name}${r.unverified ? ', unverified' : ''}: ${ingredients}${have !== undefined ? `, you have ${have}` : ''}`}
+                          onClick={() => { focusNext.current = moreId; addRecipe(r.id) }}>
+                          {what}
+                          <span className="row-add" aria-hidden="true"><Icon name="plus" size={16} /></span>
+                        </button>
+                        {calcLink}
                       </li>
                     )
                   })}
@@ -299,9 +329,6 @@ export default function Chemicals() {
                   <p className="muted">Add one under Edit recipes below.</p>
                 </div>
               )}
-              <p className="fine chem-pick-foot">
-                <button type="button" className="link" onClick={toCalculator}>Already have mush? Work out the alcohol</button>
-              </p>
             </div>
           </section>
         </aside>
@@ -314,13 +341,12 @@ export default function Chemicals() {
             </div>
             {rows.length === 0 ? (
               <div className="win-body">
-                <div className="empty is-dashed">
-                  <p>Nothing on the list yet</p>
-                  <p className="muted">Add a recipe and this fills in with amounts.</p>
-                  <ul className="chem-legend" aria-hidden="true">
+                <div className="empty chem-empty">
+                  <p>Pick a recipe<span className="when-split"> on the left</span><span className="when-stacked"> above</span></p>
+                  <ul className="chem-legend">
                     <li><span className="sticker tone-warn">To buy</span><span className="fine">What the shops sell</span></li>
-                    <li><span className="sticker tone-info">To make</span><span className="fine">Extracts you cook yourself, with steps</span></li>
-                    <li><span className="sticker tone-ok">Already have</span><span className="fine">From your Inventory, or type it</span></li>
+                    <li><span className="sticker tone-info">To make</span><span className="fine">Extracts you cook, with steps</span></li>
+                    <li><span className="sticker tone-ok">Already have</span><span className="fine">{Object.keys(inventory).length > 0 ? 'From your Inventory, or typed' : 'Typed by you (Inventory is empty)'}</span></li>
                   </ul>
                 </div>
               </div>
@@ -335,7 +361,7 @@ export default function Chemicals() {
                 {make.length > 0 && (
                   <>
                     {groupHead('info', 'To make', unmatched(make),
-                      <button type="button" className="link" onClick={() => scrollTo(document.getElementById(stepsId(make[0].name)))}>
+                      <button type="button" className="link" onClick={() => jumpTo(document.getElementById(stepsId(make[0].name)))}>
                         See the steps
                       </button>)}
                     <ul className="rows">{make.map((r) => shopRow(r, 'info'))}</ul>
@@ -363,20 +389,20 @@ export default function Chemicals() {
               </div>
             )}
           </section>
-
-          {make.map((row) => (
-            <MakeSteps key={row.name} id={stepsId(row.name)} name={row.name} chain={rowChain(row)!} extractMl={row.short} color={ingredientColor(row.name)} />
-          ))}
-
-          {/* a steps window for the same extract already lists these sources */}
-          <Extraction id={`${ids}-calc`} sources={!make.some((r) => rowChain(r) === CHAINS['dream cap extract'])} />
+          {/* a steps window for the same extract already shows the heat and the sources */}
+          <Extraction id={`${ids}-calc`} steps={make.some((r) => rowChain(r) === CHAINS['dream cap extract'])} />
         </div>
       </div>
+
+      {/* cooking runs the full width under both columns: the steps left to right */}
+      {make.map((row) => (
+        <MakeSteps key={row.name} id={stepsId(row.name)} name={row.name} chain={rowChain(row)!} extractMl={row.short} color={ingredientColor(row.name)} />
+      ))}
 
       {list.length > 0 && !shopInView && (
         <div className="action-bar">
           <span className="chem-counts">{counts}</span>
-          <button type="button" onClick={() => scrollTo(shopRef.current)}>See list</button>
+          <button type="button" onClick={() => jumpTo(shopRef.current)}>See list</button>
         </div>
       )}
 
@@ -434,9 +460,7 @@ export default function Chemicals() {
                 <dd className="muted">
                   {r.notes}{r.notes && r.sources.length > 0 && ' '}
                   {r.sources.length === 0 && !r.notes && 'No source.'}
-                  {r.sources.map((s, i) => (
-                    <span key={s}>{i > 0 && ', '}<a href={s} target="_blank" rel="noreferrer">{host(s)}</a></span>
-                  ))}
+                  {r.sources.length > 0 && <SourceLinks urls={r.sources} />}
                 </dd>
               </div>
             ))}

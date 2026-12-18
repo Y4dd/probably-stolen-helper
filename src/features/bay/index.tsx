@@ -1,26 +1,25 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { useLocalStorage } from '../../lib/useLocalStorage'
+import { partNo } from '../../lib/partNo'
 import {
   canPlace, CATALOG, defaultStore, dims, firstFree, fromCatalog, isExample, MAX_SIZE, newUid, normalizeStore, PRESETS,
-  fedKj, scoreBay, shapeCells, STORE_KEY, type Bay, type BayItem, type BayStore, type CatalogItem, type PlaceProblem, type Rot,
+  scoreBay, shapeCells, STORE_KEY, type Bay, type BayItem, type BayStore, type CatalogItem, type PlaceProblem, type Rot,
 } from './model'
 import { EFFORT, NOTICEABLE_KJ, type Suggestion } from './solver'
 import { MY_ITEMS, paletteGroups, shortLabel } from './palette'
 import { results } from './results'
 import { links } from './links'
-import { partColor } from './parts'
+import { colorOfPart } from '../../lib/partColor'
 import { Icon } from '../../lib/Icon'
 import { openSaveLoader } from '../../lib/save/open'
+import { bayPower, powerSplit } from '../../lib/bayPower'
 import './bay.css'
 
 type Drag = { item: BayItem; fromGrid: boolean; ox: number; oy: number; sx: number; sy: number; px: number; py: number; moved: boolean; at?: { inside: boolean; x: number; y: number } }
 type Proposal = { items: BayItem[]; kj: number; from: number; value: number; fromValue: number; text?: string }
 
-// Parts read from a save keep the save's own ids ("powerblock"), so match them to the catalog by name:
-// one part, one colour in the parts list, on the bay and in the results.
-// shortcut: view-only, so Tonight and Energy still colour by raw id; move this into parts.ts partColor to fix it everywhere.
+// Parts read from a save keep the save's own ids ("powerblock"), so the parts list counts them by catalog name.
 const catalogIdOf = (it: Pick<BayItem, 'catalogId' | 'name'>) => CATALOG.find((c) => c.name === it.name)?.catalogId ?? it.catalogId
-const colorOf = (it: Pick<BayItem, 'catalogId' | 'name'>) => partColor(catalogIdOf(it))
 const turn = (it: BayItem): BayItem => ({ ...it, rot: ((it.rot + 1) % 4) as Rot })
 const why = (p: PlaceProblem) => (p.reason === 'out' ? "That doesn't fit inside the bay." : `That spot overlaps ${p.with.name}.`)
 // wave 1 had a "count spare cylinders" toggle; carry it into the first layout
@@ -50,6 +49,7 @@ export default function BayEditor() {
   const [kept, setKept] = useLocalStorage('bay:exampleKept', false)
   const [query, setQuery] = useState('')
   const [hover, setHover] = useState<string | null>(null)
+  const [pointed, setPointed] = useState<string | null>(null) // a part under the mouse on the bay: lights its contacts and its row
   const [progress, setProgress] = useState<{ it: number; total: number; kj: number } | null>(null)
   const [proposal, setProposal] = useState<Proposal | null>(null)
   const [peek, setPeek] = useState(false) // during a proposal: look at your own layout again before deciding
@@ -67,6 +67,15 @@ export default function BayEditor() {
   const sel = bay.items.find((i) => i.uid === selected)
 
   useEffect(() => () => worker.current?.terminate(), [])
+  // the grid sizes its own cells in CSS; read the result, so a tile knows whether its label fits
+  const [cellPx, setCellPx] = useState(40)
+  useEffect(() => {
+    const el = gridRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setCellPx(el.clientWidth / bay.w))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [bay.w])
   // move keyboard focus to a just-placed item once it is rendered
   useEffect(() => {
     if (!focusNext.current) return
@@ -74,11 +83,16 @@ export default function BayEditor() {
     focusNext.current = null
   })
 
+  const undoLink = useRef<HTMLButtonElement>(null)
+  const saidBySave = useRef('') // the status a change wrote, so its line offers Undo (an error's line does not)
   const save = (next: Bay, msg = '') => {
     setUndo(store)
     setRaw({ ...store, bays: store.bays.map((b, i) => (i === store.active ? next : b)) })
     setHint(msg)
+    saidBySave.current = msg
   }
+  // "Removed X. Undo": the way back takes focus, since the thing that had it is gone
+  useEffect(() => { if (document.activeElement === document.body || !document.activeElement) undoLink.current?.focus({ preventScroll: true }) }, [hint, undo])
   const focusItem = (uid: string) => {
     setSelected(uid)
     focusNext.current = uid
@@ -196,8 +210,8 @@ export default function BayEditor() {
     save(next)
   }
   const sizeInput = (dim: 'w' | 'h') => (
-    <label>
-      {dim === 'w' ? 'Width' : 'Height'}{' '}
+    <label className="bay-dim-input">
+      <span className="visually-hidden">{dim === 'w' ? 'Width' : 'Height'}</span>
       <input
         key={`${dim}${bay[dim]}`} type="number" min={1} max={MAX_SIZE} defaultValue={bay[dim]} disabled={locked}
         onBlur={(e) => {
@@ -237,7 +251,7 @@ export default function BayEditor() {
       const m = e.data
       if (!best.current || m.value > best.current.value) best.current = { items: m.items, kj: m.kj, from: kj, value: m.value, fromValue: value }
       if (m.type === 'progress') return setProgress({ it: m.it, total, kj: m.kj })
-      finish(`Your layout is already the best one found (${kj} kJ per night). Run it again to try another search.`)
+      finish(`Your layout is already the best one found (${kj} kJ a night). Run it again to try another search.`)
     }
     w.onerror = () => { stop(); setHint('Auto-arrange failed to run in this browser.') }
     w.postMessage({ bay, seed: Math.floor(Math.random() * 2 ** 31), iterations: total })
@@ -255,16 +269,20 @@ export default function BayEditor() {
   }
   const showIdea = (s: Suggestion) => {
     const gains = [s.gainKj > 0 && `${s.gainKj} kJ more`, s.gainFed > 0 && `${s.gainFed} kJ more to machines`].filter(Boolean).join(' and ')
-    setProposal({ items: s.items, kj: s.kj, from: kj, value: 0, fromValue: 0, text: `${s.text}: ${s.kj} kJ per night, ${gains} than the best arrangement of what you have now.` })
+    setHint('')
+    setProposal({ items: s.items, kj: s.kj, from: kj, value: 0, fromValue: 0, text: `${s.text}: ${s.kj} kJ a night, ${gains} than the best arrangement of what you have now.` })
   }
-  const fedNow = fedKj(bay.items)
+  const proposalSay = !proposal ? '' : proposal.text ?? (() => {
+    const d = proposal.kj - proposal.from, g = bayPower(proposal.items).fed - bayPower(bay.items).fed
+    return `A layout with ${proposal.kj} kJ a night${d > 0 ? `, ${d} more than yours` : d < 0 ? `, ${-d} less than yours` : ''}${g > 0 ? `, and machines get ${g} kJ more of the power they draw` : ''}.`
+  })()
 
   const viewing = !!proposal && !peek
   const shown = viewing ? proposal.items : bay.items
   const res = useMemo(() => results({ items: shown }), [shown])
   const shownCharged = new Map(res.charged.map((r) => [r.item.uid, r.blocs]))
   const shownLinks = useMemo(() => links(shown), [shown])
-  const lit = hover ?? (locked ? null : selected) // the part whose PowerBloc contacts light up
+  const lit = hover ?? pointed ?? (locked ? null : selected) // the part whose PowerBloc contacts light up
   const freeCells = bay.w * bay.h - shown.reduce((n, it) => n + shapeCells(it).length, 0)
   // what a selected part is doing: how many PowerBlocs feed it, or how many parts it feeds
   const selSays = (it: BayItem) => {
@@ -282,36 +300,63 @@ export default function BayEditor() {
       <li key={c.catalogId}>
         <button type="button" className="bay-chip" disabled={locked} onClick={() => addFromPalette(c)} onPointerDown={(e) => startDrag(e, shape, false)} title={`${c.name}, ${c.w} x ${c.h}${n ? `, ${n} in the bay` : ''}. Tap to add, or drag onto the bay.`}>
           <span className="bay-chip-box" aria-hidden="true">
-            <span className="bay-chip-shape" style={{ width: c.w * px, height: c.h * px, '--part': partColor(c.catalogId) } as CSSProperties}>
+            <span className="bay-chip-shape" style={{ width: c.w * px, height: c.h * px, '--part': colorOfPart(c) } as CSSProperties}>
               {shapeCells(shape).map(([x, y]) => <i key={`${x},${y}`} style={{ left: x * px, top: y * px, width: px - 1, height: px - 1 }} />)}
             </span>
           </span>
           <span className="bay-chip-name">{c.name}</span>
+          <span className="bay-chip-have">{n > 0 && <>have {n}<span className="visually-hidden"> in the bay</span></>}</span>
           <span className="bay-dim">{c.w} x {c.h}</span>
-          {n > 0 && <span className="bay-chip-n">{n}<span className="visually-hidden"> in the bay</span></span>}
         </button>
       </li>
     )
   }
   const pick = (uid: string) => { if (!locked) focusItem(uid) }
-  const pips = (n: number) => (
-    <span className="bay-pips" aria-hidden="true">{[0, 1, 2, 3].map((i) => <i key={i} className={i < n ? 'on' : ''} />)}</span>
-  )
+  // a battery that fills to kJ / need, so "+6 of 6" reads full and "+6 of 12" half; a part with no draw (a cell) is full
+  const battery = (kj: number, need?: number) => {
+    const fill = need ? Math.min(1, kj / need) : 1
+    return <span className={`bay-batt${fill < 1 ? ' is-short' : ''}${need ? '' : ' is-cell'}`} style={{ '--fill': fill } as CSSProperties} aria-hidden="true"><i /></span>
+  }
+  // A tile too small for a label and its +N badge (under 40 x 28px) shows the badge only; one with no badge keeps its
+  // label down to 24 x 20px. The name stays in its title and aria-label either way.
+  const labelFits = (it: BayItem) => {
+    const d = dims(it), w = d.w * cellPx, h = d.h * cellPx
+    return (shownCharged.get(it.uid) ?? 0) > 0 ? w >= 40 && h >= 28 : w >= 24 && h >= 20
+  }
+  // the label a tile shows: its full name when it fits, else initials ("PB"); a charged thin tile leaves room for its badge
+  const tileLabel = (it: BayItem) => {
+    const d = dims(it)
+    return shortLabel(it.name, (shownCharged.get(it.uid) ?? 0) > 0 && (d.w < 2 || d.h < 2) ? Math.max(1, d.w - 1) : d.w)
+  }
 
   // number repeated names in reading order, so "Energy Cell 2" in the list matches one tile
-  const dupNo = (it: BayItem) => {
-    const same = shown.filter((o) => o.name === it.name).sort((p, q) => p.y - q.y || p.x - q.x)
-    return same.length > 1 ? ` ${same.indexOf(it) + 1}` : ''
-  }
+  const dupNo = (it: BayItem) => partNo(shown, it)
+  // a long name wraps to a second line; its number stays on the last word
+  const nameCell = (it: BayItem) => (
+    <span className="row-main bay-res-name">{it.name}{dupNo(it) && <span className="bay-res-no">{dupNo(it)}</span>}</span>
+  )
 
   const example = isExample(bay) && !kept
 
   const viewKj = progress ? progress.kj : res.kj
-  const fed = fedKj(shown)
-  const short = fed.need - fed.fed
+  // the power story (DESIGN.md "Power words"): the total is text colour; the machines figure carries the state
+  const power = useMemo(() => bayPower(shown), [shown])
+  const { short } = power
+  const tone = !power.need ? '' : short > 0 ? 'tone-warn' : 'tone-ok'
+  const split = !power.kj ? '' : power.need ? powerSplit(power) : `${power.kj} kJ a night, all to cells and other parts`
+  // initials on the board, spelled out in the key ("PB PowerBloc"); only those a tile actually shows
+  const initials = (list: BayItem[]) => [...new Map(list.map((it) => [tileLabel(it), it.name] as const).filter(([s, n]) => s !== n).map(([s, n]) => [`${s} ${n}`, [s, n] as const])).values()]
+  const abbrevs = initials(shown.filter(labelFits))
+  // the room the key takes, from every tile's initials (not just the shown ones), so the board's size never feeds back into it
+  const allAbbrevs = initials(shown).length
+  const keyLines = allAbbrevs ? (allAbbrevs > 3 ? 3 : 2) : 1 // States, then the initials on the board
+  // machines (they draw power) worst fed first, then cells and parts with no known draw
+  const machines = res.charged.filter((r) => r.item.need).sort((a, b) => b.item.need! - b.kj - (a.item.need! - a.kj) || a.item.name.localeCompare(b.item.name))
+  const others = res.charged.filter((r) => !r.item.need)
+  const chargeable = res.charged.length + res.uncharged.length
   const applyProposal = () => {
     if (!proposal) return
-    save({ ...bay, items: proposal.items }, `Applied: ${proposal.kj} kJ per night.`)
+    save({ ...bay, items: proposal.items }, `Applied: ${proposal.kj} kJ a night.`)
     closeProposal()
   }
   // One lit button, three jobs in turn: Auto-arrange, Stop while it searches, Apply on a proposal.
@@ -321,7 +366,8 @@ export default function BayEditor() {
       ? { label: 'Apply', run: applyProposal, off: false }
       : { label: 'Auto-arrange', run: arrange, off: !canArrange }
   const primaryButton = (
-    <button type="button" className="primary" onClick={primary.run} disabled={primary.off} title={primary.off ? 'Add a PowerBloc and something to charge first' : undefined}>
+    // while the example banner asks for a save, "Load my save" is the lit button and Auto-arrange steps back
+    <button type="button" className={`primary${example && !locked ? ' unlit' : ''}`} onClick={primary.run} disabled={primary.off} title={primary.off ? 'Add a PowerBloc and something to charge first' : undefined}>
       {primary.label}
     </button>
   )
@@ -333,29 +379,38 @@ export default function BayEditor() {
   ]
 
   return (
-    <div className={`bay${example ? ' has-example' : ''}${viewKj ? '' : ' is-zero'}`}>
+    <div className={`bay${example ? ' has-example' : ''}${viewKj ? '' : ' is-zero'}`} style={{ '--bay-key-lines': keyLines } as CSSProperties}>
       <h2 className="visually-hidden">Machine Bay</h2>
 
-      {example && (
-        <div className="callout tone-info bay-example" role="group" aria-label="Example bay">
-          <p><span className="sticker tone-info">Example</span> This bay is an example, not yours.<span className="bay-example-more"> Load your save to bring yours in.</span></p>
-          <span className="bay-example-btns">
-            <button type="button" onClick={openSaveLoader}>Load my save</button>
-            <button type="button" disabled={locked} onClick={() => save({ ...bay, items: [] }, 'Emptied. Undo brings the example back.')}>Start empty</button>
-            <button type="button" className="quiet" onClick={() => setKept(true)}>Keep it</button>
-          </span>
-        </div>
-      )}
-
       <div className="bay-desk">
+        {/* above the board at every width, so the choice is the first thing a new player meets */}
+        {example && (
+          <div className="callout tone-info bay-example" role="group" aria-label="Example bay">
+            <p><span className="sticker tone-info">Example</span> This bay is an example, not yours.<span className="when-wide"> Load your save to bring yours in.</span></p>
+            <span className="bay-example-btns">
+              <button type="button" className="primary" onClick={openSaveLoader}>Load my save</button>
+              <button type="button" disabled={locked} onClick={() => save({ ...bay, items: [] }, 'Emptied. Undo brings the example back.')}>Start empty</button>
+              <button type="button" onClick={() => setKept(true)}>Keep it</button>
+            </span>
+          </div>
+        )}
+
         <section className="win bay-parts" aria-labelledby="bay-parts-title">
           <div className="win-title"><span id="bay-parts-title">Parts</span></div>
-          <label className="bay-find">
-            <span className="visually-hidden">Find a part</span>
-            <Icon name="search" size={16} />
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a part" />
-          </label>
-          <div className="bay-tray no-strike" role="group" aria-label="Parts: tap to add, or drag onto the bay">
+          <div className="bay-parts-head">
+            <label className="find is-block">
+              <Icon name="search" size={16} />
+              <input type="search" aria-label="Find a part" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a part" />
+              <button type="button" className="icon quiet" aria-label="Clear the find field" onClick={(e) => { setQuery(''); (e.currentTarget.previousElementSibling as HTMLInputElement | null)?.focus() }}>
+                <Icon name="close" size={16} />
+              </button>
+            </label>
+            <p className="fine">
+              <span className="bay-keys-touch">Tap a part to add it.</span>
+              <span className="bay-keys-fine">Click a part to add it, or drag it onto the bay.</span>
+            </p>
+          </div>
+          <div className="bay-tray scroll-row scroll-pane no-strike" role="group" aria-label="Parts: tap to add, or drag onto the bay">
             {trayGroups.map((g) => (
               <div key={g.name} className="bay-tray-group">
                 <h3 className="label bay-tray-label">{g.name}</h3>
@@ -366,7 +421,7 @@ export default function BayEditor() {
               <p className="fine bay-tray-none">
                 No part is called &quot;{query.trim()}&quot;.{' '}
                 <button
-                  type="button" className="bay-link"
+                  type="button" className="link"
                   onClick={() => {
                     setCustom({ ...custom, name: query.trim() })
                     setQuery('')
@@ -377,8 +432,8 @@ export default function BayEditor() {
               </p>
             )}
           </div>
-          <details className="bay-custom" ref={customFold}>
-            <summary><Icon name="chevron" size={16} /> Custom item</summary>
+          <details className="fold bay-custom" ref={customFold}>
+            <summary>Custom item</summary>
             <form
               onSubmit={(e) => {
                 e.preventDefault()
@@ -397,7 +452,7 @@ export default function BayEditor() {
                 <label className="field"><span>Height</span> <input type="number" min={1} max={MAX_SIZE} value={custom.h} onChange={(e) => setCustom({ ...custom, h: Number(e.target.value) })} /></label>
                 <label className="bay-check"><input type="checkbox" checked={custom.chargeable} onChange={(e) => setCustom({ ...custom, chargeable: e.target.checked })} /> Chargeable</label>
                 {/* a submit, so Enter adds it; styled as a plain button: the tool's one lit button is Auto-arrange */}
-                <button type="submit" className="bay-plain">Add to bay</button>
+                <button type="submit" className="unlit">Add to bay</button>
               </fieldset>
             </form>
           </details>
@@ -405,8 +460,9 @@ export default function BayEditor() {
 
         <section className="win bay-window" aria-label={bay.name}>
           <div className="win-title">
-            <span>{bay.name}</span>
-            <span className="win-meta" aria-live="polite"><b key={viewKj} className="bay-tick">{viewKj}</b> kJ<span className="bay-per"> {progress ? 'best so far' : viewing ? 'proposed' : 'per night'}</span></span>
+            <span className="bay-title">{bay.name}</span>
+            {/* the bay's total, in text colour: the state rides on the machines figure in the results */}
+            <span className="win-meta" aria-live="polite"><b key={viewKj} className="bay-tick">{viewKj}</b> kJ<span className="bay-per"> {progress ? 'best so far' : viewing ? 'proposed' : 'a night'}</span></span>
           </div>
 
           <div className={`toolbar bay-bar${progress ? ' is-busy' : proposal ? ' is-proposal' : ''}`}>
@@ -423,7 +479,7 @@ export default function BayEditor() {
               <>
                 <label className="bay-size" title="Bay size">
                   <span className="visually-hidden">Bay size</span>
-                  <span className="bay-size-face" aria-hidden="true"><span className="fine">Size</span> {bay.w} x {bay.h} <Icon name="chevron" size={16} /></span>
+                  <span className="bay-size-face" aria-hidden="true"><span className="fine when-wide">Size</span> {bay.w} x {bay.h} <Icon name="chevron" size={16} /></span>
                   <select
                     value={customSize ? 'custom' : presetIdx}
                     onChange={(e) => {
@@ -437,7 +493,7 @@ export default function BayEditor() {
                     <option value="custom">Custom size</option>
                   </select>
                 </label>
-                {customSize && <>{sizeInput('w')}{sizeInput('h')}</>}
+                {customSize && <span className="bay-dims">{sizeInput('w')}<span aria-hidden="true">x</span>{sizeInput('h')}</span>}
                 {store.bays.length > 1 && (
                   <label>
                     Show{' '}
@@ -455,8 +511,9 @@ export default function BayEditor() {
               {proposal ? (
                 <button type="button" onClick={closeProposal}>Keep mine</button>
               ) : progress ? null : (
-                <label className="bay-longer bay-check" title="About three times as long, for a better chance at the best layout">
-                  <input type="checkbox" checked={effort === 'thorough'} onChange={(e) => setEffort(e.target.checked ? 'thorough' : 'normal')} /> Search longer
+                <label className="bay-longer bay-check" title="Try harder: searches about three times as long, for a better chance at the best layout">
+                  <input type="checkbox" aria-label="Try harder (slower)" checked={effort === 'thorough'} onChange={(e) => setEffort(e.target.checked ? 'thorough' : 'normal')} />
+                  <span aria-hidden="true"><span className="when-wide">Try harder (slower)</span><span className="when-narrow">Try harder</span></span>
                 </label>
               )}
               {primaryButton}
@@ -480,14 +537,16 @@ export default function BayEditor() {
                   <button
                     key={it.uid} type="button" data-uid={it.uid} aria-label={label} title={label} disabled={locked} tabIndex={locked ? -1 : 0}
                     className={`bay-item bay-k-${it.kind}${n ? ' bay-charged' : ''}${hover === it.uid ? ' bay-hint' : ''}${d.w < 2 || d.h < 2 ? ' bay-small' : ''}${it.cells ? ' bay-masked' : ''}${drag?.item.uid === it.uid ? ' bay-dragging' : ''}${drag?.moved && drag.item.uid === it.uid ? ' bay-lifted' : ''}${selected === it.uid && !locked ? ' bay-selected' : ''}`}
-                    style={{ '--part': colorOf(it), left: `calc(${it.x} * var(--bay-cell))`, top: `calc(${it.y} * var(--bay-cell))`, width: `calc(${d.w} * var(--bay-cell))`, height: `calc(${d.h} * var(--bay-cell))` } as CSSProperties}
-                    onFocus={() => setSelected(it.uid)}
+                    style={{ '--part': colorOfPart(it), left: `calc(${it.x} * var(--bay-cell))`, top: `calc(${it.y} * var(--bay-cell))`, width: `calc(${d.w} * var(--bay-cell))`, height: `calc(${d.h} * var(--bay-cell))` } as CSSProperties}
+                    onFocus={() => { if (selected !== it.uid) setHint(''); setSelected(it.uid) }}
                     onPointerDown={(e) => startDrag(e, it, true)}
+                    onPointerEnter={(e) => e.pointerType === 'mouse' && !drag && setPointed(it.uid)}
+                    onPointerLeave={() => setPointed(null)}
                     onKeyDown={(e) => onItemKey(e, it)}
                     onContextMenu={(e) => { e.preventDefault(); if (!drag && !locked) tryPut(turn(it)) }}
                   >
                     {it.cells && <Shape item={{ ...it, x: 0, y: 0 }} className="bay-mask" />}
-                    <span className="bay-label">{shortLabel(it.name, n > 0 && (d.w < 2 || d.h < 2) ? Math.max(1, d.w - 1) : d.w)}</span>
+                    {labelFits(it) && <span className="bay-label">{tileLabel(it)}{it.kind === 'target' && d.w >= 2 && d.h >= 2 && tileLabel(it) === it.name && dupNo(it)}</span>}
                     {n > 0 && <b className="bay-gain">+{n * 2}</b>}
                   </button>
                 )
@@ -502,58 +561,76 @@ export default function BayEditor() {
             </div>
           </div>
 
+          {/* Two lines under the board. Line 1: what is in focus (counts and keys, the selected part and its actions,
+              the search, or the proposal). Line 2: what just happened, else the key. */}
           <div className="bay-strip">
             {sel && !locked ? (
               <div className="bay-focus is-sel" role="group" aria-label={`Selected: ${sel.name}`}>
-                <span className="bay-sel-name">
-                  <span className="swatch" style={{ '--swatch': colorOf(sel) } as CSSProperties} aria-hidden="true" />
-                  <strong>{sel.name}</strong>
-                  <span className="fine">{sel.w} x {sel.h}, {selSays(sel)}</span>
-                </span>
-                {sel.kind !== 'bloc' && sel.catalogId !== 'energy-cell' && (
-                  <label className="bay-check">
-                    <input type="checkbox" checked={sel.kind === 'target'} onChange={(e) => save({ ...bay, items: bay.items.map((o) => (o.uid === sel.uid ? { ...o, kind: e.target.checked ? 'target' : 'other' } : o)) })} />{' '}
-                    Has an energy cell
-                  </label>
-                )}
+                <span className="swatch" style={{ '--swatch': colorOfPart(sel) } as CSSProperties} aria-hidden="true" />
+                {/* two lines: name and size; what it does here and whether it holds a cell. The keys are in the idle line and the titles. */}
+                <div className="bay-focus-say">
+                  <p className="bay-sel-a"><strong>{sel.name}</strong> <span className="fine">{sel.w} x {sel.h}</span></p>
+                  <p className="bay-sel-b">
+                    <span className="fine">{selSays(sel)}<span className="bay-keys-touch">. Tap an empty spot to move it.</span></span>
+                    {sel.kind !== 'bloc' && catalogIdOf(sel) !== 'energy-cell' && (
+                      <label className="bay-check" title="Has an energy cell installed, so PowerBlocs charge it">
+                        <input type="checkbox" checked={sel.kind === 'target'} onChange={(e) => save({ ...bay, items: bay.items.map((o) => (o.uid === sel.uid ? { ...o, kind: e.target.checked ? 'target' : 'other' } : o)) })} />
+                        Has a cell
+                      </label>
+                    )}
+                  </p>
+                </div>
                 <span className="bay-strip-actions">
-                  <button type="button" onClick={() => tryPut(turn(sel))} aria-keyshortcuts="R">Turn <span className="kbd" aria-hidden="true">R</span></button>
-                  <button type="button" onClick={() => remove(sel)} aria-keyshortcuts="Delete">Remove <span className="kbd" aria-hidden="true">Del</span></button>
+                  <button type="button" onClick={() => tryPut(turn(sel))} aria-keyshortcuts="R" title="Turn (R)">Turn</button>
+                  <button type="button" onClick={() => remove(sel)} aria-keyshortcuts="Delete" title="Remove (Del)">Remove</button>
                 </span>
               </div>
             ) : proposal ? (
               <div className="bay-focus is-proposal" role="status">
                 <span className="sticker tone-ok">{proposal.text ? 'Idea' : 'Found'}</span>
-                {proposal.text ? <p>{proposal.text}</p> : <p>
-                  A layout with <strong>{proposal.kj} kJ</strong> per night
-                  {proposal.kj > proposal.from ? <>, {proposal.kj - proposal.from} more than yours</> : proposal.kj < proposal.from ? <>, {proposal.from - proposal.kj} less than yours</> : ''}
-                  {(() => { const g = fedKj(proposal.items).fed - fedNow.fed; return g > 0 ? <>, and machines get {g} kJ more of the power they draw</> : null })()}.
-                </p>}
+                {/* the whole sentence rides in the title, since a narrow strip clips it at two lines */}
+                <p className="bay-focus-say" title={proposalSay}>
+                  {proposal.text ?? <>A layout with <strong>{proposal.kj} kJ</strong>{proposalSay.slice(`A layout with ${proposal.kj} kJ`.length)}</>}
+                </p>
               </div>
             ) : progress ? (
-              <div className="bay-focus"><p><strong>Searching.</strong> <span className="fine">Parts stay put until it is done. Stop keeps the best layout found so far.</span></p></div>
+              <div className="bay-focus is-busy">
+                <p className="bay-focus-say"><strong>Parts stay put</strong> until the search is done. <span className="fine">Stop keeps the best layout found so far.</span></p>
+              </div>
             ) : (
               <div className="bay-focus">
-                <p className="bay-facts"><strong>{shown.length} part{shown.length === 1 ? '' : 's'}</strong>, {freeCells} of {bay.w * bay.h} cells free</p>
+                <p className="bay-focus-say bay-facts"><strong>{shown.length} part{shown.length === 1 ? '' : 's'}</strong><span className="bay-facts-sep" aria-hidden="true"> · </span> <span className="fine">{freeCells} of {bay.w * bay.h} cells free</span></p>
                 <p className="fine bay-keys">
-                  <span className="bay-keys-touch">Tap a part on the bay to move, turn or remove it.</span>
-                  <span className="bay-keys-fine">
-                    Select a part, then <span><span className="kbd">Arrows</span> move</span> <span><span className="kbd">R</span> turn</span> <span><span className="kbd">Del</span> remove</span>
-                  </span>
+                  {!shown.length ? null : canArrange ? <>
+                    <span className="bay-keys-touch">Tap a part on the bay to move, turn or remove it.</span>
+                    <span className="bay-keys-fine">
+                      Select a part, then <span><span className="kbd">Arrows</span> move</span> <span><span className="kbd">R</span> turn</span> <span><span className="kbd">Del</span> remove</span>
+                    </span>
+                  </> : 'Auto-arrange needs a PowerBloc and something to charge.'}
                 </p>
               </div>
             )}
             <div className="bay-strip-foot">
-              <p className="bay-status" aria-live="polite">
-                {status || (sel && !locked ? `Tap an empty spot to move ${sel.name} there.` : locked ? '' : canArrange || !shown.length ? 'Tap a part to add it, or drag it onto the bay.' : 'Auto-arrange needs a PowerBloc and something to charge. Tap a part to add it.')}
-                {!ghost && hint.startsWith('Removed') && undo && !locked && <> <button type="button" className="bay-link" onClick={undoLast}>Undo</button></>}
+              <p className="undo-line bay-status" role="status" title={status || undefined}>
+                {status}
+                {!ghost && hint && hint === saidBySave.current && undo && !locked && <> <button ref={undoLink} type="button" className="link" onClick={undoLast}>Undo</button></>}
               </p>
-              <ul className="bay-key" aria-label="Key">
-                <li><span className="bay-key-charged" aria-hidden="true" /> Charged</li>
-                <li><b className="bay-gain">+2</b> kJ it gets</li>
-                <li><i className="bay-pip" aria-hidden="true" /> PowerBloc contact</li>
-                <li><span className="bay-key-never" aria-hidden="true" /> Never charged</li>
-              </ul>
+              {/* the key in two labelled lines: what the marks mean, then the initials on this board */}
+              <div className="bay-key" role="group" aria-label="Key">
+                <h3 className="bay-key-h">States</h3>
+                <ul aria-label="States">
+                  <li><span className="bay-key-charged" aria-hidden="true" /> Charged</li>
+                  <li><b className="bay-gain">+2</b> kJ it gets</li>
+                  <li title="A PowerBloc side touching a part: 2 kJ a night each"><i className="bay-pip" aria-hidden="true" /> Contact</li>
+                  <li><span className="bay-key-never" aria-hidden="true" /> Never charged</li>
+                </ul>
+                {abbrevs.length > 0 && <>
+                  <h3 className="bay-key-h">On this board</h3>
+                  <ul aria-label="On this board">
+                    {abbrevs.map(([s, n]) => <li key={s + n} className="bay-key-abbr"><b>{s}</b> {n}</li>)}
+                  </ul>
+                </>}
+              </div>
             </div>
           </div>
         </section>
@@ -561,44 +638,49 @@ export default function BayEditor() {
         <section className="win bay-results" aria-labelledby="bay-res-title">
           <div className="win-title"><span id="bay-res-title">{viewing ? 'Proposed layout' : 'Where your kJ comes from'}</span></div>
           <div className="bay-res-body">
-            <div className="bay-res-head">
-              <p className="bay-res-total">
-                <b className="big-num">{res.kj}</b> kJ a night
-                {viewing && proposal.kj !== proposal.from
-                  ? <span className="sticker tone-ok bay-res-diff">{proposal.kj > proposal.from ? '+' : '-'}{Math.abs(proposal.kj - proposal.from)} kJ vs yours</span>
-                  : res.charged.length > 0 && <span className="fine"> from {res.charged.length} part{res.charged.length > 1 ? 's' : ''}</span>}
-              </p>
-              {res.charged.length > 0 && (
-                <div className="bay-res-bar" aria-hidden="true">
-                  {res.charged.map((r) => <span key={r.item.uid} style={{ flexGrow: r.kj, '--part': colorOf(r.item) } as CSSProperties} className={selected === r.item.uid || hover === r.item.uid ? 'on' : ''} />)}
-                </div>
-              )}
-              {fed.need > 0 && (
-                <div className={`bay-fed ${short > 0 ? 'tone-warn' : 'tone-ok'}`}>
-                  <p>
-                    <span className={`sticker ${short > 0 ? 'tone-warn' : 'tone-ok'}`}>{short > 0 ? `Short ${short} kJ` : 'All fed'}</span>{' '}
-                    Machines get <b>{fed.fed}</b> of the {fed.need} kJ they draw a night.
-                  </p>
-                  <div className={`meter ${short > 0 ? 'tone-warn' : 'tone-ok'}`} style={{ '--value': `${Math.round((fed.fed / fed.need) * 100)}%` } as CSSProperties} aria-hidden="true"><span /></div>
-                  {short > 0 && <p className="fine">Auto-arrange feeds them first.</p>}
-                </div>
-              )}
-            </div>
+            {/* the headline is what reaches the machines; the bay's total stays in its title bar, once */}
+            {(power.need > 0 || res.charged.length > 0) && (
+              <div className={`bay-res-head ${tone}`}>
+                {/* the one hero: what reaches the machines (or, with no known draws, how many parts are charged) */}
+                <p className="bay-res-total">
+                  <span className="bay-res-fig">
+                    <b className="big-num">{power.need > 0 ? power.fed : res.charged.length}</b>
+                    <span className="bay-res-of">of {power.need > 0 ? <>{power.need} kJ <span className="bay-res-to">to machines</span></> : <>{chargeable} parts <span className="bay-res-to">charged</span></>}</span>
+                  </span>
+                  {viewing && proposal.kj !== proposal.from
+                    ? <span className="sticker tone-ok">{proposal.kj > proposal.from ? '+' : '-'}{Math.abs(proposal.kj - proposal.from)} <span className="unit">kJ</span> vs yours</span>
+                    : power.need > 0 && <span className={`sticker ${tone}`}>{short > 0 ? <>Short {short} <span className="unit">kJ</span></> : 'All fed'}</span>}
+                </p>
+                {power.need > 0 ? (
+                  <div className={`meter ${tone}`} style={{ '--value': `${Math.round((power.fed / power.need) * 100)}%` } as CSSProperties} aria-hidden="true"><span /></div>
+                ) : (
+                  <div className="bay-res-bar" aria-hidden="true">
+                    {res.charged.map((r) => <span key={r.item.uid} style={{ flexGrow: r.kj, '--part': colorOfPart(r.item) } as CSSProperties} className={selected === r.item.uid || hover === r.item.uid || pointed === r.item.uid ? 'on' : ''} />)}
+                  </div>
+                )}
+                {split && <p className="fine bay-res-split">{split}</p>}
+              </div>
+            )}
 
             {res.charged.length > 0 ? (
-              <ul className="rows bay-res-list">
-                {res.charged.map((r) => (
-                  <li key={r.item.uid}>
-                    <button type="button" className={`row${selected === r.item.uid && !locked ? ' on' : ''}`} onClick={() => pick(r.item.uid)} disabled={locked} onPointerEnter={() => setHover(r.item.uid)} onPointerLeave={() => setHover(null)} onFocus={() => setHover(r.item.uid)} onBlur={() => setHover(null)}>
-                      {pips(r.blocs)}
-                      <span className="swatch" style={{ '--swatch': colorOf(r.item) } as CSSProperties} aria-hidden="true" />
-                      <span className="row-main bay-res-name">{r.item.name}{dupNo(r.item)}</span>
-                      <span className="row-end bay-res-kj">+{r.kj} kJ{r.item.need ? <small className={r.kj < r.item.need ? 'bay-short' : ''}> of {r.item.need}</small> : null}</span>
-                      <span className="visually-hidden">, touching {r.blocs} PowerBloc{r.blocs > 1 ? 's' : ''}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              [{ name: 'Machines', rows: machines }, { name: machines.length ? 'Cells and other parts' : '', rows: others }].filter((g) => g.rows.length).map((g) => (
+                <div key={g.name} className="bay-res-group">
+                  {g.name && <h3 className="label bay-res-label">{g.name}</h3>}
+                  <ul className="rows bay-res-list">
+                    {g.rows.map((r) => (
+                      <li key={r.item.uid}>
+                        <button type="button" className={`row${selected === r.item.uid && !locked ? ' on' : pointed === r.item.uid ? ' is-pointed' : ''}`} onClick={() => pick(r.item.uid)} disabled={locked} onPointerEnter={() => setHover(r.item.uid)} onPointerLeave={() => setHover(null)} onFocus={() => setHover(r.item.uid)} onBlur={() => setHover(null)}>
+                          {battery(r.kj, r.item.need)}
+                          <span className="swatch" style={{ '--swatch': colorOfPart(r.item) } as CSSProperties} aria-hidden="true" />
+                          {nameCell(r.item)}
+                          <span className={`row-end bay-res-kj${r.item.need && r.kj < r.item.need ? ' bay-short' : ''}`}>+{r.kj} kJ{r.item.need ? <small> of {r.item.need}</small> : null}</span>
+                          <span className="visually-hidden">, touching {r.blocs} PowerBloc{r.blocs > 1 ? 's' : ''}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))
             ) : (
               <p className="fine bay-res-none">Nothing is charged yet. Put chargeable items next to a PowerBloc&apos;s sides.</p>
             )}
@@ -609,12 +691,12 @@ export default function BayEditor() {
                 <ul className="rows bay-res-list bay-res-idle">
                   {res.uncharged.map((it) => (
                     <li key={it.uid}><button type="button" className="row" onClick={() => pick(it.uid)} disabled={locked}>
-                      <span className="sticker tone-warn">Not charged</span><span className="row-main bay-res-name">{it.name}{dupNo(it)}</span>{it.need ? <span className="row-end bay-res-kj bay-short">needs {it.need} kJ</span> : null}
+                      <span className="sticker tone-warn">Not charged</span>{nameCell(it)}{it.need ? <span className="row-end bay-res-kj bay-short">needs {it.need} kJ</span> : null}
                     </button></li>
                   ))}
                   {res.idleBlocs.map((it) => (
                     <li key={it.uid}><button type="button" className="row" onClick={() => pick(it.uid)} disabled={locked}>
-                      <span className="sticker tone-info">Idle</span><span className="row-main bay-res-name">PowerBloc at column {it.x + 1}, row {it.y + 1}</span>
+                      <span className="sticker tone-info">Idle</span><span className="row-main bay-res-name"><span>PowerBloc at column {it.x + 1}, row {it.y + 1}</span></span>
                     </button></li>
                   ))}
                 </ul>
@@ -627,8 +709,10 @@ export default function BayEditor() {
                 <h3 className="label">Changes worth making</h3>
                 {ideas?.for !== bay ? (
                   <>
-                    <button type="button" onClick={findIdeas} disabled={locked} aria-describedby="bay-idea-hint">Find improvements</button>
-                    <p id="bay-idea-hint" className="fine">Checks if one more PowerBloc or Energy Cell, or one part fewer, would help. Auto-arrange only moves what you have.</p>
+                    <p id="bay-idea-hint" className="fine">
+                      Auto-arrange only moves what you have. One more PowerBloc or Energy Cell, or one part fewer, may do better.{' '}
+                      <button type="button" className="link" onClick={findIdeas} disabled={locked}>Look for a better set of parts</button>
+                    </p>
                   </>
                 ) : ideas.list === null ? (
                   <p className="fine" aria-live="polite">Trying additions and removals...</p>
@@ -638,6 +722,7 @@ export default function BayEditor() {
                       <li key={s.text}><button type="button" className="row" onClick={() => showIdea(s)}>
                         <span className="row-main bay-res-name">{s.text}</span>
                         <span className="row-end bay-res-kj">{s.gainKj > 0 ? `+${s.gainKj} kJ` : ''}{s.gainFed > 0 ? `${s.gainKj > 0 ? ', ' : ''}+${s.gainFed} to machines` : ''}</span>
+                        <Icon name="arrow" size={16} className="row-go" />
                       </button></li>
                     ))}
                   </ul>
@@ -673,21 +758,26 @@ export default function BayEditor() {
             Right-click also turns.
           </p>
           <p>
-            Auto-arrange shows the best layout it finds, not a proven maximum. Search longer takes about three times as long.
+            Auto-arrange shows the best layout it finds, not a proven maximum. Try harder (slower) searches about three times as long.
             While a proposal is showing, switch between Proposed and Yours to compare before you apply it.
           </p>
-          <p>Each kind of part has its own colour, the same in the parts list, on the bay and in the results. A green outline means the part is charged; a dashed border means it never takes a charge. The number on a part in the list is how many are in the bay.</p>
+          <p>Each kind of part has its own colour, the same in the parts list, on the bay and in the results. A green outline means the part is charged; a dashed border means it never takes a charge. A dot on an edge is a contact, where a PowerBloc side touches a part: 2 kJ a night each. &quot;Have 3&quot; in the parts list is how many of that part are in the bay. On a tile too small for its name, hover or focus it to read the name.</p>
           <p>
             Item sizes come from the Reference tab and from one player&apos;s Machine Bay; the items under My items are
             that player&apos;s own labels, not confirmed game names. Machines are assumed to have a cell installed; untick
-            &quot;Has an energy cell&quot; on a selected item if it doesn&apos;t. Bay sizes:{' '}
+            &quot;Has a cell&quot; on a selected item if it doesn&apos;t. Bay sizes:{' '}
             <a href="https://wikily.gg/probably-stolen/storage-bays">Wikily: storage bays</a>.
           </p>
         </details>
       </div>
 
       <div className="action-bar" role="group" aria-label="Auto-arrange">
-        <span className="bay-ab-say"><b>{viewKj}</b> kJ {progress ? 'best so far' : viewing ? 'proposed' : 'a night'}</span>
+        {/* phones: the machines figure in its tone over the total, the same story as the results head */}
+        <p className={`bay-ab-say ${tone}`}>
+          {power.need > 0 && !progress
+            ? <><span className="bay-ab-fig"><b>{power.fed}</b> of {power.need} kJ</span><span className="bay-ab-sub">to machines · {viewKj} in all</span></>
+            : <><span className="bay-ab-fig"><b>{viewKj}</b> kJ</span><span className="bay-ab-sub">{progress ? 'best so far' : viewing ? 'proposed' : 'a night'}</span></>}
+        </p>
         <span className="bay-ab-btns">
           {proposal && <button type="button" onClick={closeProposal}>Keep mine</button>}
           {primaryButton}

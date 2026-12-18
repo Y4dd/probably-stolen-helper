@@ -1,80 +1,57 @@
 /* Reference: a lookup table with the chosen entry's card beside it (under its row below 960px).
-   --cat is an entry's colour: the Bay part colour for anything the Bay can place, else its category colour. */
+   The list scrolls with the page under a sticky head (.win-sticky); beside it, the card is the sticky aside and scrolls
+   inside itself. --cat is an entry's colour: the Bay part colour for anything the Bay can place, else its category colour. */
 .ref {
   --cat: var(--muted);
   /* footprint, cost, power: one set of widths for the column heads and every row, so figures line up */
   --c-fp: 96px;
-  --c-cost: 116px;
-  --c-pow: 150px;
+  --c-cost: 112px;
+  --c-pow: 140px;
   --ref-inset: color-mix(in srgb, var(--bg) 45%, var(--surface));
 }
 
 .ref-split {
-  --aside: clamp(300px, 31%, 380px);
-}
-
-.ref-muted {
-  color: var(--muted);
-}
-
-.ref-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--link);
-  font-weight: 600;
-  text-decoration: underline;
-}
-
-.ref .ref-link:hover {
-  background: none;
-  color: var(--text);
+  --aside: clamp(300px, 34%, 400px);
 }
 
 /* ---------- the list window ---------- */
 
-/* title bar, finder and column heads stay put while the rows scroll under them */
-.ref-head {
-  position: sticky;
-  top: var(--sticky-top);
-  z-index: 5;
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  box-shadow: 0 10px 12px -10px rgb(0 0 0 / 0.6);
-}
-
-/* a collar of page colour, so rows never show above the title bar or round its corners */
-.ref-head::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: calc(-1 * var(--sticky-top)) 0 50%;
-  background: var(--bg);
-}
-
-.ref-head > .win-title {
-  box-sizing: border-box;
-  min-height: 32px;
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-}
-
-.ref-count {
+.ref-meta {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--s-3);
   min-width: 0;
 }
 
-/* a count, not a reading: text colour, not battery green */
-.ref-count b {
-  --tone: var(--text);
-  margin-right: 5px;
+/* the marks the rows use, named once in the title bar */
+.ref-legend {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px var(--s-3);
+  font-weight: 500;
+}
+
+.ref-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+/* beside the table the "In my inventory" chip names its own icon; the legend says it only where the chip is a bare count */
+.ref-legend-own {
+  display: none !important;
+}
+
+.ref-head {
+  z-index: 5;
 }
 
 .ref-finder {
   display: grid;
   gap: var(--s-2);
-  padding: 10px var(--s-3);
-  background: var(--surface);
+  padding: var(--s-2) var(--s-3);
 }
 
 .ref-finder-row {
@@ -84,35 +61,8 @@
   gap: var(--s-2);
 }
 
-.ref-search {
-  position: relative;
-  flex: 1 1 210px;
-  min-width: 0;
-}
-
-.ref-search .icon {
-  position: absolute;
-  left: 10px;
-  top: 10px;
-  color: var(--muted);
-  pointer-events: none;
-}
-
-.ref-search input {
-  box-sizing: border-box;
-  width: 100%;
-  height: 40px;
-  padding-left: 38px;
-  background: var(--bg);
-  font-size: var(--text-md);
-}
-
-.ref-search input:focus-visible {
-  border-color: var(--accent);
-}
-
-.ref-search:focus-within .icon {
-  color: var(--text);
+.ref-find {
+  flex: 1 1 170px;
 }
 
 .ref-types {
@@ -120,16 +70,20 @@
 }
 
 .ref-types > button {
-  min-height: 34px;
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
   padding-inline: 10px;
 }
 
 /* how many entries the search leaves in each type */
-.ref-type-n {
-  margin-left: 5px;
+.ref-type-n,
+.ref-chip-n {
   font-size: var(--text-xs);
   font-weight: 700;
-  opacity: 0.8;
+  opacity: 0.85;
 }
 
 .ref-cats {
@@ -140,12 +94,6 @@
 
 .ref-cats .chip {
   white-space: nowrap;
-}
-
-.ref-chip-n {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  opacity: 0.8;
 }
 
 /* a type or category the search leaves empty: dimmed by colour, not opacity, so the label keeps its contrast */
@@ -160,17 +108,44 @@
   text-decoration-color: var(--control);
 }
 
+/* "In my inventory": a neutral chip (selection grey when on), the inventory icon the rows use, the count */
+.ref-own {
+  flex: none;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.ref-own .icon {
+  flex: none;
+}
+
+/* in the Name column head: sized to the head row, in the chip's own case */
+.ref-own.is-head {
+  min-height: 22px;
+  padding: 0 8px;
+  font-size: var(--text-sm);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* in the find row: the head is hidden at this width */
+.ref-own.is-find {
+  display: none;
+  min-height: 36px;
+}
+
 /* ---------- rows ---------- */
 
 .ref-row {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--c-fp) var(--c-cost) var(--c-pow);
   align-items: center;
   gap: 0 var(--s-3);
   box-sizing: border-box;
   width: 100%;
-  min-height: 40px;
-  padding: var(--s-1) var(--s-3);
+  min-height: 36px;
+  padding: 3px var(--s-3);
   border: 0;
   border-bottom: 1px solid var(--border);
   border-radius: 0;
@@ -179,15 +154,16 @@
   font: inherit;
   font-size: 0.95rem;
   text-align: left;
-  /* clear of the sticky head and the sticky group heading under it */
-  scroll-margin: calc(var(--ref-head, 126px) + var(--sticky-top) + 33px) 0 var(--s-2);
+  /* clear of the sticky head */
+  scroll-margin: calc(var(--ref-head, 92px) + 1px) 0 var(--s-2);
   transition: background-color var(--dur-fast);
 }
 
 /* the column heads sort: once low to high, again high to low, a third time back to the categories */
 .ref .ref-cols {
-  min-height: 32px;
+  min-height: 30px;
   padding-block: 0;
+  border-bottom: 0;
   background: var(--ref-inset);
   color: var(--muted);
   font: 700 0.8rem/1.3 var(--font-label);
@@ -195,12 +171,19 @@
   text-transform: uppercase;
 }
 
+.ref-cols-name {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
 .ref .ref-sort {
   display: inline-flex;
   align-items: center;
   justify-self: start;
   gap: 2px;
-  min-height: 28px;
+  min-height: 26px;
   margin-left: -6px;
   padding: 0 2px 0 6px;
   border: 0;
@@ -244,16 +227,6 @@
   display: none;
 }
 
-.ref-body {
-  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-  overflow: clip;
-}
-
-.ref-body > section:last-child li:last-child > .ref-row,
-.ref-body > section:last-child li:last-child > .ref-inline {
-  border-bottom: 0;
-}
-
 button.ref-row:hover {
   background: color-mix(in srgb, var(--surface-2) 55%, var(--surface));
 }
@@ -263,7 +236,7 @@ button.ref-row[aria-current='true'],
   background: var(--surface-2);
 }
 
-/* the ring sits inside the row: the list clips at its edges */
+/* the ring sits inside the row: the window clips at its edges */
 button.ref-row:focus-visible,
 .ref-guide:focus-visible {
   outline-offset: -2px;
@@ -275,7 +248,7 @@ button.ref-row:focus-visible,
   align-items: center;
   gap: var(--s-2);
   box-sizing: border-box;
-  min-height: 32px;
+  min-height: 28px;
   margin: 0;
   padding: 0 var(--s-3);
   border-bottom: 1px solid var(--border);
@@ -303,18 +276,14 @@ button.ref-row:focus-visible,
   display: contents;
 }
 
-/* swatch and name stay one unit; only the sticker may drop to the next line */
+/* the name wraps inside itself; the stock count and the state dot stay on its line */
 .ref-c-name {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 2px var(--s-2);
+  gap: var(--s-2);
 }
 
 .ref-name {
-  display: flex;
-  align-items: baseline;
-  gap: var(--s-2);
   min-width: 0;
   font-weight: 600;
   line-height: 1.2;
@@ -332,72 +301,106 @@ button.ref-row:focus-visible,
   font-weight: 600;
 }
 
-.ref-c-name .sticker {
-  flex: none;
-}
-
 .ref-c-footprint,
 .ref-c-cost,
 .ref-c-power {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s-2);
   white-space: nowrap;
 }
 
-/* the bold figure never shrinks; only the muted words after it are cut short */
+/* a figure, and under it (the Current Converter's price per kJ) a fine line in the source's words */
+.ref-c-stack {
+  display: grid;
+  min-width: 0;
+}
+
+.ref-per {
+  font-size: var(--text-xs);
+  line-height: 1.25;
+  white-space: normal;
+  text-wrap: balance;
+}
+
+/* a figure and the words after it ("8 kJ" "per smelt"). The words never wrap: when they don't fit they drop to a
+   second line that is clipped away, so they show whole or not at all. The full value is the cell's tooltip. */
 .ref-c-v {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
+  column-gap: 0.3em;
   min-width: 0;
-}
-
-.ref-row .ref-fig {
-  flex: none;
-}
-
-.ref-row :is(.ref-rest, .ref-text),
-.ref-c-lone {
-  min-width: 0;
+  height: 1.3em;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: pre;
+  line-height: 1.3;
 }
 
-/* an entry with no size, price or draw: one muted line across those columns */
+.ref-c-v > * {
+  white-space: nowrap;
+}
+
+/* a sentence in a cell, or an entry with no size, price or draw (one muted line across those columns):
+   one line in the table, cut with an ellipsis; the whole value is the tooltip and the card */
+.ref-row :is(.ref-text, .ref-c-lone) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  min-width: 0;
+  line-height: 1.3;
+  overflow: hidden;
+  white-space: normal;
+}
+
 .ref-c-lone {
   grid-column: 2 / span 3;
   color: var(--muted);
   font-size: var(--text-sm);
 }
 
-/* the drawing keeps a fixed box, so "3 × 3" starts at the same x on every row */
-.ref-shape-box {
+/* the footprint in miniature: one 24px patch of bay floor for every row, 3px a cell, the part centred on it */
+.ref-mini {
   flex: none;
   display: grid;
   place-items: center;
-  width: 22px;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  background: var(--floor);
 }
 
+.ref-mini.is-blank {
+  background: none;
+}
+
+/* rows draw the part in neutral slate; the open entry's lights up in its part colour, as on its card */
 .ref-shape {
-  flex: none;
   display: block;
-  box-sizing: border-box;
-  border-radius: 2px;
-  background-color: var(--cat);
+  border-radius: 1px;
+  background-color: color-mix(in srgb, var(--text) 55%, var(--surface));
+  /* a cell line every 3px, in floor colour, so the part reads as cells like the card's plate */
   background-image:
-    linear-gradient(to right, var(--surface) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--surface) 1px, transparent 1px);
-  background-size: var(--px) var(--px);
+    linear-gradient(to right, transparent 2px, var(--floor) 2px),
+    linear-gradient(to bottom, transparent 2px, var(--floor) 2px);
+  background-size: 3px 3px;
+  transition: background-color var(--dur-fast);
 }
 
+button.ref-row:is([aria-current='true'], [aria-expanded='true']) .ref-shape {
+  background-color: var(--cat);
+}
+
+/* "1,200" bold, "Credits" quiet: the numbers are what the eye scans down a column */
 .ref-fig {
-  font-weight: 700;
   color: var(--text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
-.ref-fig.tone-ok {
-  color: var(--tone);
+.ref-unit {
+  color: var(--muted);
+  font-weight: 500;
 }
 
 .ref-row .ref-rest,
@@ -419,7 +422,7 @@ button.ref-row:focus-visible,
 }
 
 .ref-guide {
-  scroll-margin: calc(var(--ref-head, 126px) + var(--sticky-top) + 33px) 0 var(--s-2);
+  scroll-margin: calc(var(--ref-head, 92px) + 1px) 0 var(--s-2);
 }
 
 .ref-guide .row-main {
@@ -427,17 +430,13 @@ button.ref-row:focus-visible,
   gap: 2px;
 }
 
-.ref-guide .row-end {
-  color: var(--muted);
-}
-
 /* ---------- the entry card ---------- */
 
-/* beside the list: as tall as the screen allows, scrolling inside so its title bar stays put */
+/* beside the list: as tall as the screen allows, scrolling inside so its title bar and actions stay put */
 .ref-detail {
   display: flex;
   flex-direction: column;
-  max-height: calc(100dvh - 2 * var(--gutter));
+  max-height: calc(100dvh - 2 * var(--sticky-top));
 }
 
 .ref-detail > .win-title {
@@ -456,27 +455,45 @@ button.ref-row:focus-visible,
 }
 
 .ref-detail .win-meta {
-  color: var(--muted);
+  color: var(--text);
   white-space: normal;
   text-align: right;
 }
 
+/* a long card fades out at its foot instead of slicing a line in half; the padding lets its last line clear the fade */
 .ref-detail-body {
-  --win-pad: var(--s-3) var(--s-3) var(--s-4);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-bottom: var(--s-5);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--s-5)), transparent);
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
 }
 
-/* the keys that walk the list, said once where the eye rests after picking a row */
+/* the card's foot, outside its scrolling body: its actions, the undo line, and the keys that walk the list */
+.ref-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  padding: var(--s-2) var(--s-3);
+  border-top: 1px solid var(--border);
+}
+
+.ref-foot > .undo-line {
+  order: 1;
+  flex-basis: 100%;
+}
+
+.ref-foot > .undo-line:empty {
+  display: none;
+}
+
 .ref-keys {
   display: flex;
   align-items: center;
   gap: var(--s-1);
-  margin: 0;
-  padding: 6px var(--s-3);
-  border-top: 1px solid var(--border);
+  margin: 0 0 0 auto;
 }
 
 .ref-keys .kbd {
@@ -528,22 +545,141 @@ button.ref-row:focus-visible,
   text-wrap: pretty;
 }
 
-/* label left, value right, a hairline between: read down the labels or down the values */
+/* the spec: the footprint drawn on bay floor, beside the figures people look up (size, price, draw, how many you have) */
+.ref-spec {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s-3);
+}
+
+.ref-spec.is-flat {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* 8 x 8 cells at one scale for every entry, so sizes compare at a glance */
+.ref-plate {
+  --px: 12px;
+  position: relative;
+  width: calc(8 * var(--px) + 1px);
+  height: calc(8 * var(--px) + 1px);
+  border-radius: var(--radius-sm);
+  background-color: var(--floor);
+  background-image:
+    linear-gradient(to right, var(--gridline) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--gridline) 1px, transparent 1px);
+  background-size: var(--px) var(--px);
+}
+
+/* the part, cell-aligned, with the bay's top highlight; it slides and resizes as the card moves between entries */
+.ref-part {
+  position: absolute;
+  left: calc(var(--x) * var(--px));
+  top: calc(var(--y) * var(--px));
+  width: calc(var(--w) * var(--px) + 1px);
+  height: calc(var(--h) * var(--px) + 1px);
+  box-sizing: border-box;
+  border-radius: 2px;
+  background-color: var(--cat);
+  background-image:
+    linear-gradient(to right, rgb(19 22 26 / 0.3) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(19 22 26 / 0.3) 1px, transparent 1px);
+  background-size: var(--px) var(--px);
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.3),
+    0 3px 8px rgb(0 0 0 / 0.45);
+  transition:
+    left var(--dur-slow) var(--ease),
+    top var(--dur-slow) var(--ease),
+    width var(--dur-slow) var(--ease),
+    height var(--dur-slow) var(--ease),
+    background-color var(--dur) ease-out;
+}
+
+.ref-spec-figs {
+  display: grid;
+  gap: var(--s-2) var(--s-4);
+  margin: 0;
+}
+
+.ref-spec.is-flat .ref-spec-figs {
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+}
+
+.ref-spec-fig {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ref-spec-fig dd {
+  margin: 0;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* the figure is the answer: big; what follows it is small print */
+.ref-spec-fig .ref-fig {
+  font: 700 var(--text-xl) / 1.1 var(--font);
+}
+
+.ref-spec-fig :is(.ref-rest, .ref-text, .ref-was) {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.ref-spec-fig .ref-text {
+  color: var(--text);
+}
+
+/* the first label's capitals start level with the top of the plate */
+.ref-spec-fig dt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--s-2);
+  min-height: 16px;
+  line-height: 1;
+}
+
+.ref-spec-fig dt .label {
+  line-height: 1;
+}
+
+.ref-spec-fig :is(.ref-was, .ref-have-link) {
+  display: block;
+  width: fit-content;
+}
+
+.ref-have-link {
+  font-size: var(--text-sm);
+}
+
+/* every place the guides disagree, together, so it is read once */
+.ref-notes {
+  display: grid;
+  gap: var(--s-1);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.ref-notes .label {
+  color: var(--tone);
+}
+
+/* label over value, a hairline between: read down the labels or down the values */
 .ref-props {
   margin: 0;
-  border-bottom: 1px solid var(--border);
 }
 
 .ref-prop {
   display: grid;
-  grid-template-columns: 100px minmax(0, 1fr);
-  gap: var(--s-3);
+  gap: 2px;
   padding: var(--s-2) 0;
   border-top: 1px solid var(--border);
 }
 
 .ref-prop dt {
-  padding-top: 3px;
   color: var(--muted);
   font: 700 0.8rem/1.3 var(--font-label);
   letter-spacing: 0.05em;
@@ -559,23 +695,34 @@ button.ref-row:focus-visible,
   overflow-wrap: anywhere;
 }
 
-.ref-val {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-}
-
-.ref-val .ref-fig {
-  font-size: var(--text-lg);
-}
-
-.ref-val .sticker {
-  vertical-align: 2px;
-}
-
 .ref-was {
   color: var(--muted);
   font-size: var(--text-sm);
+}
+
+/* the other entries of the same footprint: what else fits this slot in the bay */
+.ref-same {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--s-3);
+  font-size: var(--text-sm);
+}
+
+/* quieter than the card's real links: names in text colour, a faint underline that lights on hover */
+.ref-same .link:not(.ref-same-more) {
+  color: var(--text);
+  font-weight: 500;
+  text-align: left;
+  text-decoration-color: color-mix(in srgb, var(--text) 35%, transparent);
+}
+
+.ref-same .link:not(.ref-same-more):hover {
+  color: var(--link);
+  text-decoration-color: currentColor;
+}
+
+.ref-same-more {
+  font-weight: 600;
 }
 
 .ref-srcs {
@@ -607,17 +754,19 @@ button.ref-row:focus-visible,
   margin-top: var(--s-1);
 }
 
-/* ---------- the rail: narrower figure columns ---------- */
+/* ---------- the rail: narrower figure columns; the head chip keeps its icon and count, the legend names the icon ---------- */
 @media (max-width: 1179px) {
-  /* no sticky category heading here, so a row only has to clear the head */
-  .ref-row,
-  .ref-guide {
-    scroll-margin-top: calc(var(--ref-head, 126px) + var(--sticky-top) + 1px);
+  .ref-own-words {
+    display: none;
+  }
+
+  .ref-legend-own {
+    display: inline-flex !important;
   }
 
   .ref {
     --c-fp: 84px;
-    --c-cost: 100px;
+    --c-cost: 108px;
     --c-pow: 128px;
   }
 }
@@ -626,15 +775,22 @@ button.ref-row:focus-visible,
 @media (min-width: 1180px) {
   .ref-group-h {
     position: sticky;
-    top: calc(var(--sticky-top) + var(--ref-head, 126px));
+    top: var(--ref-head, 92px);
     z-index: 2;
+  }
+
+  .ref-row,
+  .ref-guide {
+    scroll-margin-top: calc(var(--ref-head, 92px) + 29px);
   }
 }
 
 /* ---------- a table from 801px; cards open under taller rows below 960px ---------- */
 @media (min-width: 801px) {
   .ref-list.is-inline .ref-row {
-    grid-template-columns: minmax(0, 1fr) var(--c-fp) var(--c-cost) var(--c-pow) 16px;
+    grid-template-columns:
+      minmax(0, 1fr) var(--c-fp) var(--c-cost) var(--c-pow)
+      16px;
   }
 
   .ref-list.is-inline button.ref-row {
@@ -648,6 +804,14 @@ button.ref-row:focus-visible,
     display: none;
   }
 
+  .ref-own.is-find {
+    display: inline-flex;
+  }
+
+  .ref-legend-own {
+    display: inline-flex !important;
+  }
+
   .ref .ref-row {
     grid-template-columns: minmax(0, 1fr) auto 16px;
     grid-template-areas: 'name shape chev' 'figs shape chev';
@@ -655,7 +819,6 @@ button.ref-row:focus-visible,
     min-height: 56px;
     padding-block: var(--s-2);
     font-size: var(--text-md);
-    scroll-margin-top: calc(var(--ref-head, 126px) + var(--sticky-top) + 1px);
   }
 
   .ref-c-name {
@@ -675,7 +838,7 @@ button.ref-row:focus-visible,
     flex: 0 1 auto;
   }
 
-  .ref-c-figs > .ref-c-cost:has(+ .ref-c-power .ref-c-v) {
+  .ref-c-figs > .ref-c-cost:has(+ .ref-c-power .ref-c-stack) {
     flex: none;
     max-width: 55%;
   }
@@ -684,11 +847,10 @@ button.ref-row:focus-visible,
     flex: 1 1 0;
   }
 
-  /* a value the guides do not list is left out, not dashed */
-  .ref-c-figs > .ref-c:not(:has(.ref-c-v), .ref-c-lone),
-  .ref-c-figs:not(:has(.ref-c-v, .ref-c-lone)),
-  .ref-c-footprint .ref-c-v,
-  .ref-dash {
+  /* an empty value is left out here, not dashed: the card says it in words */
+  .ref-c-figs > .ref-c:not(:has(.ref-c-stack), .ref-c-lone),
+  .ref-c-figs:not(:has(.ref-c-stack, .ref-c-lone)),
+  .ref-c-footprint > :not(.ref-mini) {
     display: none;
   }
 
@@ -699,50 +861,35 @@ button.ref-row:focus-visible,
   .ref-chev {
     grid-area: chev;
   }
-
-  .ref-shape-box {
-    width: auto;
-  }
 }
 
 /* ---------- phones: 44px targets ---------- */
 @media (max-width: 640px) {
-  /* the title bar scrolls away; the find field and the type switch stay */
-  .ref-head {
-    top: -32px;
-  }
-
   .ref .ref-row {
-    scroll-margin-top: calc(var(--ref-head, 126px) - 31px);
+    scroll-margin-bottom: calc(var(--tabbar-h) + var(--s-2) + env(safe-area-inset-bottom));
   }
 
-  /* a 44px target for the small Clear link, without moving the title bar's line */
-  .ref-count .ref-link {
-    margin: -15px -8px;
-    padding: 15px 8px;
+  .ref-own.is-find {
+    min-height: 44px;
+    padding-inline: var(--s-3);
   }
 
-  .ref-search input {
-    height: 44px;
-  }
-
-  .ref-search .icon {
-    top: 12px;
-  }
-
+  /* five types across the screen: the count goes under its name, so every one keeps it */
   .ref-types {
     display: flex;
     flex: 1 1 100%;
   }
 
   .ref-types > button {
-    flex: 1 1 auto;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    min-width: 0;
     min-height: 44px;
-    padding-inline: var(--s-1);
-  }
-
-  .ref-type-n {
-    display: none;
+    padding: 3px 2px;
+    font-size: var(--text-sm);
+    line-height: 1.15;
   }
 
   /* one swipeable row, fading out at the right edge */
@@ -761,14 +908,40 @@ button.ref-row:focus-visible,
   }
 
   .ref-actions button,
-  .ref-edit input {
+  .ref-edit input,
+  .ref .empty-actions button:not(.link) {
     min-height: 44px;
   }
 
   /* source links sit close together: pad them to a 44px target without moving the line */
   .ref-srcs a {
-    padding-block: 12px;
-    margin-block: -10px;
+    padding-block: 13px;
+    margin-block: -11px;
+  }
+
+  /* the source list under "How this works": each title is one 44px target, however many lines it takes */
+  .ref-about li a {
+    display: inline-block;
+    padding-block: 13px;
+    margin-block: -11px;
+  }
+
+  /* names in the card (a vendor, the same-size list): 44px tall targets on the same lines */
+  .ref-prop dd .link {
+    padding-block: 13px;
+    margin-block: -11px;
+  }
+
+  .ref-spec-fig .ref-have-link {
+    padding-block: 14px;
+    margin-block: -14px;
+  }
+}
+
+/* the arrow-key hint is for keyboards */
+@media (pointer: coarse) {
+  .ref-keys {
+    display: none;
   }
 }
 
@@ -776,5 +949,9 @@ button.ref-row:focus-visible,
   .ref-chev,
   .ref-sort .icon {
     transition: none;
+  }
+
+  .ref-part {
+    transition: background-color var(--dur) ease-out;
   }
 }

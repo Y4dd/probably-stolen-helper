@@ -9,21 +9,25 @@ import Modules from './features/modules'
 import { SaveLoader } from './lib/save/SaveLoader'
 import { HeaderSearch } from './lib/HeaderSearch'
 import { Icon, type IconName } from './lib/Icon'
-import { navStatus } from './lib/navStatus'
+import { navStatus, type NavBadge } from './lib/navStatus'
 import { tabFromHash } from './lib/route'
 import { STORED_EVENT } from './lib/useLocalStorage'
 
 // One tool per feature, in the order of a play session. Each feature owns its folder under src/features/ (see PLAN.md).
-// `short` is the label under the icon in the rail and the phone's bottom bar.
+// One name per tool in every layout: side panel, rail and phone bar.
 const tools = [
-  { id: 'tonight', name: 'Tonight', short: 'Tonight', icon: 'tonight', Component: Tonight },
-  { id: 'inventory', name: 'Inventory', short: 'Items', icon: 'inventory', Component: Inventory },
-  { id: 'chemicals', name: 'Chemicals', short: 'Recipes', icon: 'chemicals', Component: Chemicals },
-  { id: 'bay', name: 'Machine Bay', short: 'Bay', icon: 'bay', Component: Bay },
-  { id: 'modules', name: 'Modules', short: 'Modules', icon: 'modules', Component: Modules },
-  { id: 'energy', name: 'Energy', short: 'Energy', icon: 'energy', Component: Energy },
-  { id: 'reference', name: 'Reference', short: 'Wiki', icon: 'reference', Component: Reference },
+  { id: 'tonight', name: 'Tonight', icon: 'tonight', Component: Tonight },
+  { id: 'inventory', name: 'Inventory', icon: 'inventory', Component: Inventory },
+  { id: 'chemicals', name: 'Chemicals', icon: 'chemicals', Component: Chemicals },
+  { id: 'bay', name: 'Machine Bay', icon: 'bay', Component: Bay },
+  { id: 'modules', name: 'Modules', icon: 'modules', Component: Modules },
+  { id: 'energy', name: 'Energy', icon: 'energy', Component: Energy },
+  { id: 'reference', name: 'Reference', icon: 'reference', Component: Reference },
 ] satisfies { icon: IconName; [key: string]: unknown }[]
+
+// The phone bar holds the first four; the rest open from More.
+const PHONE_BAR = 4
+const isAlert = (b?: NavBadge) => b?.tone === 'danger' || b?.tone === 'warn'
 
 const TAB_KEY = 'app:tab'
 const isTool = (id: string | null) => tools.some((t) => t.id === id)
@@ -59,25 +63,59 @@ function ToolNav({ active }: { active: string }) {
     }
   }, [])
 
+  const [more, setMore] = useState(false)
+  const moreRef = useRef<HTMLDivElement>(null)
+  // the More sheet closes on a pick, Escape, a tap outside it, or any tab change
+  useEffect(() => {
+    if (!more) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setMore(false)
+      moreRef.current?.querySelector<HTMLElement>('.app-more')?.focus()
+    }
+    const onDown = (e: PointerEvent) => { if (!moreRef.current?.contains(e.target as Node)) setMore(false) }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('pointerdown', onDown)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('pointerdown', onDown)
+    }
+  }, [more])
+  useEffect(() => setMore(false), [active])
+
+  const tab = (t: (typeof tools)[number], extra = '') => {
+    const badge = status[t.id]
+    return (
+      <a key={t.id} href={`#${t.id}`} className={`app-tab${extra}`} aria-current={t.id === active ? 'page' : undefined} aria-keyshortcuts={String(tools.indexOf(t) + 1)}>
+        <Icon name={t.icon} />
+        <span className="app-tab-name">{t.name}</span>
+        {badge && (
+          <span className={`app-tab-badge${badge.tone ? ` tone-${badge.tone}` : ''}${isAlert(badge) && t.id === 'tonight' ? ' is-summary' : ''}`} title={badge.label}>
+            <span aria-hidden="true">{badge.text}</span>
+            <span className="visually-hidden">, {badge.label}</span>
+          </span>
+        )}
+      </a>
+    )
+  }
+  const rest = tools.slice(PHONE_BAR)
+  // More keeps its three dots, so it always reads as More; while one of its tools is open it is lit and names that tool.
+  // No alert dots on the rail or the phone bar: Tonight's count is the one warning mark where figures don't fit.
+  const shown = rest.find((t) => t.id === active)
+
   return (
     <nav aria-label="Tools" className="app-tabs">
-      {tools.map((t) => {
-        const badge = status[t.id]
-        const alert = badge?.tone === 'danger' || badge?.tone === 'warn'
-        return (
-          <a key={t.id} href={`#${t.id}`} className="app-tab" aria-current={t.id === active ? 'page' : undefined} aria-keyshortcuts={String(tools.indexOf(t) + 1)}>
-            <Icon name={t.icon} />
-            <span className="app-tab-long">{t.name}</span>
-            <span className="app-tab-short" aria-hidden="true">{t.short}</span>
-            {badge && (
-              <span className={`app-tab-badge${badge.tone ? ` tone-${badge.tone}` : ''}${alert ? ' is-alert' : ''}`} title={badge.label}>
-                <span aria-hidden="true">{badge.text}</span>
-                <span className="visually-hidden">, {badge.label}</span>
-              </span>
-            )}
-          </a>
-        )
-      })}
+      {tools.map((t, i) => tab(t, i >= PHONE_BAR ? ' is-overflow' : ''))}
+      <div className="app-more-wrap" ref={moreRef}>
+        <button type="button" className={`app-tab app-more${shown ? ' is-current' : ''}`} aria-expanded={more} aria-controls="app-more-sheet" onClick={() => setMore(!more)}>
+          <Icon name="more" />
+          <span className="app-tab-name">{shown?.name ?? 'More'}</span>
+          {shown && <span className="visually-hidden">, more tools</span>}
+        </button>
+        <div id="app-more-sheet" className="app-more-sheet" hidden={!more}>
+          {rest.map((t) => tab(t))}
+        </div>
+      </div>
     </nav>
   )
 }
