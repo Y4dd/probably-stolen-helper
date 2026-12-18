@@ -223,7 +223,7 @@ export const FOOTPRINTS: { id: string; name: string; cells: [number, number][] }
   { id: '2', name: '2 in a line', cells: [[0, 0], [1, 0]] },
   { id: '3', name: '3 in a line', cells: [[0, 0], [1, 0], [2, 0]] },
   { id: '3l', name: '3, corner', cells: [[0, 0], [1, 0], [0, 1]] },
-  { id: '4l', name: '4, L', cells: [[0, 0], [1, 0], [2, 0], [2, 1]] }, // as the game stores it; modules turn but never flip
+  { id: '4l', name: '4, L', cells: [[0, 0], [1, 0], [2, 0], [2, 1]] }, // as the game stores it; modules can also turn and flip
   { id: '4j', name: '4, L flipped', cells: [[0, 0], [1, 0], [2, 0], [0, 1]] },
   { id: '4t', name: '4, T', cells: [[0, 0], [1, 0], [2, 0], [1, 1]] },
   { id: '4s', name: '4, S', cells: [[1, 0], [2, 0], [0, 1], [1, 1]] },
