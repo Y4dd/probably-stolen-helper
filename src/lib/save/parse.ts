@@ -3,6 +3,8 @@
 import { newId, type Item } from '../../features/inventory/inventory'
 import { shapeCells, type Bay, type BayItem, type BayKind } from '../../features/bay/model'
 import { MACHINES, TRAITS } from '../../features/modules/data'
+import { statsNow } from '../../features/modules/shopPlan'
+import { toShop } from './apply'
 
 /** A machine module or node as the save stores it. Stats already include strength and the multiplying traits. */
 export type SaveModule = {
@@ -128,6 +130,21 @@ function category(it: SaveItem): string {
   return ''
 }
 
+/** A machine's installed modules, with the cells each sits on. */
+function machineModules(it: SaveItem, byUuid: Map<string, SaveItem>): SaveModule[] {
+  return (it.childItems ?? []).flatMap((u) => {
+    const c = byUuid.get(u)
+    const m = c && saveModule(c)
+    if (!m) return []
+    const w = Math.max(1, num(c.itemShape, 'width'))
+    // shortcut: a flipped module is mirrored left to right before it turns; no save with a flipped module has been checked yet
+    const cells = c.itemModifiedShape?.['<flipped>k__BackingField'] === true ? m.cells.map(([a, b]) => [w - 1 - a, b] as [number, number]) : m.cells
+    const sh = { w, h: Math.max(1, num(c.itemShape, 'height')), cells, rot: ((4 - num(c.itemModifiedShape, 'orientation')) & 3) as BayItem['rot'] } // the save turns modules anticlockwise (checked: no overlaps in any bay)
+    const x = num(c.itemModifiedShape, 'minX'), y = num(c.itemModifiedShape, 'minY')
+    return [{ ...m, placed: shapeCells(sh).map(([a, b]) => [a + x, b + y] as [number, number]) }]
+  })
+}
+
 function bayItem(it: SaveItem, byUuid: Map<string, SaveItem>): BayItem {
   const w = Math.max(1, num(it.itemShape, 'width'))
   const h = Math.max(1, num(it.itemShape, 'height'))
@@ -146,6 +163,8 @@ function bayItem(it: SaveItem, byUuid: Map<string, SaveItem>): BayItem {
     rot: (num(it.itemModifiedShape, 'orientation') & 3) as BayItem['rot'],
     kind,
   }
+  const mods = hasKey(it, 'MACHINE') ? machineModules(it, byUuid) : []
+  if (mods.length) item.stats = statsNow(toShop([{ name: item.name, machineId: null, stage: 1, modules: mods }], []).machines[0])
   // what the machine draws a night, modules included, as the game saved it
   const need = value(it, 'machinery_drawn_power')?.valueInt
   if (kind === 'target' && hasKey(it, 'MACHINE') && typeof need === 'number' && need > 0) item.need = need
@@ -221,17 +240,7 @@ export function parseSave(text: string): ParsedSave {
       if (!p) continue // inventory root bag, not a real item
       if (MODULE_INVENTORIES.has(field)) {
         if (hasKey(it, 'MACHINE')) {
-          const mods = (it.childItems ?? []).flatMap((u) => {
-            const c = byUuid.get(u)
-            const m = c && saveModule(c)
-            if (!m) return []
-            const w = Math.max(1, num(c.itemShape, 'width'))
-            // shortcut: a flipped module is mirrored left to right before it turns; no save with a flipped module has been checked yet
-            const cells = c.itemModifiedShape?.['<flipped>k__BackingField'] === true ? m.cells.map(([a, b]) => [w - 1 - a, b] as [number, number]) : m.cells
-            const sh = { w, h: Math.max(1, num(c.itemShape, 'height')), cells, rot: ((4 - num(c.itemModifiedShape, 'orientation')) & 3) as BayItem['rot'] } // the save turns modules anticlockwise (checked: no overlaps in any bay)
-            const x = num(c.itemModifiedShape, 'minX'), y = num(c.itemModifiedShape, 'minY')
-            return [{ ...m, placed: shapeCells(sh).map(([a, b]) => [a + x, b + y] as [number, number]) }]
-          })
+          const mods = machineModules(it, byUuid)
           const name = it.name || it.identifier
           const kits = Math.min(2, Math.max(0, value(it, 'MODULE_UPGRADE_STAGE_INT')?.valueInt ?? 0)) // expansion kits fitted
           if (mods.length) machines.push({ name, stage: (kits + 1) as 1 | 2 | 3, machineId: MACHINES.find((m) => m.name.toLowerCase() === name.toLowerCase().replace(/^old /, ''))?.id ?? null, modules: mods })

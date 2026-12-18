@@ -1395,3 +1395,5 @@ p.bay-bar-say {
 .bay-key-abbr b {
   color: var(--text);
 }
+
+.bay-tag { font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }

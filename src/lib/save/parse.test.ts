@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { footprint, parseSave, quoteBareKeys, SaveError } from './parse'
+import { normalizeStore } from '../../features/bay/model'
 
 // Tiny hand-made fixture in the save's shape. All values are made up.
 const shape = (w: number, h: number, x = 0, y = 0, o = 0, data?: number[]) => ({
@@ -81,6 +82,8 @@ describe('parseSave', () => {
     expect([...perf.placed].sort()).toEqual([[2, 0], [2, 1], [2, 2], [3, 0]])
     expect(node).toMatchObject({ kind: 'node-medium', traits: ['support-node'] })
     expect(save.spareModules.map((s) => s.kind)).toEqual(['quality'])
+    // the bay's copy of the machine carries the same stats, so the Machine Bay can tell same-named machines apart, and storage keeps them
+    expect(normalizeStore({ bays: [save.bays[0]], active: 0 }).bays[0].items.find((i) => i.uid === 'hydro')!.stats).toMatchObject({ p: expect.any(Number), e: 0, q: 0 })
   })
 
   it('reads the version and the nested inventory JSON', () => {

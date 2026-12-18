@@ -18,6 +18,7 @@ export type BayItem = {
   kind: BayKind
   cells?: [number, number][] // optional unrotated mask for non-rectangular items, relative to top-left
   need?: number // kJ the machine draws a night; charging these comes first
+  stats?: { p: number; e: number; q: number } // a machine's module stats from the save, shown beside its name
 }
 export type Bay = { name: string; w: number; h: number; items: BayItem[] }
 export type BayStore = { bays: Bay[]; active: number } // value of "bay:layout"
@@ -221,6 +222,8 @@ export const defaultStore = (sparesCharged = false): BayStore => ({
 
 const int = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi
 
+const stats = (v: unknown) => !!v && typeof v === 'object' && ['p', 'e', 'q'].every((k) => int((v as Record<string, unknown>)[k], -9999, 9999))
+
 function cleanItem(v: unknown): BayItem | null {
   if (!v || typeof v !== 'object') return null
   const o = v as Record<string, unknown>
@@ -240,6 +243,7 @@ function cleanItem(v: unknown): BayItem | null {
     w, h, x: o.x as number, y: o.y as number, rot: o.rot as Rot, kind: o.kind as BayKind,
     ...(cells ? { cells } : {}),
     ...(int(o.need, 0, 999) ? { need: o.need as number } : {}),
+    ...(stats(o.stats) ? { stats: o.stats as BayItem['stats'] } : {}),
   }
 }
 
