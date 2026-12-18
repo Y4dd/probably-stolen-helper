@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { anneal, mulberry32, suggest } from './solver'
-import { canPlace, defaultStore, scoreBay, type Bay, type BayItem } from './model'
+import { anneal, better, mulberry32, SEARCHES, suggest } from './solver'
+import { canPlace, defaultStore, fedKj, scoreBay, type Bay, type BayItem } from './model'
+import save2 from './save2.fixture.json'
 
 const valid = (bay: Bay, items: BayItem[]) => {
   const placed: Bay = { ...bay, items: [] }
@@ -74,6 +75,16 @@ describe('bay solver', () => {
       }
     }
   })
+  it('feeds every machine in a real bay (save_2, Dec 18 2026: 136 kJ, 63 of 67 fed as saved)', () => {
+    const bay = save2 as Bay
+    expect(scoreBay(bay).kj).toBe(136)
+    expect(fedKj(bay)).toEqual({ fed: 63, need: 67 })
+    // what the page runs: several searches, best wins
+    const r = Array.from({ length: SEARCHES }, (_, k) => anneal({ bay, seed: 10 + k, iterations: 1_000_000 })).reduce(better)
+    valid(bay, r.items)
+    expect(fedKj({ ...bay, items: r.items })).toEqual({ fed: 67, need: 67 })
+    expect(r.kj).toBeGreaterThanOrEqual(152)
+  }, 30_000)
   it('leaves locked items where they are', () => {
     const bay = defaultStore().bays[0]
     bay.items = bay.items.map((it, i) => (i % 3 === 0 ? { ...it, locked: true } : it))
