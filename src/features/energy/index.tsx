@@ -14,7 +14,7 @@ import {
   chargeAfter, EXPLODE_THRESHOLD, nightsUntilIntegrity, reactorLoss, reactorOutput, STORE_POWER_THRESHOLD, type Machine,
 } from './projection'
 import { generatorText, severity, SOON_NIGHTS, simulate, status, statusText, verdict, worstFirst, type Severity, type Status } from './simulate'
-import { applyBay, bayDraw, bayTargets, KJ_PER_BLOC, readBay } from './bay'
+import { applyBay, bayDraw, bayTargets, readBay, readPerBloc } from './bay'
 import { generatorSeverity, machineColor, nightsFigure, PIPS, pips, sameMachines } from './meter'
 import AddMachine, { MachineList, OTHER } from './AddMachine'
 import './energy.css'
@@ -71,9 +71,11 @@ export default function Energy() {
     el?.select()
   }, [genAdded])
 
-  const bayItems = readBay(localStorage.getItem('bay:layout'))
+  const bayRaw = localStorage.getItem('bay:layout')
+  const bayItems = readBay(bayRaw)
+  const perBloc = readPerBloc(bayRaw)
   // The bay's own power story (the Bay and Tonight say the same words), shown where Energy's "gets" figures come from.
-  const power = bayItems ? bayPower(bayItems as unknown as BayItem[]) : null
+  const power = bayItems ? bayPower({ items: bayItems as unknown as BayItem[], psu: perBloc > 2 }) : null
   // One name per machine: repeated machines carry the bay tile's number. Stored order, so the k-th row is the k-th tile.
   const names = machineNames(machines, bayItems ?? [])
   const nameOf = (m: Machine) => names.get(m.id) ?? m.name
@@ -113,7 +115,7 @@ export default function Energy() {
   }
   const fillFromBay = () => {
     if (!bayItems) return
-    const next = applyBay(machines, bayTargets(bayItems), DEFAULT_CELL)
+    const next = applyBay(machines, bayTargets(bayItems, perBloc), DEFAULT_CELL)
     // applyBay gives fresh objects, so compare contents to tell the player when nothing changed
     if (sameMachines(next, machines)) {
       const powered = bayTargets(bayItems).some((t) => bayDraw(t) !== 'skip')
@@ -208,8 +210,8 @@ export default function Energy() {
   // How many machines "Use my bay" would add to an empty list: says what the button does before it is pressed.
   const bayCount = empty && bayItems ? bayTargets(bayItems).filter((t) => bayDraw(t) !== 'skip').length : 0
   const bayHelp = bayCount > 0
-    ? <>Your bay has {bayCount} powered {plural(bayCount, 'machine')}. This adds {bayCount === 1 ? 'it' : 'them'}, with {KJ_PER_BLOC} kJ a night per PowerBloc touching {bayCount === 1 ? 'it' : 'each'}.</>
-    : <>Adds each powered machine in your bay, with {KJ_PER_BLOC} kJ a night per PowerBloc touching it.</>
+    ? <>Your bay has {bayCount} powered {plural(bayCount, 'machine')}. This adds {bayCount === 1 ? 'it' : 'them'}, with {perBloc} kJ a night per PowerBloc touching {bayCount === 1 ? 'it' : 'each'}.</>
+    : <>Adds each powered machine in your bay, with {perBloc} kJ a night per PowerBloc touching it.</>
   // The generator row of the night table names a state on the night it starts, not on every night after.
   const genNote = (now: number, before: number) =>
     genUnset ? null

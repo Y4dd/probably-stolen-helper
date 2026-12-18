@@ -41,7 +41,7 @@ const mainInv = {
   ],
 }
 
-function fixture(version = 'VERSION 100-Rev13') {
+function fixture(version = 'VERSION 100-Rev13', psuState?: number) {
   const json = JSON.stringify({
     playerStore: {
       __type: 'PlayerStore,Assembly-CSharp',
@@ -52,6 +52,7 @@ function fixture(version = 'VERSION 100-Rev13') {
         mainInvJSON: JSON.stringify(mainInv),
         soldInvJSON: JSON.stringify({ saveItems: [item('s', 'sold_save_bag', 'x', { childItems: ['t'] }), item('t', 'tv', 'Sold TV')] }),
         tracker: { __type: 'dict', value: { BAREKEY: { a: 1 } } },
+        ...(psuState !== undefined && { networkUpgrade: { COMMERCIAL_POWER: { id: 'COMMERCIAL_POWER', cost: 350, state: psuState } } }),
       },
     },
   })
@@ -71,6 +72,13 @@ describe('quoteBareKeys', () => {
 
 describe('parseSave', () => {
   const save = parseSave(fixture())
+
+  it('marks bays with the Commercial Grade PSU only when it was bought (state 2)', () => {
+    expect(save.bays[0].psu).toBeUndefined()
+    expect(parseSave(fixture(undefined, 1)).bays[0].psu).toBeUndefined()
+    expect(parseSave(fixture(undefined, 2)).bays[0].psu).toBe(true)
+    expect(normalizeStore({ bays: parseSave(fixture(undefined, 2)).bays, active: 0 }).bays[0].psu).toBe(true)
+  })
 
   it('reads machine modules with their stats, traits and installed cells, and spare modules', () => {
     expect(save.machines).toHaveLength(1)

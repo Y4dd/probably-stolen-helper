@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type Keyboard
 import { useLocalStorage } from '../../lib/useLocalStorage'
 import { partNo } from '../../lib/partNo'
 import {
-  canPlace, CATALOG, defaultStore, dims, firstFree, fromCatalog, isExample, MAX_SIZE, newUid, normalizeStore, PRESETS,
-  scoreBay, shapeCells, STORE_KEY, type Bay, type BayItem, type BayStore, type CatalogItem, type PlaceProblem, type Rot,
+  canPlace, CATALOG, defaultStore, dims, firstFree, fromCatalog, isExample, kjPerBloc, MAX_SIZE, newUid, normalizeStore, PRESETS,
+  scoreBay, shapeCells, STORE_KEY, type Bay, type BayItem, type BayStore, type CatalogItem, type Goal, type PlaceProblem, type Rot,
 } from './model'
-import { EFFORT, NOTICEABLE_KJ, type Suggestion } from './solver'
+import { better, EFFORT, noticeableKj, SEARCHES, type AnnealResult, type Suggestion } from './solver'
 import { MY_ITEMS, paletteGroups, shortLabel } from './palette'
 import { results } from './results'
 import { links } from './links'
@@ -17,7 +17,7 @@ import { statTag } from '../modules/helpers'
 import './bay.css'
 
 type Drag = { item: BayItem; fromGrid: boolean; ox: number; oy: number; sx: number; sy: number; px: number; py: number; moved: boolean; at?: { inside: boolean; x: number; y: number } }
-type Proposal = { items: BayItem[]; kj: number; from: number; value: number; fromValue: number; text?: string }
+type Proposal = { items: BayItem[]; kj: number; from: number; value: number; fromValue: number; moved?: number; text?: string }
 
 // Parts read from a save keep the save's own ids ("powerblock"), so the parts list counts them by catalog name.
 const catalogIdOf = (it: Pick<BayItem, 'catalogId' | 'name'>) => CATALOG.find((c) => c.name === it.name)?.catalogId ?? it.catalogId
@@ -47,6 +47,7 @@ export default function BayEditor() {
   const [hint, setHint] = useState('')
   const [drag, setDrag] = useState<Drag | null>(null)
   const [effort, setEffort] = useLocalStorage<keyof typeof EFFORT>('bay:effort', 'normal')
+  const [goal, setGoal] = useLocalStorage<Goal>('bay:goal', 'machines')
   const [kept, setKept] = useLocalStorage('bay:exampleKept', false)
   const [query, setQuery] = useState('')
   const [hover, setHover] = useState<string | null>(null)
@@ -58,16 +59,17 @@ export default function BayEditor() {
   const customFold = useRef<HTMLDetailsElement>(null)
   const [custom, setCustom] = useState({ name: '', w: 2, h: 2, chargeable: true })
   const gridRef = useRef<HTMLDivElement>(null)
-  const worker = useRef<Worker | null>(null)
+  const workers = useRef<Worker[]>([])
   const justDragged = useRef(false)
   const focusNext = useRef<string | null>(null)
 
-  const { kj, value } = useMemo(() => scoreBay(bay), [bay])
+  const { kj, value } = useMemo(() => scoreBay(bay, goal), [bay, goal])
+  const per = kjPerBloc(bay) // kJ a night per PowerBloc side
   const [ideas, setIdeas] = useState<{ for: Bay; list: Suggestion[] | null } | null>(null)
   const locked = !!progress || !!proposal
   const sel = bay.items.find((i) => i.uid === selected)
 
-  useEffect(() => () => worker.current?.terminate(), [])
+  useEffect(() => () => workers.current.forEach((w) => w.terminate()), [])
   // the grid sizes its own cells in CSS; read the result, so a tile knows whether its label fits
   const [cellPx, setCellPx] = useState(40)
   useEffect(() => {
@@ -229,9 +231,14 @@ export default function BayEditor() {
   const canArrange = bay.items.some((i) => i.kind === 'bloc') && bay.items.some((i) => i.kind === 'target')
   const best = useRef<Proposal | null>(null)
   const stop = () => {
-    worker.current?.terminate()
-    worker.current = null
+    workers.current.forEach((w) => w.terminate())
+    workers.current = []
     setProgress(null)
+  }
+  const spawn = () => {
+    const w = new Worker(new URL('./bay.worker.ts', import.meta.url), { type: 'module' })
+    workers.current.push(w)
+    return w
   }
   // Stop keeps the best layout found so far.
   const finish = (msg: string) => {
@@ -240,33 +247,41 @@ export default function BayEditor() {
     if (b && b.value > b.fromValue) setProposal(b)
     else setHint(msg)
   }
+  // Several searches side by side, each with its own seed; the best (then the one with fewest moves) wins.
   const arrange = () => {
     stop()
-    const total = effort === 'thorough' ? EFFORT.thorough : EFFORT.normal
-    const w = new Worker(new URL('./bay.worker.ts', import.meta.url), { type: 'module' })
-    worker.current = w
+    const iterations = effort === 'thorough' ? EFFORT.thorough : EFFORT.normal
+    const total = iterations * SEARCHES
+    const its = new Array<number>(SEARCHES).fill(0)
+    let left = SEARCHES, top: AnnealResult | null = null
     setProgress({ it: 0, total, kj })
     setHint('')
     best.current = null
-    w.onmessage = (e: MessageEvent<{ type: string; it: number; kj: number; value: number; items: BayItem[] }>) => {
-      const m = e.data
-      if (!best.current || m.value > best.current.value) best.current = { items: m.items, kj: m.kj, from: kj, value: m.value, fromValue: value }
-      if (m.type === 'progress') return setProgress({ it: m.it, total, kj: m.kj })
-      finish(`Your layout is already the best one found (${kj} kJ a night). Run it again to try another search.`)
+    for (let k = 0; k < SEARCHES; k++) {
+      const w = spawn()
+      w.onmessage = (e: MessageEvent<{ type: string; it: number } & AnnealResult>) => {
+        const m = e.data
+        its[k] = m.it
+        if (m.type !== 'tick') {
+          top = top ? better(top, m) : m
+          best.current = { items: top.items, kj: top.kj, from: kj, value: top.value, fromValue: value, moved: top.moved }
+        }
+        if (m.type === 'done' && --left === 0) return finish(`Your layout is already the best one found (${kj} kJ a night). Run it again to try another search.`)
+        setProgress({ it: its.reduce((a, b) => a + b, 0), total, kj: top?.kj ?? kj })
+      }
+      w.onerror = () => { stop(); setHint('Auto-arrange failed to run in this browser.') }
+      w.postMessage({ bay, seed: Math.floor(Math.random() * 2 ** 31), iterations, goal })
     }
-    w.onerror = () => { stop(); setHint('Auto-arrange failed to run in this browser.') }
-    w.postMessage({ bay, seed: Math.floor(Math.random() * 2 ** 31), iterations: total })
   }
   // what-ifs: add a bloc or a cell, or take out an item that takes no charge
   const findIdeas = () => {
     stop()
-    const w = new Worker(new URL('./bay.worker.ts', import.meta.url), { type: 'module' })
-    worker.current = w
+    const w = spawn()
     const forBay = bay
     setIdeas({ for: forBay, list: null })
-    w.onmessage = (e: MessageEvent<{ list: Suggestion[] }>) => { w.terminate(); worker.current = null; setIdeas({ for: forBay, list: e.data.list }) }
-    w.onerror = () => { w.terminate(); setIdeas(null); setHint('Suggestions failed to run in this browser.') }
-    w.postMessage({ mode: 'suggest', bay, seed: Math.floor(Math.random() * 2 ** 31), iterations: EFFORT.normal / 3 })
+    w.onmessage = (e: MessageEvent<{ list: Suggestion[] }>) => { stop(); setIdeas({ for: forBay, list: e.data.list }) }
+    w.onerror = () => { stop(); setIdeas(null); setHint('Suggestions failed to run in this browser.') }
+    w.postMessage({ mode: 'suggest', bay, seed: Math.floor(Math.random() * 2 ** 31), iterations: EFFORT.normal / 3, goal })
   }
   const showIdea = (s: Suggestion) => {
     const gains = [s.gainKj > 0 && `${s.gainKj} kJ more`, s.gainFed > 0 && `${s.gainFed} kJ more to machines`].filter(Boolean).join(' and ')
@@ -274,13 +289,14 @@ export default function BayEditor() {
     setProposal({ items: s.items, kj: s.kj, from: kj, value: 0, fromValue: 0, text: `${s.text}: ${s.kj} kJ a night, ${gains} than the best arrangement of what you have now.` })
   }
   const proposalSay = !proposal ? '' : proposal.text ?? (() => {
-    const d = proposal.kj - proposal.from, g = bayPower(proposal.items).fed - bayPower(bay.items).fed
-    return `A layout with ${proposal.kj} kJ a night${d > 0 ? `, ${d} more than yours` : d < 0 ? `, ${-d} less than yours` : ''}${g > 0 ? `, and machines get ${g} kJ more of the power they draw` : ''}.`
+    const d = proposal.kj - proposal.from, g = bayPower({ ...bay, items: proposal.items }).fed - bayPower(bay).fed
+    const mv = proposal.moved ? ` Moves ${proposal.moved} part${proposal.moved > 1 ? 's' : ''}.` : ''
+    return `A layout with ${proposal.kj} kJ a night${d > 0 ? `, ${d} more than yours` : d < 0 ? `, ${-d} less than yours` : ''}${g > 0 ? `, and machines get ${g} kJ more of the power they draw` : ''}.${mv}`
   })()
 
   const viewing = !!proposal && !peek
   const shown = viewing ? proposal.items : bay.items
-  const res = useMemo(() => results({ items: shown }), [shown])
+  const res = useMemo(() => results({ items: shown, psu: bay.psu }), [shown, bay.psu])
   const shownCharged = new Map(res.charged.map((r) => [r.item.uid, r.blocs]))
   const shownLinks = useMemo(() => links(shown), [shown])
   const lit = hover ?? pointed ?? (locked ? null : selected) // the part whose PowerBloc contacts light up
@@ -288,9 +304,9 @@ export default function BayEditor() {
   // what a selected part is doing: how many PowerBlocs feed it, or how many parts it feeds
   const selSays = (it: BayItem) => {
     const n = shownLinks.filter((l) => l.bloc === it.uid || l.target === it.uid).length
-    if (it.kind === 'bloc') return n ? `feeds ${n} part${n > 1 ? 's' : ''}, +${n * 2} kJ` : 'feeds nothing here'
+    if (it.kind === 'bloc') return n ? `feeds ${n} part${n > 1 ? 's' : ''}, +${n * per} kJ` : 'feeds nothing here'
     if (it.kind === 'other') return 'never charged'
-    return n ? `+${n * 2} kJ from ${n} PowerBloc${n > 1 ? 's' : ''}` : 'not charged'
+    return n ? `+${n * per} kJ from ${n} PowerBloc${n > 1 ? 's' : ''}` : 'not charged'
   }
   const { pinned, groups } = paletteGroups(CATALOG, query)
   const chip = (c: CatalogItem) => {
@@ -341,7 +357,7 @@ export default function BayEditor() {
 
   const viewKj = progress ? progress.kj : res.kj
   // the power story (DESIGN.md "Power words"): the total is text colour; the machines figure carries the state
-  const power = useMemo(() => bayPower(shown), [shown])
+  const power = useMemo(() => bayPower({ items: shown, psu: bay.psu }), [shown, bay.psu])
   const { short } = power
   const tone = !power.need ? '' : short > 0 ? 'tone-warn' : 'tone-ok'
   const split = !power.kj ? '' : power.need ? powerSplit(power) : `${power.kj} kJ a night, all to cells and other parts`
@@ -533,11 +549,11 @@ export default function BayEditor() {
               {shown.map((it) => {
                 const n = shownCharged.get(it.uid) ?? 0
                 const d = dims(it)
-                const label = `${it.name} at column ${it.x + 1}, row ${it.y + 1}` + (it.kind === 'bloc' ? ', PowerBloc' : n ? `, charged by ${n} PowerBloc${n > 1 ? 's' : ''} (+${n * 2} kJ)` : it.kind === 'target' ? ', not charged' : '')
+                const label = `${it.name} at column ${it.x + 1}, row ${it.y + 1}` + (it.kind === 'bloc' ? ', PowerBloc' : n ? `, charged by ${n} PowerBloc${n > 1 ? 's' : ''} (+${n * per} kJ)` : it.kind === 'target' ? ', not charged' : '') + (it.locked ? ', locked' : '')
                 return (
                   <button
                     key={it.uid} type="button" data-uid={it.uid} aria-label={label} title={label} disabled={locked} tabIndex={locked ? -1 : 0}
-                    className={`bay-item bay-k-${it.kind}${n ? ' bay-charged' : ''}${hover === it.uid ? ' bay-hint' : ''}${d.w < 2 || d.h < 2 ? ' bay-small' : ''}${it.cells ? ' bay-masked' : ''}${drag?.item.uid === it.uid ? ' bay-dragging' : ''}${drag?.moved && drag.item.uid === it.uid ? ' bay-lifted' : ''}${selected === it.uid && !locked ? ' bay-selected' : ''}`}
+                    className={`bay-item bay-k-${it.kind}${n ? ' bay-charged' : ''}${hover === it.uid ? ' bay-hint' : ''}${d.w < 2 || d.h < 2 ? ' bay-small' : ''}${it.cells ? ' bay-masked' : ''}${it.locked ? ' bay-pinned' : ''}${drag?.item.uid === it.uid ? ' bay-dragging' : ''}${drag?.moved && drag.item.uid === it.uid ? ' bay-lifted' : ''}${selected === it.uid && !locked ? ' bay-selected' : ''}`}
                     style={{ '--part': colorOfPart(it), left: `calc(${it.x} * var(--bay-cell))`, top: `calc(${it.y} * var(--bay-cell))`, width: `calc(${d.w} * var(--bay-cell))`, height: `calc(${d.h} * var(--bay-cell))` } as CSSProperties}
                     onFocus={() => { if (selected !== it.uid) setHint(''); setSelected(it.uid) }}
                     onPointerDown={(e) => startDrag(e, it, true)}
@@ -548,7 +564,7 @@ export default function BayEditor() {
                   >
                     {it.cells && <Shape item={{ ...it, x: 0, y: 0 }} className="bay-mask" />}
                     {labelFits(it) && <span className="bay-label">{tileLabel(it)}{it.kind === 'target' && d.w >= 2 && d.h >= 2 && tileLabel(it) === it.name && dupNo(it)}</span>}
-                    {n > 0 && <b className="bay-gain">+{n * 2}</b>}
+                    {n > 0 && <b className="bay-gain">+{n * per}</b>}
                   </button>
                 )
               })}
@@ -579,6 +595,10 @@ export default function BayEditor() {
                         Has a cell
                       </label>
                     )}
+                    <label className="bay-check" title="Auto-arrange leaves it where it is">
+                      <input type="checkbox" checked={!!sel.locked} onChange={(e) => save({ ...bay, items: bay.items.map((o) => (o.uid === sel.uid ? { ...o, locked: e.target.checked || undefined } : o)) })} />
+                      Pin
+                    </label>
                   </p>
                 </div>
                 <span className="bay-strip-actions">
@@ -621,8 +641,8 @@ export default function BayEditor() {
                 <h3 className="bay-key-h">States</h3>
                 <ul aria-label="States">
                   <li><span className="bay-key-charged" aria-hidden="true" /> Charged</li>
-                  <li><b className="bay-gain">+2</b> kJ it gets</li>
-                  <li title="A PowerBloc side touching a part: 2 kJ a night each"><i className="bay-pip" aria-hidden="true" /> Contact</li>
+                  <li><b className="bay-gain">+{per}</b> kJ it gets</li>
+                  <li title={`A PowerBloc side touching a part: ${per} kJ a night each`}><i className="bay-pip" aria-hidden="true" /> Contact</li>
                   <li><span className="bay-key-never" aria-hidden="true" /> Never charged</li>
                 </ul>
                 {abbrevs.length > 0 && <>
@@ -701,7 +721,7 @@ export default function BayEditor() {
                     </button></li>
                   ))}
                 </ul>
-                <p className="fine">Each PowerBloc side that touches a chargeable item adds 2 kJ. {canArrange && 'Auto-arrange tries every move for you.'}</p>
+                <p className="fine">Each PowerBloc side that touches a chargeable item adds {per} kJ. {canArrange && 'Auto-arrange tries every move for you.'}</p>
               </div>
             )}
 
@@ -728,7 +748,7 @@ export default function BayEditor() {
                     ))}
                   </ul>
                 ) : (
-                  <p className="fine" aria-live="polite">No single addition or removal adds {NOTICEABLE_KJ} kJ or more, or feeds a machine more.</p>
+                  <p className="fine" aria-live="polite">No single addition or removal adds {noticeableKj(bay)} kJ or more, or feeds a machine more.</p>
                 )}
                 {ideas?.for === bay && ideas.list && ideas.list.length > 0 && <p className="fine">Each one is compared with the best arrangement of what you have now. Tap one to see it on the bay.</p>}
               </div>
@@ -738,6 +758,21 @@ export default function BayEditor() {
       </div>
 
       <div className="has-action-bar">
+        <details className="disclosure">
+          <summary>Power and goal</summary>
+          <fieldset disabled={locked} className="bay-settings">
+            <legend className="visually-hidden">Power and goal</legend>
+            <label className="bay-check">
+              <input type="checkbox" checked={!!bay.psu} onChange={(e) => { setUndo(store); setRaw({ ...store, bays: store.bays.map((b) => ({ ...b, psu: e.target.checked || undefined })) }) }} />
+              Commercial Grade PSU (each PowerBloc side gives 4 kJ, not 2). Loading your save sets this.
+            </label>
+            <p className="label">Auto-arrange aims for</p>
+            <label className="bay-check"><input type="radio" name="bay-goal" checked={goal === 'machines'} onChange={() => setGoal('machines')} /> Machines&apos; power first, then the most kJ</label>
+            <label className="bay-check"><input type="radio" name="bay-goal" checked={goal === 'kj'} onChange={() => setGoal('kj')} /> The most kJ in all, cells included</label>
+            <p className="fine">To keep a part where it is, select it and tick Pin. A pinned part shows a dot in its corner.</p>
+          </fieldset>
+        </details>
+
         <details className="disclosure">
           <summary>Reset / example</summary>
           <fieldset disabled={locked} className="bay-reset">
@@ -750,7 +785,7 @@ export default function BayEditor() {
         <details className="disclosure">
           <summary>How this works</summary>
           <p>
-            Each PowerBloc gives 2 kJ a night to every chargeable item touching its sides (corners don&apos;t count).{' '}
+            Each PowerBloc gives {per} kJ a night to every chargeable item touching its sides (corners don&apos;t count){bay.psu ? ', with the Commercial Grade PSU' : ''}.{' '}
             <a href="https://gamerblurb.com/guides/probably-stolen-power-bloc-guide">PowerBloc rules (guide)</a>
           </p>
           <p>
@@ -759,10 +794,10 @@ export default function BayEditor() {
             Right-click also turns.
           </p>
           <p>
-            Auto-arrange shows the best layout it finds, not a proven maximum. Try harder (slower) searches about three times as long.
+            Auto-arrange runs several searches at once and shows the best layout they find, not a proven maximum, moving as few parts as it can for that score. Try harder searches about three times as long.
             While a proposal is showing, switch between Proposed and Yours to compare before you apply it.
           </p>
-          <p>Each kind of part has its own colour, the same in the parts list, on the bay and in the results. A green outline means the part is charged; a dashed border means it never takes a charge. A dot on an edge is a contact, where a PowerBloc side touches a part: 2 kJ a night each. &quot;Have 3&quot; in the parts list is how many of that part are in the bay. On a tile too small for its name, hover or focus it to read the name.</p>
+          <p>Each kind of part has its own colour, the same in the parts list, on the bay and in the results. A green outline means the part is charged; a dashed border means it never takes a charge. A dot on an edge is a contact, where a PowerBloc side touches a part: {per} kJ a night each. &quot;Have 3&quot; in the parts list is how many of that part are in the bay. On a tile too small for its name, hover or focus it to read the name.</p>
           <p>
             Item sizes come from the Reference tab and from one player&apos;s Machine Bay; the items under My items are
             that player&apos;s own labels, not confirmed game names. Machines are assumed to have a cell installed; untick

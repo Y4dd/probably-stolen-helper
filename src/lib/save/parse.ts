@@ -26,8 +26,8 @@ export class SaveError extends Error {}
 const KNOWN_VERSION = /^VERSION 100-Rev\d+$/
 
 // Inner grid sizes are not in the save. Expanded = 11 x 14 per CLAUDE.md (checked against a real save's contents).
-// The standard bay's size is unverified, so it falls back to the extent of its contents.
-const BAY_SIZES: Record<string, [number, number]> = { machine_bay_ext: [11, 14] }
+// The plain bay is 6 x 8 (wikily.gg storage bays); its identifier "machine_bay" is assumed, not seen in a save yet.
+const BAY_SIZES: Record<string, [number, number]> = { machine_bay_ext: [11, 14], machine_bay: [6, 8] }
 
 // Inventories that hold things the player owns; sold, trash, hidden and the tutorial dossier are left out.
 const INVENTORIES: Record<string, string> = {
@@ -218,6 +218,9 @@ export function parseSave(text: string): ParsedSave {
     )
   }
 
+  // Commercial Grade PSU bought (store upgrade state 2, as for every other bought one): each PowerBloc side gives 4 kJ.
+  // Checked on one save: its bay's charge figures match 4 kJ per side.
+  const psu = (store.networkUpgrade as Record<string, { state?: unknown }> | undefined)?.COMMERCIAL_POWER?.state === 2
   const inventory = new Map<string, Item>()
   const bays: Bay[] = []
   const machines: SaveMachine[] = []
@@ -276,7 +279,7 @@ export function parseSave(text: string): ParsedSave {
         const extent = (axis: 'w' | 'h') =>
           Math.max(1, ...bayItems.map((b) => (axis === 'w' ? b.x : b.y) + footprint(b)[axis]))
         const [w, h] = BAY_SIZES[it.identifier] ?? [extent('w'), extent('h')]
-        bays.push({ name, w, h, items: bayItems })
+        bays.push({ name, w, h, items: bayItems, ...(psu && { psu }) })
       }
     }
   }

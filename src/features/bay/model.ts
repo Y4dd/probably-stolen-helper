@@ -19,12 +19,18 @@ export type BayItem = {
   cells?: [number, number][] // optional unrotated mask for non-rectangular items, relative to top-left
   need?: number // kJ the machine draws a night; charging these comes first
   stats?: { p: number; e: number; q: number } // a machine's module stats from the save, shown beside its name
+  locked?: boolean // auto-arrange leaves it where it is
 }
-export type Bay = { name: string; w: number; h: number; items: BayItem[] }
+/** psu: the shop has the Commercial Grade Power Supply Unit service, so each PowerBloc side gives 4 kJ, not 2. */
+export type Bay = { name: string; w: number; h: number; items: BayItem[]; psu?: boolean }
 export type BayStore = { bays: Bay[]; active: number } // value of "bay:layout"
 
 export const STORE_KEY = 'bay:layout'
-export const KJ_PER_PAIR = 2
+export const KJ_PER_PAIR = 2 // without the Commercial Grade PSU
+/** kJ a night for each PowerBloc touching a part: 2, or 4 with the Commercial Grade PSU (confirmed from a save's charge figures). */
+export const kjPerBloc = (bay: Pick<Bay, 'psu'>) => (bay.psu ? 2 * KJ_PER_PAIR : KJ_PER_PAIR)
+/** What auto-arrange aims for: machines' power draw first, or the most kJ in all. */
+export type Goal = 'machines' | 'kj'
 export const MAX_SIZE = 30
 
 export type Rot = BayItem['rot']
@@ -67,26 +73,32 @@ export function canPlace(bay: Bay, item: BayItem, ignoreUid = item.uid): PlacePr
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]]
 
 // kJ/night plus, per target uid, how many PowerBlocs charge it.
-/** Search score in pair units: every pair counts, and pairs that cover a machine's power need count three times. */
-export function bayValue(items: BayItem[], charged: Map<string, number>) {
+/** Pairs that count toward a machine's need weigh this much more with the 'machines' goal. */
+export const NEED_WEIGHT = 2
+/**
+ * Search score in pair units: every pair counts, and with the 'machines' goal pairs that cover a machine's power need
+ * count three times (the solver uses the same rule).
+ */
+export function bayValue(items: BayItem[], charged: Map<string, number>, per = KJ_PER_PAIR, goal: Goal = 'machines') {
   let pairs = 0, covered = 0
   for (const it of items) {
     const n = charged.get(it.uid) ?? 0
     pairs += n
-    if (it.need) covered += Math.min(n, Math.ceil(it.need / KJ_PER_PAIR))
+    if (it.need) covered += Math.min(n, Math.ceil(it.need / per))
   }
-  return pairs + 2 * covered
+  return pairs + (goal === 'machines' ? NEED_WEIGHT * covered : 0)
 }
 
 /** kJ a night that reaches machines' needs, and the total they need. */
-export function fedKj(items: BayItem[]) {
-  const { charged } = scoreBay({ items })
+export function fedKj(bay: Pick<Bay, 'items' | 'psu'>) {
+  const { charged } = scoreBay(bay)
+  const per = kjPerBloc(bay)
   let fed = 0, need = 0
-  for (const it of items) if (it.need) { need += it.need; fed += Math.min(it.need, (charged.get(it.uid) ?? 0) * KJ_PER_PAIR) }
+  for (const it of bay.items) if (it.need) { need += it.need; fed += Math.min(it.need, (charged.get(it.uid) ?? 0) * per) }
   return { fed, need }
 }
 
-export function scoreBay(bay: Pick<Bay, 'items'>): { kj: number; value: number; charged: Map<string, number> } {
+export function scoreBay(bay: Pick<Bay, 'items' | 'psu'>, goal: Goal = 'machines'): { kj: number; value: number; charged: Map<string, number> } {
   const own = new Map<string, BayItem>()
   for (const it of bay.items) for (const [x, y] of cellsOf(it)) own.set(x + ',' + y, it)
   const charged = new Map<string, number>()
@@ -102,7 +114,8 @@ export function scoreBay(bay: Pick<Bay, 'items'>): { kj: number; value: number; 
     pairs += seen.size
     for (const u of seen) charged.set(u, (charged.get(u) ?? 0) + 1)
   }
-  return { kj: pairs * KJ_PER_PAIR, value: bayValue(bay.items, charged), charged }
+  const per = kjPerBloc(bay)
+  return { kj: pairs * per, value: bayValue(bay.items, charged, per, goal), charged }
 }
 
 // First free spot scanning rows top to bottom, trying both orientations. null = no room.
@@ -244,6 +257,7 @@ function cleanItem(v: unknown): BayItem | null {
     ...(cells ? { cells } : {}),
     ...(int(o.need, 0, 999) ? { need: o.need as number } : {}),
     ...(stats(o.stats) ? { stats: o.stats as BayItem['stats'] } : {}),
+    ...(o.locked === true ? { locked: true } : {}),
   }
 }
 
@@ -255,7 +269,7 @@ export function normalizeStore(raw: unknown, fallback: () => BayStore = defaultS
   const bays: Bay[] = []
   for (const b of r.bays) {
     if (!b || !int(b.w, 1, MAX_SIZE) || !int(b.h, 1, MAX_SIZE)) continue
-    const bay: Bay = { name: typeof b.name === 'string' && b.name ? b.name : 'Bay', w: b.w, h: b.h, items: [] }
+    const bay: Bay = { name: typeof b.name === 'string' && b.name ? b.name : 'Bay', w: b.w, h: b.h, items: [], ...(b.psu === true ? { psu: true } : {}) }
     const uids = new Set<string>()
     for (const v of Array.isArray(b.items) ? b.items : []) {
       let it = cleanItem(v)

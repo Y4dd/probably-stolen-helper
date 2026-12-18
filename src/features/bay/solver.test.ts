@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { anneal, suggest } from './solver'
+import { anneal, mulberry32, suggest } from './solver'
 import { canPlace, defaultStore, scoreBay, type Bay, type BayItem } from './model'
 
 const valid = (bay: Bay, items: BayItem[]) => {
@@ -11,14 +11,15 @@ const valid = (bay: Bay, items: BayItem[]) => {
 }
 
 describe('bay solver', () => {
-  it('improves the in-game layout from 42 kJ to at least 46 kJ, keeping every item valid', () => {
+  it('improves the example layout from 44 kJ to at least 48 kJ, keeping every item valid', () => {
     const bay = defaultStore().bays[0]
     const { kj, items } = anneal({ bay, seed: 2, iterations: 300_000 })
     valid(bay, items)
     expect(items.map((i) => i.uid)).toEqual(bay.items.map((i) => i.uid))
     expect(items.map((i) => i.kind)).toEqual(bay.items.map((i) => i.kind))
     expect(scoreBay({ items }).kj).toBe(kj)
-    expect(kj).toBeGreaterThanOrEqual(46)
+    expect(scoreBay(bay).kj).toBe(44)
+    expect(kj).toBeGreaterThanOrEqual(48)
   }, 30_000)
 
   it('works on a small grid and finds the best spot for two cells around one bloc', () => {
@@ -45,7 +46,7 @@ describe('bay solver', () => {
   })
   it('returns the layout unchanged when there is nothing to charge', () => {
     const bay: Bay = { name: 't', w: 3, h: 3, items: [] }
-    expect(anneal({ bay, seed: 1, iterations: 1000 })).toEqual({ kj: 0, value: 0, items: [] })
+    expect(anneal({ bay, seed: 1, iterations: 1000 })).toEqual({ kj: 0, value: 0, items: [], moved: 0 })
   })
   it('suggests a PowerBloc when one more would charge something, and never an item removal that gains nothing', () => {
     const one = (uid: string, kind: BayItem['kind'], x: number, w: number, h: number): BayItem => ({ uid, catalogId: uid, name: uid, w, h, x, y: 0, rot: 0, kind })
@@ -57,5 +58,37 @@ describe('bay solver', () => {
     expect(r.list.map((x) => x.text)).toContain('Add a PowerBloc')
     expect(r.list.map((x) => x.text)).not.toContain('Take out junk')
     expect(r.list.every((x) => x.gainKj >= 4 || x.gainFed > 0)).toBe(true)
+  })
+  it('keeps its own running score equal to scoreBay for both goals, with and without the PSU', () => {
+    const ex = defaultStore().bays[0]
+    const rand = mulberry32(7)
+    for (let k = 0; k < 8; k++) {
+      // machines with random draws, so need caps come into play
+      const bay = { ...ex, psu: k % 2 === 1, items: ex.items.map((it) => (it.kind === 'target' && rand() < 0.5 ? { ...it, need: 2 + Math.floor(rand() * 12) } : it)) }
+      for (const goal of ['machines', 'kj'] as const) {
+        const r = anneal({ bay, seed: k + 1, iterations: 40_000, goal })
+        valid(bay, r.items)
+        expect(r.value).toBe(scoreBay({ ...bay, items: r.items }, goal).value)
+        expect(r.value).toBeGreaterThanOrEqual(scoreBay(bay, goal).value)
+        expect(r.kj % (bay.psu ? 4 : 2)).toBe(0)
+      }
+    }
+  })
+  it('leaves locked items where they are', () => {
+    const bay = defaultStore().bays[0]
+    bay.items = bay.items.map((it, i) => (i % 3 === 0 ? { ...it, locked: true } : it))
+    const r = anneal({ bay, seed: 4, iterations: 100_000 })
+    valid(bay, r.items)
+    r.items.forEach((it, i) => { if (bay.items[i].locked) expect(it).toBe(bay.items[i]) })
+  })
+  it('moves only what it needs: an item that adds nothing stays home', () => {
+    const one = (uid: string, kind: BayItem['kind'], x: number, y = 0): BayItem => ({ uid, catalogId: uid, name: uid, w: 1, h: 1, x, y, rot: 0, kind })
+    // a bloc and a cell apart, plus junk that never matters
+    const bay: Bay = { name: 't', w: 6, h: 3, items: [one('b', 'bloc', 0), one('c', 'target', 5), one('j1', 'other', 2, 2), one('j2', 'other', 4, 2)] }
+    const r = anneal({ bay, seed: 1, iterations: 20_000 })
+    expect(r.kj).toBe(2)
+    expect(r.moved).toBeLessThanOrEqual(2)
+    expect(r.items[2]).toBe(bay.items[2])
+    expect(r.items[3]).toBe(bay.items[3])
   })
 })

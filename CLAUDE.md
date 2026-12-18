@@ -14,10 +14,15 @@ Standout feature: a Machine Bay layout optimizer that maximizes PowerBloc energy
   (machines with a cell installed count). **4 kJ** with the Commercial Grade Power Supply Unit upgrade.
 - Adjacency is **edge contact only**: the 8 cells along its 4 sides. Diagonal/corner contact does not count.
 - Multiple PowerBlocs stack on the same target (2 blocs = 4 kJ, 3 = 6 kJ).
-- An item touching the same bloc on several cells is assumed to count **once** per bloc (guides don't say; our model assumes this).
+- An item touching the same bloc on several cells counts **once** per bloc (guides don't say; confirmed from the user's saves, Dec 18 2026:
+  a cell touching two blocs over three contact cells went 16 to 24 kJ in one night with the PSU).
 - Bloc and target must be in the same container (e.g. Machine Bay).
 - Not charged: cells inside a Recharger, Disposable Batteries, Hypertech Power Cells, Current Converters.
-- Requires store power (Power Service paid). Charging happens overnight. Batteries cap at max charge.
+- Requires store power (Power Service paid). Charging happens overnight. Batteries cap at max charge: the night's charge
+  comes first, capped at max (the excess is lost), then the machine draws (a full Evaporator drawing 12 went 100 to 88).
+  An idle machine draws 0.
+- The PSU is in the save: `playerStore.value.networkUpgrade.COMMERCIAL_POWER.state === 2` means bought (the user's save has it,
+  and its charge figures match 4 kJ per side). The importer sets `psu` on the bay; the Bay page has a toggle.
 - Generator: powers store while integrity > 25, loses integrity nightly, explodes at 0; gives 1-4 kJ to adjacent cells by upgrade.
 - Other systems mentioned in guides: ~30 machines (crops, water/chemical processing, rats, fish, selling, guarding),
   item "heat" when stolen, contraband legality, appraisal, ruined-machine salvage layouts, vendors (Dr. Jackson, Joe Wild).
@@ -25,12 +30,17 @@ Standout feature: a Machine Bay layout optimizer that maximizes PowerBloc energy
 
 ## Bay optimizer: what's done
 
-- `solver/` holds a working prototype for the user's Machine Bay (Expanded): **11 columns x 14 rows**.
+- The app's optimizer is `src/features/bay/solver.ts` (simulated annealing with incremental scoring, 4 searches in parallel
+  Web Workers, then a pass that sends moved parts back home where the score holds). About 0.5 s per auto-arrange on an
+  11 x 14 bay (was about 10 s before Dec 18 2026). It supports pinned parts and two goals (machines' power first, or most kJ).
+- `solver/` holds the original Python prototype for the user's Machine Bay (Expanded): **11 columns x 14 rows**.
 - Items modeled (w x h): 2 Filters 3x4, 3 Grow tubes 3x4, Grey unit 3x3, Pink unit (2x3 + 1x2 canister on its right,
   lower two rows; L-shape), 4 loose cells 2x1, 6 PowerBlocs 2x2, plus clutter (1x2 cells/devices, 2x1 floppy, 4 seed packs 1x1).
-- Score = number of (bloc, target) adjacency pairs x 2 kJ.
-- Result: user's current layout = **42 kJ/night**; best found = **52 kJ/night**. CP-SAT and simulated annealing both plateaued
-  at 52 across many runs (not proven optimal; CP-SAT bound is loose).
+- Score = number of (bloc, target) adjacency pairs x 2 kJ (x 4 kJ with the PSU).
+- Prototype result on the screenshot layout (the app's built-in example): it scores **44 kJ/night** under the app's model
+  (the prototype said 42); best found = **52 kJ/night**. CP-SAT and simulated annealing both plateaued at 52 (not proven optimal).
+- User's real bay from `save_2.es3` (Dec 18 2026, with the PSU): 25 parts, 9 PowerBlocs, 8 machines drawing 67 kJ/night.
+  As saved: **136 kJ/night**, machines fed 63 of 67. Best found: **156 kJ/night**, machines fed 67 of 67.
 - Assumptions: machines ARE rotatable in-game (confirmed by the user, Dec 2026; the save stores a 0-3 rotation), cells rotatable, every machine has a cell, green-capped items and black spare cylinders not chargeable.
 - Files:
   - `solve.py` — OR-Tools CP-SAT model. Flags: `<seconds>`, `--noclutter`, `--spares`, `--rot`, `--hint` (uses best_sa.json).

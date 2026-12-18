@@ -1,6 +1,6 @@
 // "Use my bay" at import time: the bay a save brings in also fills Energy's Power monitor, so Tonight's verdict is
 // complete without a trip to Energy. Composes Energy's own exports; no maths of its own.
-import { applyBay, bayTargets, readBay } from '../../features/energy/bay'
+import { applyBay, bayTargets, readBay, readPerBloc } from '../../features/energy/bay'
 import { CELL_PRESETS } from '../../features/energy/data'
 import type { Machine } from '../../features/energy/projection'
 
@@ -8,7 +8,8 @@ export const ENERGY_KEY = 'energy:machines'
 
 /** Energy's machine list after reading this bay store, or null when the bay has no powered machine to add. */
 export function energyFromBay(prevRaw: string | null, bayStore: unknown): Machine[] | null {
-  const items = readBay(JSON.stringify(bayStore))
+  const raw = JSON.stringify(bayStore)
+  const items = readBay(raw)
   if (!items) return null
   let prev: Machine[] = []
   try {
@@ -17,6 +18,6 @@ export function energyFromBay(prevRaw: string | null, bayStore: unknown): Machin
   } catch {
     // unreadable: start from an empty list
   }
-  const next = applyBay(prev, bayTargets(items), CELL_PRESETS[0].capacity)
+  const next = applyBay(prev, bayTargets(items, readPerBloc(raw)), CELL_PRESETS[0].capacity)
   return next.length ? next : null
 }

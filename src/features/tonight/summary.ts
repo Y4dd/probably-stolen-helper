@@ -63,7 +63,7 @@ function bay(get: Get): Tonight['bay'] {
   const store = normalizeStore(raw, () => ({ bays: [], active: 0 }))
   const b = store.bays[store.active]
   if (!b) return null
-  const f = fedKj(b.items)
+  const f = fedKj(b)
   return { name: b.name, kj: scoreBay(b).kj, example: isExample(b), short: f.need - f.fed }
 }
 
