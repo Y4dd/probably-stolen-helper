@@ -1,106 +1,395 @@
-/* Modules: a machine picker, a planner window in the machine's Bay colour, and the targets beside it. */
-.tone-up { color: var(--ok); }
-.tone-down { color: var(--danger); }
+/* Modules. One machine: machines | your modules | best layout and what it reaches. Whole shop: one ranked list.
+   Built from the shared .win / .seg / .chip / .rows / .stats / .meter / .callout / .empty; only page-local pieces live here. */
+.mod-up { color: var(--ok); }
+.mod-down { color: var(--danger); }
 
-/* machine picker: chips tinted with each machine's Bay colour, filled when chosen */
-.mod-machines {
-  display: flex;
-  flex-wrap: wrap;
+/* the stack already spaces the footer fold */
+.mod > .disclosure { margin-top: 0; }
+
+/* a module type's cap colour (red Performance, gold Quality, green Efficiency) as a dot: style="--chip: …" */
+.mod-dot {
+  flex: none;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--chip, var(--control));
+}
+
+.mod .seg > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   gap: 6px;
-  margin-bottom: 16px;
 }
 
-.mod-machine {
-  --chip: var(--part);
-  --chip-ink: var(--ink);
-}
+.mod .seg > button[aria-pressed='true'] .mod-dot { background: currentColor; }
 
-/* page chips keep a comfortable tap size; colour and selected fill come from the shared .chip */
-.mod .chip {
-  min-height: 32px;
-  padding: 4px 12px;
-  font-size: 0.9rem;
-}
-
-.mod-work {
+/* ---------- One machine ---------- */
+.mod-one {
   display: grid;
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-4);
   align-items: start;
 }
 
-@media (min-width: 960px) {
-  .mod-work { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .mod-result { position: sticky; top: 16px; }
+.mod-nav { min-width: 0; }
+
+.mod-chipnav {
+  flex: 1 1 100%;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
 }
 
-.mod-goals { margin-top: 16px; }
+.mod-chipnav .chip {
+  flex: none;
+  min-height: 32px;
+  white-space: nowrap;
+}
 
+.mod-machines { display: none; }
 
+@media (min-width: 641px) {
+  /* room to show every machine: wrap instead of scrolling sideways */
+  .mod-chipnav {
+    flex-wrap: wrap;
+    overflow: visible;
+    padding-inline-end: 0;
+    mask-image: none;
+  }
+}
+
+@media (min-width: 960px) {
+  .mod-one { grid-template-columns: minmax(0, 1fr) minmax(0, 380px); }
+  .mod-nav { grid-column: 1 / -1; }
+
+  /* the answer stays in view while the module list scrolls; a long target list scrolls inside it */
+  .mod-side {
+    position: sticky;
+    top: var(--sticky-top);
+    max-height: calc(100dvh - var(--gutter));
+    box-sizing: border-box;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    margin: 0 calc(var(--s-2) * -1) calc(var(--s-4) * -1);
+    padding: 0 var(--s-2) var(--s-4); /* keeps the windows' shadows from being cut by the scroll box */
+  }
+}
+
+@media (min-width: 1180px) {
+  .mod-one { grid-template-columns: 208px minmax(0, 1fr) 380px; }
+
+  .mod-nav {
+    grid-column: auto;
+    position: sticky;
+    top: var(--sticky-top);
+    display: grid;
+    gap: var(--s-4);
+  }
+
+  .mod-nav .mod-switch { flex: 1; display: flex; }
+  .mod-nav .mod-switch > button { flex: 1; padding-inline: var(--s-1); }
+  .mod-chipnav { display: none; }
+  .mod-machines { display: block; }
+}
+
+.mod-machines .row {
+  gap: 10px;
+  min-height: 36px;
+  padding: var(--s-1) var(--s-3);
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+/* .row sets its own background, so the shared pressed fill needs saying again here */
+.mod-machines .row[aria-pressed='true'] {
+  background: var(--select);
+  color: #fff;
+}
+
+.mod-machines .row[aria-pressed='true'] .fine { color: inherit; }
+
+/* group heads inside "Your modules" */
+.mod-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  min-height: 24px;
+  margin: 0 0 6px;
+  max-width: none;
+}
+
+.mod-tray + .mod-head { margin-top: 14px; }
+.mod-clear { padding: 0 var(--s-2); font-size: var(--text-sm); }
+
+/* the tray: every module type as a compact tile; tap to add one */
+.mod-tray {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 6px;
+}
+
+.mod-tile {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  display: grid;
+  align-content: center;
+  gap: 1px;
+  padding: 5px var(--s-2);
+  border-color: var(--border);
+  background: var(--surface-2);
+  text-align: left;
+}
+
+.mod-tile:has(.mod-tile-have) { padding-right: 28px; }
+
+.mod-tile:hover:not(:disabled) {
+  border-color: var(--c);
+  background: color-mix(in srgb, var(--c) 14%, var(--surface-2));
+}
+
+.mod-tile:active { background: color-mix(in srgb, var(--c) 24%, var(--surface-2)); }
+
+.mod-tile-name {
+  display: flex;
+  gap: 6px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+/* the coloured cap, like the module ends in game */
+.mod-tile-name::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 0.3em;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.mod-tile-stats { padding-left: 14px; }
+
+.mod-tile-stats {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.3;
+}
+
+.mod-tile-have {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  min-width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--c);
+  color: var(--ink);
+  font-size: var(--text-xs);
+  line-height: 1;
+  animation: mod-pop var(--dur-slow) var(--ease);
+}
+
+@keyframes mod-pop {
+  from { transform: scale(1.6); }
+}
 
 /* a module's footprint, drawn small in its type colour */
 .mod-mini {
   display: inline-grid;
   gap: 1px;
-  margin-right: 8px;
   vertical-align: middle;
 }
 
 .mod-mini i { border-radius: 1px; }
 
-/* goal switch: one button per stat that matters here, filled with that stat's cap colour */
-.mod-goal {
+/* modules in this machine: dense rows, hairlines edge to edge; a row opens its shape and trait editor */
+.mod-slots {
+  list-style: none;
+  margin: 0 -12px -10px;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+
+.mod-slot { border-bottom: 1px solid var(--border); }
+.mod-slot:last-child { border-bottom: 0; }
+.mod-slot.is-open { background: var(--surface-2); }
+
+.mod-slot-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: var(--s-2);
+}
+
+.mod-slot-pick {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 5px var(--s-1) 5px 10px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-weight: 400;
+  text-align: left;
+}
+
+.mod-slot-pick > .icon {
+  color: var(--muted);
+  transition: transform var(--dur) var(--ease);
+}
+
+.mod-slot-pick > .icon { transform: rotate(-90deg); }
+.mod-slot.is-open .mod-slot-pick > .icon { transform: none; }
+
+.mod-slot-glyph {
+  flex: none;
+  width: 30px;
+  display: grid;
+  place-items: center;
+}
+
+.mod-slot-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.mod-slot-name {
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.mod-slot-facts {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  gap: 2px var(--s-2);
+}
+
+.mod-stepper {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.mod-stepper b {
+  min-width: 2ch;
+  text-align: center;
+}
+
+.mod-slot .mod-x:hover:not(:disabled) { color: var(--danger); }
+
+@media (min-width: 641px) {
+  .mod-slot-head button.icon {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+.mod-left {
+  margin: 0;
+  padding: 0 var(--s-3) 10px 70px;
+  max-width: none;
+}
+
+.mod-left button {
+  margin-left: var(--s-1);
+  padding: 1px 10px;
+  font-size: inherit;
+  color: var(--text);
+}
+
+.mod-slot-edit {
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-1) var(--s-3) 14px 70px;
+}
+
+.mod-slot-edit p { margin: 0; }
+.mod-slot-edit .field { justify-items: start; }
+
+.mod-shapes,
+.mod-traits {
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  margin-bottom: 12px;
 }
 
-.mod-goal span {
-  font-weight: 600;
-  margin-right: 4px;
-}
-
-
-.mod-bay-wrap { position: relative; }
-
-/* sits over the empty grid so a blank bay reads as "nothing yet", not as a failure */
-.mod-bay-empty {
-  position: absolute;
-  inset: 0;
+.mod-shapes button {
+  width: 40px;
+  height: 40px;
+  padding: 0;
   display: grid;
   place-items: center;
-  margin: 0;
-  padding: 16px 12%;
-  text-align: center;
-  font-weight: 600;
-  color: var(--text);
-  text-shadow: 0 1px 2px #000;
+  border-color: var(--border);
 }
 
-.mod-bay-empty { align-content: center; gap: 12px; }
-.mod-bay-shop { text-shadow: none; }
+.mod-shapes button[aria-pressed='true'] { border-color: var(--chip); }
+.mod-traits button:disabled { opacity: 0.45; }
+.mod-none { margin-top: 2px; padding-block: var(--s-5); }
+.mod-remove { display: none; }
 
-.mod-leftout { margin: 0 0 14px; }
+/* Best layout: the goal, the bay, what it adds up to */
+.mod-ctl,
+.mod-size {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
 
-.mod-how { margin-top: 10px; }
-.mod-how summary { font-size: 0.85rem; }
+.mod-ctl { margin-bottom: 10px; }
+.mod-ctl .seg { flex: 1; display: flex; }
+.mod-ctl .seg > button { flex: 1 1 auto; padding-inline: var(--s-2); }
+.mod-size .seg > button { padding-inline: 10px; }
+
+/* under the bay: what went in, and the bay's size */
+.mod-under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-1) var(--s-3);
+  min-height: 34px;
+  margin-top: 6px;
+}
+
+.mod-warn { color: var(--warn); font-weight: 600; }
+
+.mod-bay-wrap { position: relative; }
 
 /* the bay: dark slots like the game's, pieces in their cap colour */
 .mod-bay {
   display: grid;
   gap: 3px;
-  max-width: calc(var(--bw) * 56px);
-  margin: 0 auto 14px;
+  max-width: calc(var(--bw) * 42px);
+  margin: 0 auto;
   padding: 6px;
   border-radius: var(--radius);
-  background: #16181b;
+  background: var(--floor);
 }
 
 .mod-cell {
   aspect-ratio: 1;
-  border-radius: 5px;
-  background: #2b3035;
+  border-radius: var(--radius-sm);
+  background: var(--gridline);
   display: grid;
   place-items: center;
   position: relative;
@@ -113,9 +402,7 @@
   color: var(--ink);
 }
 
-.mod-cell.is-node {
-  background: color-mix(in srgb, var(--c) 70%, #16181b);
-}
+.mod-cell.is-node { background: color-mix(in srgb, var(--c) 70%, var(--floor)); }
 
 /* fill the gap between cells of the same piece, so each piece reads as one part */
 .mod-cell.join-r::after,
@@ -135,269 +422,489 @@
   z-index: 1;
 }
 
-/* title bar stays grey like every other card; the machine colour rides on a dot */
-.mod-title-dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: 8px;
-  border-radius: 50%;
-  background: var(--part);
-  vertical-align: -1px;
+/* sits over the empty grid so a blank bay reads as "nothing yet", not as a failure */
+.mod-bay-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: var(--s-3);
+  padding: var(--s-3) 10%;
+  text-align: center;
 }
 
-/* totals: three stats plus power, each with what it does on this machine */
+.mod-bay-empty p {
+  margin: 0;
+  font-weight: 600;
+  text-shadow: 0 1px 3px var(--floor);
+}
+
+/* names the two-letter marks on the grid */
+.mod-key {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px var(--s-3);
+  margin: var(--s-2) 0 0;
+  padding: 0;
+}
+
+.mod-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.mod-key b { color: var(--text); }
+
+.mod-placed { margin: 0; }
+.mod-placed b { color: var(--text); }
+.mod-leftnote { margin: 6px 0 0; max-width: none; }
+
+/* totals: one line per stat, figures in a column, what the stat does here beside it */
 .mod-totals {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
-  gap: 8px;
-  margin: 0 0 14px;
+  gap: 6px;
+  margin: var(--s-3) 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
 }
 
-.mod-total {
-  padding: 10px 12px;
-  border-radius: var(--radius);
-  background: var(--surface-2);
-}
-
-.mod-total.is-off { opacity: 0.6; }
-
-.mod-total dt {
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--muted);
-}
-
-.mod-total dd {
-  margin: 2px 0;
-  display: flex;
+.mod-totals > div {
+  display: grid;
+  grid-template-columns: 104px 58px minmax(0, 1fr);
   align-items: baseline;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: var(--s-3);
 }
 
-.mod-total dd b {
-  font: 700 1.75rem/1.1 var(--font);
-}
-
-.mod-total small {
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-
-.mod-total p {
-  margin: 0;
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-
-
-
-.mod-empty {
-  margin: 8px 0 0;
-  color: var(--muted);
-}
-
-.mod-slots {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 6px;
-}
-
-.mod-slot {
-  padding: 8px 10px;
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--c) 7%, var(--surface-2));
-  border: 1.5px solid color-mix(in srgb, var(--c) 45%, transparent);
-}
-
-/* name, chips, then count and remove pinned right; chips drop to a second line when narrow */
-.mod-slot-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+.mod-totals dt {
+  display: flex;
   align-items: center;
-  gap: 6px 10px;
+  gap: 6px;
+  font-weight: 600;
 }
 
-.mod-slot-name {
-  font-weight: 700;
-  min-width: 9ch;
+.mod-totals dd {
+  margin: 0;
+  max-width: none;
 }
 
-.mod-chips {
-  display: inline-flex;
-  gap: 4px;
-  flex: 1;
-  flex-wrap: wrap;
+.mod-fig {
+  font: 700 var(--text-lg) / 1.2 var(--font);
+  text-align: right;
+  white-space: nowrap;
 }
 
-.mod-chip {
-  padding: 1px 7px;
-  border-radius: 5px;
-  font: 700 0.8rem/1.5 var(--font);
-  color: var(--ink);
-}
+.mod-totals .is-off .mod-fig { color: var(--muted); }
 
-.mod-chip.is-up { background: var(--ok); }
-.mod-chip.is-down { background: var(--danger); }
+.mod-how { margin-top: 10px; }
+.mod-how summary { font-size: var(--text-sm); }
+.mod-how p { margin: 6px 0 0; }
 
-.mod-stepper {
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid var(--control);
-  border-radius: var(--radius);
-}
-
-.mod-stepper button {
-  width: 32px;
-  height: 32px;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font-weight: 700;
-}
-
-.mod-stepper span {
-  min-width: 2.5ch;
-  text-align: center;
-  font-weight: 700;
-}
-
-.mod-x {
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  color: var(--muted);
-}
-
-.mod-x:hover { color: var(--danger); }
-
-
-
-
-.mod-clear { margin-top: 10px; }
-
-/* targets */
+/* What you need: reached thresholds fold to one line, the rest show how far and what would close the gap */
 .mod-targets {
   list-style: none;
-  margin: 0 0 10px;
-  padding: 0;
-  display: grid;
-  gap: 10px;
-}
-
-.mod-target-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  align-items: baseline;
-}
-
-.mod-target-name {
-  font-weight: 600;
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.mod-target-need {
-  white-space: nowrap;
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-.mod-target-need b {
-  font: 700 1.1rem/1 var(--font);
-  color: var(--warn);
-}
-
-.mod-target.is-done .mod-target-need b { color: var(--ok); }
-
-.mod-bar {
-  display: block;
-  height: 6px;
-  margin: 5px 0 3px;
-  border-radius: 3px;
-  background: var(--bg);
-  overflow: hidden;
-}
-
-.mod-bar i {
-  display: block;
-  height: 100%;
-  background: var(--warn);
-}
-
-.mod-target.is-done .mod-bar i { background: var(--ok); }
-
-.mod-target-how {
   margin: 0;
-  font-size: 0.85rem;
-  color: var(--muted);
+  padding: 0;
 }
 
-.mod-target-how b { color: var(--text); }
-
-.mod-ok {
-  color: var(--ok);
-  font-weight: 700;
-}
-
-.mod-fine,
-.mod-src,
-.mod-note {
-  margin: 6px 0 0;
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-.mod-note { color: var(--text); }
-
-.mod-src a { color: var(--link); }
-
-.mod-table-wrap { overflow-x: auto; }
-
-.mod-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.9rem;
-}
-
-.mod-table th,
-.mod-table td {
-  padding: 6px 8px;
-  text-align: left;
+.mod-target {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+  padding: 7px var(--s-3);
   border-bottom: 1px solid var(--border);
 }
 
-.mod-table thead th {
-  font-size: 0.8rem;
-  color: var(--muted);
+.mod-target-mark {
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--control);
+  border-radius: 50%;
 }
 
-.mod-table td:nth-child(2),
-.mod-table td:nth-child(3),
-.mod-table td:nth-child(4),
-.mod-table td:nth-child(5) {
-  font: 700 0.95rem/1.2 var(--font);
+.mod-target.is-done .mod-target-mark {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: var(--ink);
+}
+
+.mod-target.is-done {
+  display: block;
+  padding: 0;
+}
+
+.mod-target.is-done summary {
+  display: grid;
+  grid-template-columns: 16px auto minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 36px;
+  padding: 0 var(--s-3);
+  list-style: none;
+  color: var(--text);
+}
+
+.mod-target.is-done summary::-webkit-details-marker { display: none; }
+.mod-target.is-done summary:hover { background: var(--surface-2); }
+
+.mod-target.is-done summary .fine {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.mod-target.is-done summary > .icon:last-child {
+  color: var(--muted);
+  transform: rotate(-90deg);
+  transition: transform var(--dur) var(--ease);
+}
+
+.mod-target.is-done details[open] summary > .icon:last-child { transform: none; }
+
+.mod-target.is-done ul {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--s-3) var(--s-2) 36px;
+  display: grid;
+  gap: 2px;
+}
+
+.mod-target.is-done li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.mod-target.is-done li b { color: var(--text); }
+.mod-target.is-done li .sticker { margin-left: 6px; }
+
+.mod-target-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+
+.mod-target-need {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.mod-target-need b { color: var(--text); }
+
+.mod-target-gap {
+  grid-column: 2 / -1;
+  display: grid;
+  gap: var(--s-1);
+  padding-bottom: 2px;
+}
+
+.mod-target-gap p { margin: 0; }
+.mod-target-gap b { color: var(--warn); }
+
+.mod-goals-foot {
+  display: grid;
+  gap: 6px;
+  padding: 10px var(--s-3);
+}
+
+.mod-goals-foot p,
+.mod-goals-foot .mod-how { margin: 0; }
+
+.mod-note { color: var(--text); }
+.mod-src { margin: 6px 0 0; }
+
+/* ---------- Whole shop ----------
+   One ranked list. Each machine is a small grid: rank, name, what to do, reorder; a Plan row adds its goal and share.
+   Phone first: every control full width under its label. */
+.shop-status:not(:empty) { padding: var(--s-3) var(--s-3) 0; }
+.shop-how p + p,
+.shop-done p + p { margin-top: 2px; }
+.shop-how p,
+.shop-done p { max-width: none; }
+
+.shop-machine + .shop-machine { border-top: 1px solid var(--border); }
+.shop-machine.is-moved { animation: mod-flash 0.7s ease-out; }
+
+@keyframes mod-flash {
+  from { background: var(--select); }
+}
+
+.shop-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s-2) 10px;
+  padding: var(--s-3);
+}
+
+.shop-cols { display: none; }
+.shop-rank { grid-area: 1 / 1; color: var(--muted); font-weight: 700; text-align: center; }
+.shop-name { grid-area: 1 / 2; min-width: 0; line-height: 1.3; }
+.shop-name b { font-weight: 600; margin-right: 4px; }
+.shop-order { grid-area: 1 / 3; display: flex; gap: var(--s-1); justify-content: flex-end; }
+.shop-order .is-up .icon { transform: rotate(180deg); }
+
+.shop-mode,
+.shop-plan,
+.shop-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  max-width: none;
+}
+
+.shop-plan {
+  display: grid;
+  gap: var(--s-2);
+}
+
+/* after planning: what the plan asks of this machine, said on its own row */
+.shop-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.shop-mode,
+.shop-goal,
+.shop-share {
+  display: grid;
+  gap: var(--s-1);
+}
+
+.shop .seg { display: flex; }
+.shop .seg > :where(button, label) { flex: 1 1 auto; }
+
+/* "Up to [n] %": the third choice of the share control, with its figure inside */
+.shop-upto {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 6px 0 10px;
+  border-radius: 6px;
+  color: var(--muted);
+  font: 600 0.9rem/1.3 var(--font);
+  white-space: nowrap;
+  cursor: text;
+  transition: background-color var(--dur-fast) ease-out, color var(--dur-fast) ease-out;
+}
+
+.shop-upto.is-on {
+  background: var(--select);
+  color: #fff;
+}
+
+.shop-upto input {
+  width: 3.4em;
+  height: 30px;
+  box-sizing: border-box;
+  padding: 0 var(--s-1);
+  border-radius: 4px;
+  color: var(--text);
+  font-weight: 700;
+  text-align: right;
+  appearance: textfield;
+}
+
+.shop-upto input::-webkit-inner-spin-button { appearance: none; }
+
+/* a machine's result, under its row on the raised tint */
+.shop-result {
+  display: grid;
+  gap: var(--s-3) var(--s-4);
+  padding: var(--s-3);
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+  animation: fade-in var(--dur-slow) ease-out;
+}
+
+.shop-bay .mod-bay {
+  width: calc(var(--bw) * 28px + 9px);
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+}
+
+.shop-bay .mod-cell { border-radius: 4px; }
+.shop-bay .mod-cell b { font-size: 0.65rem; }
+.shop-bay .mod-key { justify-content: flex-start; max-width: calc(var(--bw) * 28px + 9px); }
+
+.shop-result-main {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+}
+
+.shop-result-main p { margin: 0; }
+
+.shop-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px var(--s-5);
+  margin: 0;
+}
+
+.shop-totals dd { margin: 0; }
+.shop-totals dd b { font: 700 var(--text-lg) / 1.2 var(--font); }
+
+.shop-moves {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  gap: var(--s-2);
+  align-items: baseline;
+}
+
+.shop-moves ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.shop-moves li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+}
+
+.shop-moves .mod-dot { transform: translateY(-1px); }
+
+@media (max-width: 640px) {
+  /* thumb sizes: segments 40px, chips and small buttons 44px */
+  .mod .seg > button,
+  .shop-upto { min-height: 40px; }
+
+  .mod-switch { display: flex; flex: 1 1 100%; }
+  .mod-switch > button { flex: 1; }
+  .mod-chipnav .chip,
+  .mod-traits .chip,
+  .mod-left button,
+  .mod-clear { min-height: 44px; }
+
+  .mod-shapes button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .mod-left button {
+    display: flex;
+    align-items: center;
+    margin: 6px 0 0;
+  }
+
+  .mod-left,
+  .mod-slot-edit { padding-left: var(--s-3); }
+
+  .mod-hint,
+  .mod-slot .mod-x { display: none; }
+  .mod-remove { display: block; min-height: 44px; }
+  .mod-ctl { flex-wrap: wrap; gap: var(--s-1); }
+  .mod-ctl .seg { flex: 1 1 100%; }
+  .mod-ctl .seg > button { padding-inline: 6px; }
+
+  .mod-totals > div { grid-template-columns: 104px 58px minmax(0, 1fr); }
+
+  .shop .seg > button { padding-inline: var(--s-2); }
+
+  /* the action bar carries "Plan my shop" here */
+  .shop-go { display: none; }
+}
+
+@media (min-width: 641px) {
+  .shop-row {
+    grid-template-columns: 24px minmax(0, 1fr) 236px 68px;
+    gap: 6px var(--s-3);
+    padding: var(--s-2) var(--s-3);
+  }
+
+  .shop-cols {
+    display: grid;
+    padding-block: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .shop-cols .shop-order { justify-content: center; }
+  .shop-mode { grid-area: 1 / 3; }
+  .shop-mode .label { display: none; }
+  .shop-cols .shop-mode { display: block; }
+  .shop-order { grid-area: 1 / 4; }
+  .shop-plan,
+  .shop-note { grid-column: 2 / -1; }
+
+  .shop-plan {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px var(--s-5);
+  }
+
+  .shop-goal,
+  .shop-share {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+  }
+
+  .shop .shop-plan .seg { display: inline-flex; }
+  .shop-upto input { height: 22px; }
+
+  .shop-result {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding-left: 48px;
+  }
+}
+
+/* fine pointers get tighter rows: a Plan row is two 32px lines */
+@media (min-width: 641px) and (pointer: fine) {
+  .shop .seg > button { min-height: 26px; }
+}
+
+/* wide: name, then what to do right beside it; a kept or emptied machine is one line with its note */
+@media (min-width: 960px) {
+  .shop-row { grid-template-columns: 24px 264px 236px minmax(0, 1fr) 68px; }
+  .shop-note { grid-area: 1 / 4; }
+  .shop-order { grid-area: 1 / 5; }
+  .shop-plan { grid-area: 2 / 2 / auto / -1; }
+}
+
+/* ---------- Module guide ---------- */
+.mod-table {
+  width: 100%;
+  font-size: 0.9rem;
 }
 
 .mod-table tbody th {
+  font-weight: 600;
   white-space: nowrap;
 }
 
+.mod-table tbody th .mod-dot { margin-right: var(--s-2); }
 .mod-table tbody th .sticker { margin-left: 6px; }
+
+.mod-table td:nth-child(-n + 5) {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.mod-where { min-width: 16rem; }
 
 .mod-guide-cols {
   display: grid;
-  gap: 16px;
+  gap: var(--s-4);
   margin-top: 14px;
 }
 
@@ -405,207 +912,20 @@
   .mod-guide-cols { grid-template-columns: 1fr 1fr; }
 }
 
-.mod-guide-cols h4 {
-  margin: 0 0 6px;
-}
+.mod-guide-cols h4 { margin: 0 0 6px; }
 
 .mod-list {
   margin: 0 0 10px;
   padding-left: 18px;
   display: grid;
-  gap: 4px;
+  gap: var(--s-1);
   font-size: 0.9rem;
 }
 
 .mod-list .sticker { margin-left: 6px; }
 
-@media (max-width: 640px) {
-  .mod-where { display: none; }
-  .mod-machines {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    margin-inline: -16px;
-    padding-inline: 16px;
-  }
-  .mod-machine { white-space: nowrap; }
-  .mod-stepper button,
-  .mod-x { width: 44px; height: 44px; }
-}
-
-/* ---- visual picker ---- */
-.mod-step {
-  margin: 4px 0 8px;
-  font-weight: 700;
-}
-
-.mod-tray {
-  list-style: none;
-  margin: 0 0 12px;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-  gap: 6px;
-}
-
-.mod-tile {
-  position: relative;
-  width: 100%;
-  min-height: 52px;
-  display: grid;
-  align-content: center;
-  gap: 2px;
-  padding: 6px 8px;
-  text-align: left;
-  border-radius: var(--radius);
-  border: 1.5px solid color-mix(in srgb, var(--c) 50%, transparent);
-  background: color-mix(in srgb, var(--c) 10%, var(--surface-2));
-  color: var(--text);
-  cursor: pointer;
-}
-
-/* the coloured cap, like the module ends in game */
-.mod-tile-name::before {
-  content: '';
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 6px;
-  border-radius: 50%;
-  background: var(--c);
-  vertical-align: 1px;
-}
-
-.mod-tile:hover { background: color-mix(in srgb, var(--c) 22%, var(--surface-2)); }
-.mod-tile:active { transform: translateY(1px); }
-.mod-tile-name { font-weight: 700; font-size: 0.9rem; line-height: 1.15; }
-.mod-tile-stats { font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-
-.mod-tile-have {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--c);
-  color: var(--ink);
-  font-size: 0.75rem;
-  display: grid;
-  place-items: center;
-}
-
-.mod-seg {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  margin-bottom: 12px;
-}
-
-.mod-seg > span { font-weight: 600; margin-right: 6px; }
-
-.mod-traits { display: flex; flex-wrap: wrap; gap: 4px; }
-.mod-traits button:disabled { opacity: 0.4; cursor: not-allowed; }
-
-.mod-slot-pick {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  min-width: 0;
-  padding: 4px;
-  margin: -4px;
-  border: 0;
-  border-radius: var(--radius);
-  background: none;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.mod-slot-pick:hover .mod-slot-name { text-decoration: underline; }
-.mod-slot-traits { font-size: 0.8rem; color: var(--muted); }
-.mod-slot.is-open { border-color: var(--c); }
-
-.mod-slot-edit {
-  display: grid;
-  gap: 10px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-}
-
-.mod-field > span { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
-.mod-field .mod-seg { margin: 0; }
-.mod-field .mod-fine { margin: 4px 0 0; }
-
-.mod-shapes { display: flex; flex-wrap: wrap; gap: 4px; }
-
-.mod-shapes button {
-  min-width: 44px;
-  min-height: 44px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius);
-  border-width: 1.5px;
-}
-
-.mod-shapes button:not([aria-pressed='true']) { border-color: var(--border); background: var(--surface-2); }
-.mod-shapes .mod-mini { margin: 0; }
-
-@media (max-width: 640px) {
-  .mod-slot-head { grid-template-columns: 1fr auto auto; }
-  .mod-slot-pick { grid-column: 1 / -1; }
-  .mod-slot-head .mod-stepper { grid-column: 2; }
-}
-
-.mod-left {
-  margin: 8px 0 0;
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-.mod-left button {
-  margin-left: 4px;
-  padding: 3px 10px;
-  border-radius: 999px;
-}
-
-/* ---- whole shop ---- */
-.mod-view { margin: 4px 0 14px; }
-.shop-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
-.shop-machine {
-  padding: 10px 12px;
-  border-radius: var(--radius);
-  background: var(--surface-2);
-  border: 1.5px solid var(--border);
-}
-.shop-machine.is-keep, .shop-machine.is-empty { opacity: 0.85; }
-/* rank, name, then the order pills pinned right: they never wrap onto a line of their own */
-.shop-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
-.shop-rank {
-  width: 24px; height: 24px; border-radius: 50%;
-  display: grid; place-items: center;
-  background: var(--select); color: #fff; font-weight: 700; font-size: 0.8rem;
-}
-.shop-count { color: var(--muted); font-size: 0.85rem; }
-.shop-order { display: flex; gap: 4px; }
-.shop-order button { min-width: 40px; min-height: 32px; display: grid; place-items: center; padding: 0; border-radius: 999px; border-width: 1.5px; }
-.shop-controls { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; }
-.shop-controls .mod-seg, .shop-controls .mod-goal { margin: 0; }
-.shop-result { margin-top: 10px; }
-.shop-result .mod-bay { max-width: calc(var(--bw) * 40px); margin: 0 0 8px; }
-.shop-totals, .shop-moves { margin: 4px 0; font-size: 0.9rem; }
-.shop-totals small { color: var(--muted); }
-.shop-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin: 0 4px 0 2px; vertical-align: 1px; }
-.shop-target { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; box-sizing: border-box; padding: 2px 10px; border-radius: 999px; border: 1.5px solid var(--border); font-weight: 600; font-size: 0.9rem; }
-.shop-target.is-on { background: var(--select); border-color: var(--select); color: #fff; }
-.shop-target input { width: 5ch; padding: 2px 6px; }
-
-.mod-empty b { display: block; color: var(--text); }
-
-@media (max-width: 640px) {
-  .mod-totals { grid-template-columns: 1fr 1fr; }
+@media (prefers-reduced-motion: reduce) {
+  .mod-tile-have { animation: none; }
+  .mod-slot-pick > .icon,
+  .mod-target.is-done summary > .icon:last-child { transition: none; }
 }

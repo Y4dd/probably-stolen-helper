@@ -5,7 +5,7 @@ import { Icon } from '../../lib/Icon'
 import { openSaveLoader } from '../../lib/save/open'
 import { SHOP_KEY, type Shop } from '../../lib/save/apply'
 import { TRAITS, TYPE_COLOR } from './data'
-import { BayGrid } from './parts'
+import { BayGrid, BayKey } from './parts'
 import { KEYS, nameOf, signed, STAT, typeColor } from './helpers'
 import { defaultGoal, machineInfo, modeOf, ordered, planShop, type Mode, type ShopPrefs, type ShopResult } from './shopPlan'
 
@@ -23,11 +23,12 @@ export default function ShopView({ switcher }: { switcher: ReactNode }) {
   const [result, setResult] = useState<ShopResult | null>(null)
   const [busy, setBusy] = useState(false)
   const [how, setHow] = useState(false)
+  const [moved, setMoved] = useState<string | null>(null)
 
   if (!shop?.machines?.length)
     return (
       <>
-        <div className="toolbar mod-bar">{switcher}</div>
+        <div className="toolbar">{switcher}</div>
         <section className="win" aria-labelledby="shop-h">
           <h3 className="win-title" id="shop-h">Whole shop</h3>
           <div className="win-body">
@@ -50,6 +51,13 @@ export default function ShopView({ switcher }: { switcher: ReactNode }) {
     const order = list.map((m) => m.key)
     ;[order[i], order[i + d]] = [order[i + d], order[i]]
     change({ order })
+    // the moved row flashes, and the key press that moved it stays on the same machine
+    const key = list[i].key
+    setMoved(key)
+    requestAnimationFrame(() => {
+      const [up, down] = [...document.querySelectorAll<HTMLButtonElement>('.shop-order button')].filter((b) => b.dataset.machine === key)
+      ;(d < 0 ? [up, down] : [down, up]).find((b) => b && !b.disabled)?.focus()
+    })
   }
   const run = () => {
     setBusy(true)
@@ -72,7 +80,7 @@ export default function ShopView({ switcher }: { switcher: ReactNode }) {
 
   return (
     <>
-      <div className="toolbar mod-bar">
+      <div className="toolbar">
         {switcher}
         <div className="toolbar-end">
           <button type="button" className="quiet" aria-expanded={how} aria-controls="shop-how" onClick={() => setHow(!how)}>How sharing works</button>
@@ -86,33 +94,31 @@ export default function ShopView({ switcher }: { switcher: ReactNode }) {
           <p>Machine-only modules stay where they are.</p>
         </div>
       )}
-      <div role="status">
-        {result && (
-          <div className={`callout shop-done ${moves ? 'tone-ok' : ''}`}>
-            <p>
-              <b>{moves ? `Plan ready: bring in ${plural(moves, 'module')} across ${plural(touched, 'machine')}.` : 'Nothing to move: these goals are already met as well as your modules allow.'}</b>{' '}
-              {moves > 0 && 'The steps are under each machine.'}
-            </p>
-            {result.unused.length > 0 && (
-              <p className="fine">
-                Not used anywhere: {result.unused.map((u) => `${nameOf(u.piece)} (now in ${u.from})`).join(', ')}. They don't fit or would lower a goal.
-              </p>
-            )}
-          </div>
-        )}
-      </div>
       <section className="win" aria-labelledby="shop-h">
         <h3 className="win-title" id="shop-h">
           Whole shop
           <span className="win-meta">{scope}</span>
         </h3>
         <div className="win-body is-flush shop">
+          <div className="shop-status" role="status">
+            {result && (
+              <div className={`callout shop-done ${moves ? 'tone-ok' : ''}`}>
+                <p>
+                  <b>{moves ? `Plan ready: bring in ${plural(moves, 'module')} across ${plural(touched, 'machine')}.` : 'Nothing to move: these goals are already met as well as your modules allow.'}</b>{' '}
+                  {moves > 0 && 'The steps are under each machine.'}
+                </p>
+                {result.unused.length > 0 && (
+                  <p className="fine">
+                    Not used anywhere: {result.unused.map((u) => `${nameOf(u.piece)} (now in ${u.from})`).join(', ')}. They don't fit or would lower a goal.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
           <div className="shop-row shop-cols label" aria-hidden="true">
             <span className="shop-rank">#</span>
             <span className="shop-name">Machine</span>
             <span className="shop-mode">What to do</span>
-            <span className="shop-goal">Goal</span>
-            <span className="shop-share">Share</span>
             <span className="shop-order">Rank</span>
           </div>
           <ol className="rows">
@@ -123,7 +129,7 @@ export default function ShopView({ switcher }: { switcher: ReactNode }) {
               const amount = prefs.amount?.[m.key] ?? 'share'
               const pl = plan(m.key)
               return (
-                <li key={m.key} className={`shop-machine is-${mode}`}>
+                <li key={m.key} className={`shop-machine is-${mode} ${moved === m.key ? 'is-moved' : ''}`} onAnimationEnd={() => setMoved(null)}>
                   <div className="shop-row">
                     <span className="shop-rank">{i + 1}</span>
                     <span className="shop-name">
@@ -141,8 +147,15 @@ export default function ShopView({ switcher }: { switcher: ReactNode }) {
                         </div>
                       </div>
                     )}
+                    {mode === 'plan' && pl && (
+                      <p className="shop-note shop-verdict">
+                        {pl.moveIn.length > 0 && <span className="sticker tone-ok">Bring in {pl.moveIn.length}</span>}
+                        {pl.takeOut.length > 0 && <span className="sticker tone-warn">Take out {pl.takeOut.length}</span>}
+                        {!pl.moveIn.length && !pl.takeOut.length && <span className="sticker tone-plain">No changes</span>}
+                      </p>
+                    )}
                     {mode === 'plan' ? (
-                      <>
+                      <div className="shop-plan">
                         <div className="shop-goal">
                           <span className="label">Goal</span>
                           <div className="seg" role="group" aria-label={`Goal for ${m.name}`}>
@@ -171,18 +184,23 @@ export default function ShopView({ switcher }: { switcher: ReactNode }) {
                             </label>
                           </div>
                         </div>
-                      </>
+                      </div>
                     ) : (
                       <p className="fine shop-note">{info ? MODES.find((x) => x.id === mode)!.help : 'This helper has no data for this machine yet, so it is kept as it is.'}</p>
                     )}
                     <span className="shop-order">
-                      <button type="button" className="icon quiet is-up" aria-label={`Move ${m.name} up`} disabled={i === 0} onClick={() => move(i, -1)}><Icon name="chevron" size={18} /></button>
-                      <button type="button" className="icon quiet" aria-label={`Move ${m.name} down`} disabled={i === list.length - 1} onClick={() => move(i, 1)}><Icon name="chevron" size={18} /></button>
+                      <button type="button" className="icon quiet is-up" data-machine={m.key} aria-label={`Move ${m.name} up`} disabled={i === 0} onClick={() => move(i, -1)}><Icon name="chevron" size={18} /></button>
+                      <button type="button" className="icon quiet" data-machine={m.key} aria-label={`Move ${m.name} down`} disabled={i === list.length - 1} onClick={() => move(i, 1)}><Icon name="chevron" size={18} /></button>
                     </span>
                   </div>
                   {pl && pl.mode !== 'keep' && (
                     <div className="shop-result">
-                      {pl.mode === 'plan' && <BayGrid mask={pl.mask} layout={pl.layout} />}
+                      {pl.mode === 'plan' && (
+                        <div className="shop-bay">
+                          <BayGrid mask={pl.mask} layout={pl.layout} />
+                          <BayKey layout={pl.layout} />
+                        </div>
+                      )}
                       <div className="shop-result-main">
                         <dl className="shop-totals">
                           {KEYS.filter((k) => !info || info.weight[k] > 0).map((k) => (

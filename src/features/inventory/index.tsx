@@ -60,15 +60,22 @@ const swatchStyle = (category: string) => {
   return c ? ({ '--swatch': c } as CSSProperties) : undefined
 }
 
-// a changed count tints its row for a moment; colour only, so it stays under reduced motion
-const flash = (el: Element) => el.closest('tr')?.animate?.(
-  [{ backgroundColor: 'color-mix(in srgb, var(--text) 16%, transparent)' }, { backgroundColor: 'transparent' }],
+// a changed count tints its cell for a moment; colour only, so it stays under reduced motion
+const flash = (el: Element) => el.closest('td')?.animate?.(
+  [{ backgroundColor: 'color-mix(in srgb, var(--text) 22%, transparent)' }, { backgroundColor: 'transparent' }],
   { duration: 700, easing: 'ease-out' })
 
 // Category as a swatch and its word, quiet enough for dense rows. Blank shows nothing: most save items have none.
 function CatTag({ category }: { category: string }) {
   if (!category) return null
   return <span className="inv-cat"><span className="swatch" style={swatchStyle(category)} aria-hidden="true" />{category}</span>
+}
+
+// The part of a name the find field matched.
+function Hit({ text, q }: { text: string; q: string }) {
+  const i = q.length > 1 ? text.toLowerCase().indexOf(q) : -1 // one letter matches everywhere: marking it is noise
+  if (i < 0) return <>{text}</>
+  return <>{text.slice(0, i)}<mark>{text.slice(i, i + q.length)}</mark>{text.slice(i + q.length)}</>
 }
 
 // Money figure; zero shows a muted dash so empty totals don't look like good news.
@@ -78,7 +85,8 @@ function Money({ n, signed }: { n: number; signed?: boolean }) {
 }
 
 // The one primary action: type a game item, press Enter. See enterPick for which suggestion Enter takes.
-function AddBox({ onAdd, trackMoney, onTrackMoney }: {
+function AddBox({ onAdd, trackMoney, onTrackMoney, seed }: {
+  seed: { text: string } | null // a name handed over from the find field
   onAdd: (raw: Record<string, string>) => string | null
   trackMoney: boolean
   onTrackMoney: () => void
@@ -96,6 +104,15 @@ function AddBox({ onAdd, trackMoney, onTrackMoney }: {
   const pickIndex = enterPick(matches, text, active, arrowed)
   const hit = pickIndex >= 0 ? matches[pickIndex] : undefined
   const known = findCatalogItem(CATALOG, text)
+
+  useEffect(() => {
+    if (!seed) return
+    setText(seed.text)
+    setOpen(true)
+    setActive(0)
+    setArrowed(false)
+    document.getElementById(ADD_ID)?.focus()
+  }, [seed])
 
   function pick(name: string) {
     setText(name)
@@ -134,7 +151,7 @@ function AddBox({ onAdd, trackMoney, onTrackMoney }: {
         : 'Suggestions come from the game items as you type.'
 
   return (
-    <form onSubmit={submit} className="inv-add" aria-label="Add item">
+    <form onSubmit={submit} className={`inv-add${trackMoney ? ' has-money' : ''}`} aria-label="Add item">
       <div className="field inv-add-item">
         <label htmlFor={ADD_ID}>Item</label>
         <div className="inv-combo">
@@ -163,6 +180,8 @@ function AddBox({ onAdd, trackMoney, onTrackMoney }: {
           </ul>
         </div>
       </div>
+      <label className="field inv-add-qty"><span>Qty</span>
+        <input type="number" min="0" step="1" placeholder="Qty" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
       {trackMoney && (
         <div className="inv-add-money">
           <label className="field"><span>Paid each</span>
@@ -171,8 +190,6 @@ function AddBox({ onAdd, trackMoney, onTrackMoney }: {
             <input type="number" placeholder="optional" min="0" step="any" value={value} onChange={(e) => setValue(e.target.value)} /></label>
         </div>
       )}
-      <label className="field inv-add-qty"><span>Qty</span>
-        <input type="number" min="0" step="1" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
       <button type="submit" className="inv-add-btn">Add</button>
       <p id={`${id}-hint`} className="fine inv-add-hint" aria-live="polite">{hint}</p>
       {!trackMoney && <button type="button" className="inv-link fine inv-add-more" onClick={onTrackMoney}>Add what you paid and what it's worth</button>}
@@ -241,6 +258,9 @@ export default function Inventory() {
   const [replaceOnImport, setReplaceOnImport] = useState(false)
   const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [newCategory, setNewCategory] = useState('')
+  const [addSeed, setAddSeed] = useState<{ text: string } | null>(null)
+  const findRef = useRef<HTMLInputElement>(null)
+  const listRef = useRef<HTMLTableSectionElement>(null)
   const [moneyChoice, setMoneyChoice] = useLocalStorage<boolean | null>('inventory:trackMoney', null)
   const trackMoney = showMoney(moneyChoice, items)
   // A column nobody has filled is a wall of blanks: hide it, and edit it in the opened row instead.
@@ -330,10 +350,32 @@ export default function Inventory() {
     setNewCategory('')
   }
 
+  // With a row's name in focus: Up and Down walk the rows, + and - change its count. Enter opens it (it is a button).
+  function rowKeys(e: KeyboardEvent<HTMLTableSectionElement>) {
+    const from = e.target as HTMLElement
+    if (!from.classList.contains('inv-expand') || e.ctrlKey || e.metaKey || e.altKey) return // leave browser zoom alone
+    const tr = from.closest('tr')!
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      let r: Element | null = tr
+      do r = e.key === 'ArrowDown' ? r.nextElementSibling : r.previousElementSibling
+      while (r && !r.classList.contains('inv-row'))
+      const to = r ? r.querySelector<HTMLElement>('.inv-expand') : e.key === 'ArrowUp' ? findRef.current : null
+      if (!to) return
+      e.preventDefault()
+      to.focus()
+    } else if (e.key === '+' || e.key === '=' || e.key === '-') {
+      const b = tr.querySelector<HTMLButtonElement>(`.inv-step > button:${e.key === '-' ? 'first-child' : 'last-child'}`)
+      if (!b || b.disabled) return
+      e.preventDefault()
+      b.click()
+    }
+  }
+
   const sortBy = (key: SortKey) => setSort(sort.key === key ? { key, asc: !sort.asc } : { key, asc: true })
   const filtered = shown.length !== items.length
 
   const clearFilters = () => { setQuery(''); setCatFilter(null) }
+  const q = query.trim().toLowerCase()
   // the list pane is sized by what is stored, not by what is shown, so filtering never resizes it
   const tall = new Set(items.map((it) => it.name)).size > 12
   const countWord = limit ? `of ${limit.toLocaleString()} items` : all.count === 1 ? 'item' : 'items'
@@ -356,10 +398,17 @@ export default function Inventory() {
     <div className="inventory">
       <h2 className="visually-hidden">Inventory</h2>
 
-      <div className="split inv-split" style={{ '--aside': '300px' } as CSSProperties}>
+      <div className="split inv-split">
         <section className={`win inv-list${tall ? ' is-tall' : ''}`} aria-labelledby="inv-list-title">
           <div className="win-title">
             <span id="inv-list-title">Items</span>
+            {items.length > 0 && (
+              <span className="inv-keys" aria-hidden="true">
+                <span><span className="kbd">↑</span><span className="kbd">↓</span> move</span>
+                <span><span className="kbd">+</span><span className="kbd">−</span> change the count</span>
+                <span><span className="kbd">Enter</span> open</span>
+              </span>
+            )}
             {items.length > 0 && (
               <span className={`win-meta ${tone ? `tone-${tone}` : ''}`}>
                 {filtered
@@ -382,7 +431,18 @@ export default function Inventory() {
                 <label className="inv-find">
                   <span className="visually-hidden">Find an item</span>
                   <Icon name="search" size={16} />
-                  <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find an item" />
+                  <input ref={findRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find an item"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape' && query) { e.preventDefault(); setQuery('') }
+                      else if (e.key === 'ArrowDown') {
+                        const first = listRef.current?.querySelector<HTMLElement>('.inv-expand')
+                        if (first) { e.preventDefault(); first.focus() }
+                      }
+                    }} />
+                  {query && (
+                    <button type="button" className="icon quiet inv-find-clear" aria-label="Clear the find field"
+                      onClick={() => { setQuery(''); findRef.current?.focus() }}><Icon name="close" size={14} /></button>
+                  )}
                 </label>
                 {hasWhere && (
                   <label className="inv-check toolbar-end" title={grouping && !grouped ? 'Sorted by Where, so each place has its own row.' : undefined}>
@@ -422,7 +482,7 @@ export default function Inventory() {
                       ))}
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody ref={listRef} onKeyDown={rowKeys}>
                     {entries.map((e) => {
                       if ('group' in e) {
                         const b = e.group
@@ -437,7 +497,7 @@ export default function Inventory() {
                               <button type="button" className="inv-expand" aria-expanded={isOpen} title={name}
                                 onClick={() => setOpenGroups(isOpen ? openGroups.filter((g) => g !== name) : [...openGroups, name])}>
                                 <Icon name="chevron" size={16} />
-                                <span className="inv-name">{name}</span>
+                                <span className="inv-name"><Hit text={name} q={q} /></span>
                               </button>
                               <CatTag category={b[0].category} />
                             </span></th>
@@ -458,7 +518,7 @@ export default function Inventory() {
                               <Icon name="chevron" size={16} />
                               {member
                                 ? <span className="inv-name"><span className="visually-hidden">{it.name}, </span>{it.location || 'No place set'}</span>
-                                : <span className="inv-name">{it.name}</span>}
+                                : <span className="inv-name"><Hit text={it.name} q={q} /></span>}
                             </button>
                             {!member && <CatTag category={it.category} />}
                           </span></th>
@@ -486,7 +546,7 @@ export default function Inventory() {
                         </tr>,
                         expanded && (
                           <tr key={`${it.id}-more`} id={`inventory-more-${it.id}`} className="inv-details">
-                            <td colSpan={cols.length}>
+                            <td colSpan={cols.length}><div className="inv-more">
                               <dl>
                                 <div><dt>Name</dt><dd><EditCell value={it.name} label="Name" onSave={(v) => update(it, 'name', v)} /></dd></div>
                                 <div><dt>Category</dt><dd><EditCell value={it.category} list="inventory-categories" label={`Category of ${it.name}`}
@@ -504,7 +564,7 @@ export default function Inventory() {
                                   onSave={(v) => update(it, 'notes', v)} /></dd></div>
                               </dl>
                               <button type="button" className="danger inv-delete" aria-label={`Delete ${it.name}`} onClick={() => remove(it)}>Delete</button>
-                            </td>
+                            </div></td>
                           </tr>
                         ),
                       ]
@@ -515,7 +575,10 @@ export default function Inventory() {
                   <div className="empty">
                     <p>Nothing matches</p>
                     <p className="muted">No item fits {query.trim() ? <>“{query.trim()}”</> : 'this filter'}{filter !== null && query.trim() ? ` in ${filter || 'No category'}` : ''}.</p>
-                    <button type="button" onClick={clearFilters}>Clear</button>
+                    <div className="inv-flex">
+                      <button type="button" onClick={clearFilters}>Clear</button>
+                      {query.trim() && <button type="button" onClick={() => { setAddSeed({ text: query.trim() }); clearFilters() }}>Add “{query.trim()}”</button>}
+                    </div>
                   </div>
                 )}
               </div>
@@ -529,7 +592,7 @@ export default function Inventory() {
         <aside className="split-aside stack inv-aside">
           <section className="win is-open inv-addwin" aria-labelledby="inv-add-title">
             <div className="win-title"><span id="inv-add-title">Add item</span></div>
-            <div className="win-body"><AddBox onAdd={add} trackMoney={trackMoney} onTrackMoney={() => setMoneyChoice(true)} /></div>
+            <div className="win-body"><AddBox onAdd={add} trackMoney={trackMoney} onTrackMoney={() => setMoneyChoice(true)} seed={addSeed} /></div>
           </section>
 
           <section className="win inv-sum" aria-labelledby="inv-sum-title">
@@ -540,7 +603,7 @@ export default function Inventory() {
                 <p className="inv-count">
                   <span className={`big-num ${toneClass}`}>{all.count.toLocaleString()}</span>
                   <span className="inv-of">{countWord}</span>
-                  <span className="fine">{plural(all.lines, 'kind')}{limit ? `, ${Math.max(0, limit - all.count).toLocaleString()} space left` : ''}</span>
+                  {limit !== null && <span className="fine">{all.count > limit ? `${(all.count - limit).toLocaleString()} over your limit` : `${(limit - all.count).toLocaleString()} space left`}</span>}
                 </p>
                 <div className={`inv-bar ${toneClass}`} aria-hidden="true">
                   <span className="inv-bar-fill" style={{ width: `${full * 100}%` }}>

@@ -2,13 +2,15 @@
    --cat is an entry's colour: the Bay part colour for anything the Bay can place, else its category colour. */
 .ref {
   --cat: var(--muted);
-  /* name, footprint, cost, power: one template for the column heads and every row, so figures line up */
-  --ref-cols: minmax(0, 1fr) 92px 112px 108px;
+  /* footprint, cost, power: one set of widths for the column heads and every row, so figures line up */
+  --c-fp: 96px;
+  --c-cost: 116px;
+  --c-pow: 150px;
   --ref-inset: color-mix(in srgb, var(--bg) 45%, var(--surface));
 }
 
 .ref-split {
-  --aside: clamp(320px, 34%, 380px);
+  --aside: clamp(300px, 31%, 380px);
 }
 
 .ref-muted {
@@ -122,6 +124,14 @@
   padding-inline: 10px;
 }
 
+/* how many entries the search leaves in each type */
+.ref-type-n {
+  margin-left: 5px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  opacity: 0.8;
+}
+
 .ref-cats {
   display: flex;
   flex-wrap: wrap;
@@ -135,7 +145,7 @@
 .ref-chip-n {
   font-size: var(--text-xs);
   font-weight: 700;
-  opacity: 0.75;
+  opacity: 0.8;
 }
 
 /* a type or category the search leaves empty: dimmed by colour, not opacity, so the label keeps its contrast */
@@ -154,7 +164,7 @@
 
 .ref-row {
   display: grid;
-  grid-template-columns: var(--ref-cols);
+  grid-template-columns: minmax(0, 1fr) var(--c-fp) var(--c-cost) var(--c-pow);
   align-items: center;
   gap: 0 var(--s-3);
   box-sizing: border-box;
@@ -167,22 +177,71 @@
   background: transparent;
   color: inherit;
   font: inherit;
+  font-size: 0.95rem;
   text-align: left;
-  scroll-margin: calc(var(--ref-head, 120px) + var(--sticky-top) + 1px) 0 var(--s-2);
+  /* clear of the sticky head and the sticky group heading under it */
+  scroll-margin: calc(var(--ref-head, 126px) + var(--sticky-top) + 33px) 0 var(--s-2);
+  transition: background-color var(--dur-fast);
 }
 
-.ref-list.is-inline {
-  --ref-cols: minmax(0, 1fr) 92px 112px 108px 16px;
-}
-
+/* the column heads sort: once low to high, again high to low, a third time back to the categories */
 .ref .ref-cols {
-  min-height: 28px;
+  min-height: 32px;
   padding-block: 0;
   background: var(--ref-inset);
   color: var(--muted);
   font: 700 0.8rem/1.3 var(--font-label);
   letter-spacing: 0.05em;
   text-transform: uppercase;
+}
+
+.ref .ref-sort {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 2px;
+  min-height: 28px;
+  margin-left: -6px;
+  padding: 0 2px 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  white-space: nowrap;
+}
+
+/* always faintly there, so the heads read as sortable before the pointer arrives */
+.ref-sort .icon {
+  opacity: 0.35;
+  transition:
+    opacity var(--dur-fast),
+    rotate var(--dur) var(--ease);
+}
+
+.ref .ref-sort:hover,
+.ref .ref-sort:is(.is-asc, .is-desc) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.ref-sort:is(:hover, :focus-visible) .icon {
+  opacity: 0.7;
+}
+
+.ref-sort:is(.is-asc, .is-desc) .icon {
+  opacity: 1;
+}
+
+/* low to high points up */
+.ref-sort.is-asc .icon {
+  rotate: 180deg;
+}
+
+.ref .ref-cols[hidden] {
+  display: none;
 }
 
 .ref-body {
@@ -210,13 +269,17 @@ button.ref-row:focus-visible,
   outline-offset: -2px;
 }
 
+/* a category heading: a shade darker than the rows, so the rows are what stands out */
 .ref-group-h {
   display: flex;
   align-items: center;
   gap: var(--s-2);
+  box-sizing: border-box;
+  min-height: 32px;
   margin: 0;
-  padding: 14px var(--s-3) 6px;
+  padding: 0 var(--s-3);
   border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg) 28%, var(--surface));
   font: inherit;
   letter-spacing: 0;
 }
@@ -227,45 +290,85 @@ button.ref-row:focus-visible,
   font-weight: 600;
 }
 
+.ref-unsort {
+  margin-left: auto;
+  font-size: var(--text-sm);
+}
+
 .ref-c {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .ref-c-figs {
   display: contents;
 }
 
+/* swatch and name stay one unit; only the sticker may drop to the next line */
 .ref-c-name {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s-2);
-  white-space: normal;
+  gap: 2px var(--s-2);
 }
 
 .ref-name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
   min-width: 0;
   font-weight: 600;
   line-height: 1.2;
   text-wrap: balance;
 }
 
+/* how many the player's own storage holds */
+.ref-have {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
 .ref-c-name .sticker {
   flex: none;
 }
 
-.ref-c-footprint {
+.ref-c-footprint,
+.ref-c-cost,
+.ref-c-power {
   display: flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
 }
 
+/* the bold figure never shrinks; only the muted words after it are cut short */
 .ref-c-v {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.ref-row .ref-fig {
+  flex: none;
+}
+
+.ref-row :is(.ref-rest, .ref-text),
+.ref-c-lone {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: pre;
+}
+
+/* an entry with no size, price or draw: one muted line across those columns */
+.ref-c-lone {
+  grid-column: 2 / span 3;
+  color: var(--muted);
+  font-size: var(--text-sm);
 }
 
 /* the drawing keeps a fixed box, so "3 × 3" starts at the same x on every row */
@@ -316,7 +419,7 @@ button.ref-row:focus-visible,
 }
 
 .ref-guide {
-  scroll-margin: calc(var(--ref-head, 120px) + var(--sticky-top) + 1px) 0 var(--s-2);
+  scroll-margin: calc(var(--ref-head, 126px) + var(--sticky-top) + 33px) 0 var(--s-2);
 }
 
 .ref-guide .row-main {
@@ -366,6 +469,35 @@ button.ref-row:focus-visible,
   scrollbar-color: var(--border) transparent;
 }
 
+/* the keys that walk the list, said once where the eye rests after picking a row */
+.ref-keys {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  margin: 0;
+  padding: 6px var(--s-3);
+  border-top: 1px solid var(--border);
+}
+
+.ref-keys .kbd {
+  display: inline-grid;
+  place-items: center;
+  height: 20px;
+  padding: 0 3px;
+}
+
+.ref-key-up .icon {
+  rotate: -90deg;
+}
+
+.ref-key-down {
+  margin-right: var(--s-1);
+}
+
+.ref-key-down .icon {
+  rotate: 90deg;
+}
+
 /* under its row: an inset, like the app's other expandable rows */
 .ref-inline {
   padding: var(--s-1) var(--s-3) var(--s-4);
@@ -380,6 +512,10 @@ button.ref-row:focus-visible,
 .ref-d {
   display: grid;
   gap: var(--s-3);
+}
+
+/* a card opening under its row fades in; the one beside the list swaps at once, so arrow keys feel instant */
+.ref-inline > .ref-d {
   animation: fade-in var(--dur) ease-out;
 }
 
@@ -400,7 +536,7 @@ button.ref-row:focus-visible,
 
 .ref-prop {
   display: grid;
-  grid-template-columns: 88px minmax(0, 1fr);
+  grid-template-columns: 100px minmax(0, 1fr);
   gap: var(--s-3);
   padding: var(--s-2) 0;
   border-top: 1px solid var(--border);
@@ -412,6 +548,7 @@ button.ref-row:focus-visible,
   font: 700 0.8rem/1.3 var(--font-label);
   letter-spacing: 0.05em;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .ref-prop dd {
@@ -470,11 +607,119 @@ button.ref-row:focus-visible,
   margin-top: var(--s-1);
 }
 
-/* ---------- phones: name over cost and power, the drawing at the right ---------- */
+/* ---------- the rail: narrower figure columns ---------- */
+@media (max-width: 1179px) {
+  /* no sticky category heading here, so a row only has to clear the head */
+  .ref-row,
+  .ref-guide {
+    scroll-margin-top: calc(var(--ref-head, 126px) + var(--sticky-top) + 1px);
+  }
+
+  .ref {
+    --c-fp: 84px;
+    --c-cost: 100px;
+    --c-pow: 128px;
+  }
+}
+
+/* ---------- the side panel's width: category headings stick under the head (the rail's head is too tall to add to) ---------- */
+@media (min-width: 1180px) {
+  .ref-group-h {
+    position: sticky;
+    top: calc(var(--sticky-top) + var(--ref-head, 126px));
+    z-index: 2;
+  }
+}
+
+/* ---------- a table from 801px; cards open under taller rows below 960px ---------- */
+@media (min-width: 801px) {
+  .ref-list.is-inline .ref-row {
+    grid-template-columns: minmax(0, 1fr) var(--c-fp) var(--c-cost) var(--c-pow) 16px;
+  }
+
+  .ref-list.is-inline button.ref-row {
+    min-height: 48px;
+  }
+}
+
+/* ---------- 800px and under: name over cost and power, the drawing at the right ---------- */
+@media (max-width: 800px) {
+  .ref .ref-cols {
+    display: none;
+  }
+
+  .ref .ref-row {
+    grid-template-columns: minmax(0, 1fr) auto 16px;
+    grid-template-areas: 'name shape chev' 'figs shape chev';
+    gap: 2px var(--s-3);
+    min-height: 56px;
+    padding-block: var(--s-2);
+    font-size: var(--text-md);
+    scroll-margin-top: calc(var(--ref-head, 126px) + var(--sticky-top) + 1px);
+  }
+
+  .ref-c-name {
+    grid-area: name;
+  }
+
+  .ref-c-figs {
+    grid-area: figs;
+    display: flex;
+    gap: var(--s-3);
+    min-width: 0;
+    font-size: var(--text-sm);
+  }
+
+  /* the price keeps its figure; power takes what is left, and a price with no power beside it takes the line */
+  .ref-c-figs > .ref-c-cost {
+    flex: 0 1 auto;
+  }
+
+  .ref-c-figs > .ref-c-cost:has(+ .ref-c-power .ref-c-v) {
+    flex: none;
+    max-width: 55%;
+  }
+
+  .ref-c-figs > :is(.ref-c-power, .ref-c-lone) {
+    flex: 1 1 0;
+  }
+
+  /* a value the guides do not list is left out, not dashed */
+  .ref-c-figs > .ref-c:not(:has(.ref-c-v), .ref-c-lone),
+  .ref-c-figs:not(:has(.ref-c-v, .ref-c-lone)),
+  .ref-c-footprint .ref-c-v,
+  .ref-dash {
+    display: none;
+  }
+
+  .ref-c-footprint {
+    grid-area: shape;
+  }
+
+  .ref-chev {
+    grid-area: chev;
+  }
+
+  .ref-shape-box {
+    width: auto;
+  }
+}
+
+/* ---------- phones: 44px targets ---------- */
 @media (max-width: 640px) {
   /* the title bar scrolls away; the find field and the type switch stay */
   .ref-head {
     top: -32px;
+  }
+
+  .ref .ref-row {
+    scroll-margin-top: calc(var(--ref-head, 126px) - 31px);
+  }
+
+  /* a 44px target for the small Clear link, without moving the title bar's line */
+  .ref-count .ref-link {
+    margin: -15px -8px;
+    padding: 15px 8px;
   }
 
   .ref-search input {
@@ -492,8 +737,12 @@ button.ref-row:focus-visible,
 
   .ref-types > button {
     flex: 1 1 auto;
-    min-height: 40px;
+    min-height: 44px;
     padding-inline: var(--s-1);
+  }
+
+  .ref-type-n {
+    display: none;
   }
 
   /* one swipeable row, fading out at the right edge */
@@ -511,54 +760,6 @@ button.ref-row:focus-visible,
     padding-inline: var(--s-3);
   }
 
-  .ref .ref-cols {
-    display: none;
-  }
-
-  .ref .ref-row {
-    grid-template-columns: minmax(0, 1fr) auto 16px;
-    grid-template-areas: 'name shape chev' 'figs shape chev';
-    gap: 2px var(--s-3);
-    min-height: 52px;
-    padding-block: var(--s-2);
-    scroll-margin-top: calc(var(--ref-head, 120px) - 31px);
-  }
-
-  .ref-c-name {
-    grid-area: name;
-    flex-wrap: wrap;
-    gap: var(--s-1) var(--s-2);
-  }
-
-  .ref-c-figs {
-    grid-area: figs;
-    display: flex;
-    gap: var(--s-3);
-    min-width: 0;
-    font-size: var(--text-sm);
-  }
-
-  .ref-c-figs:not(:has(.ref-c-v)) {
-    display: none;
-  }
-
-  .ref-c-footprint {
-    grid-area: shape;
-  }
-
-  .ref-chev {
-    grid-area: chev;
-  }
-
-  .ref-c-footprint .ref-c-v,
-  .ref-dash {
-    display: none;
-  }
-
-  .ref-shape-box {
-    width: auto;
-  }
-
   .ref-actions button,
   .ref-edit input {
     min-height: 44px;
@@ -572,7 +773,8 @@ button.ref-row:focus-visible,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ref-chev {
+  .ref-chev,
+  .ref-sort .icon {
     transition: none;
   }
 }

@@ -90,6 +90,11 @@ export default function Energy() {
     setOpenId(open ? m.id : null)
     if (!editAll) freeze(open)
   }
+  // Closing takes the Done button away, so focus goes back to the row's chevron.
+  const closeRow = (m: Machine) => {
+    toggleRow(m)
+    document.getElementById(`energy-open-${m.id}`)?.focus()
+  }
   const setDraw = (m: Machine) => {
     if (!editAll && openId !== m.id) toggleRow(m)
     setFocusDraw({ id: m.id })
@@ -136,7 +141,7 @@ export default function Energy() {
     count('unknown') > 0 && <li key="unknown" className={STICKER.unknown}>{count('unknown')} draw unknown</li>,
     count('ok') > 0 && <li key="ok" className={STICKER.ok}>{count('ok')} fine</li>,
     v && genWarn && <li key="store" className={STICKER[genSev]}>Store power off {storeText}</li>,
-    genUnset && <li key="unset" className={STICKER.unknown}>Using a new generator ({genMax})</li>,
+    genUnset && !empty && <li key="unset" className={STICKER.unknown}>Using a new generator ({genMax})</li>,
     boomSoon && <li key="boom" className={`sticker tone-danger${(boomNights ?? 2) <= 1 ? ' is-filled' : ''}`}>Generator explodes {boomText}</li>,
   ].filter(Boolean)
 
@@ -149,7 +154,15 @@ export default function Energy() {
       <option value={CUSTOM}>Other machine (type your own numbers)</option>
     </select>
   )
-  const bayHelp = <>Adds each powered machine in your bay, with {KJ_PER_BLOC} kJ a night per PowerBloc touching it.</>
+  // How many machines "Use my bay" would add to an empty list: says what the button does before it is pressed.
+  const bayCount = empty && bayItems ? bayTargets(bayItems).filter((t) => bayDraw(t) !== 'skip').length : 0
+  const bayHelp = bayCount > 0
+    ? <>Your bay has {bayCount} powered {plural(bayCount, 'machine')}. This adds {bayCount === 1 ? 'it' : 'them'}, with {KJ_PER_BLOC} kJ a night per PowerBloc touching {bayCount === 1 ? 'it' : 'each'}.</>
+    : <>Adds each powered machine in your bay, with {KJ_PER_BLOC} kJ a night per PowerBloc touching it.</>
+  // The generator row of the night table names a state on the night it starts, not on every night after.
+  const genNote = (now: number, before: number) =>
+    now <= EXPLODE_THRESHOLD ? (before > EXPLODE_THRESHOLD ? 'exploded' : null)
+      : now <= STORE_POWER_THRESHOLD && before > STORE_POWER_THRESHOLD ? 'store off' : null
   const undoStatus = (
     <span className="energy-undo fine" role="status">
       {undo && <>
@@ -164,7 +177,7 @@ export default function Energy() {
       <h2 className="visually-hidden">Energy</h2>
 
       {/* Phone order is DOM order: verdict, monitor, generator, night by night. From 960px the generator is the sticky side column. */}
-      <div className={`split energy-desk${empty ? ' is-empty' : ''}`} style={{ '--aside': '320px' } as CSSProperties}>
+      <div className={`split energy-desk${empty ? ' is-empty' : ''}`}>
         <section className={`win verdict ${head.sev === 'empty' ? 'tone-info' : TONE[head.sev]}`} aria-labelledby="energy-q">
           <div className="win-title">
             <span>Will my batteries last the night?</span>
@@ -227,8 +240,8 @@ export default function Energy() {
                   const fig = nightsFigure(m)
                   const open = editAll || openId === m.id
                   const field = (key: 'capacity' | 'charge' | 'received', text: string) => (
-                    <label className="field">
-                      <span>{text}</span>
+                    <label className={key === 'capacity' ? 'field energy-edit-max' : 'field'}>
+                      <span>{text}<span className="energy-u">, kJ</span></span>
                       <input type="number" min={0} max={key === 'charge' ? m.capacity : undefined} inputMode="decimal" value={m[key]}
                         list={key === 'capacity' ? 'energy-capacities' : undefined}
                         onChange={(e) => update(m.id, { [key]: num(e.target.value) })} />
@@ -265,7 +278,7 @@ export default function Energy() {
                       </div>
                       <div className="energy-acts">
                         {!editAll && (
-                          <button type="button" className="icon quiet energy-open" aria-expanded={open} aria-label={`Edit ${m.name}`} title="Edit numbers" onClick={() => toggleRow(m)}>
+                          <button type="button" id={`energy-open-${m.id}`} className="icon quiet energy-open" aria-expanded={open} aria-label={`Edit ${m.name}`} title="Edit numbers" onClick={() => toggleRow(m)}>
                             <Icon name="chevron" />
                           </button>
                         )}
@@ -274,22 +287,26 @@ export default function Energy() {
                         </button>
                       </div>
                       {open && (
-                        <fieldset className="energy-edit">
+                        <fieldset className="energy-edit" onKeyDown={(e) => { if (e.key === 'Escape' && !editAll) closeRow(m) }}>
                           <legend className="visually-hidden">{m.name} numbers</legend>
                           <label className="field energy-edit-name">
                             <span>Name</span>
                             <input value={m.name} onChange={(e) => update(m.id, { name: e.target.value })} />
                           </label>
-                          {field('charge', 'Charge now, kJ')}
-                          {field('capacity', 'Battery max, kJ')}
+                          {field('charge', 'Charge now')}
+                          {field('capacity', 'Battery max')}
                           <label className="field">
-                            <span>Uses a night, kJ</span>
+                            <span>Uses a night<span className="energy-u">, kJ</span></span>
                             <input id={`energy-draw-${m.id}`} type="number" min={0} inputMode="decimal"
-                              placeholder="unknown" value={m.draw ?? ''}
+                              placeholder="?" value={m.draw ?? ''}
                               onChange={(e) => update(m.id, { draw: e.target.value === '' ? null : num(e.target.value) })} />
                           </label>
-                          {field('received', 'Gets a night, kJ')}
-                          {!editAll && <button type="button" className="energy-done" onClick={() => toggleRow(m)}>Done</button>}
+                          {field('received', 'Gets a night')}
+                          <span className="energy-edit-end">
+                            {/* phones: the row keeps one 44px button, so Remove lives here */}
+                            <button type="button" className="danger energy-remove" onClick={() => remove(m)}>Remove</button>
+                            {!editAll && <button type="button" className="energy-done" onClick={() => closeRow(m)}>Done</button>}
+                          </span>
                         </fieldset>
                       )}
                     </li>
@@ -307,15 +324,13 @@ export default function Energy() {
           </h3>
           <div className="win-body">
             <div className="energy-integ">
-              <label className="field">
-                <span>Integrity now</span>
-                <span className="energy-integ-entry">
-                  <input className="energy-integ-input" type="number" min={0} inputMode="decimal" value={reactor.integrity}
-                    onChange={(e) => setReactor({ ...reactor, integrity: num(e.target.value) })} />
-                  <span className="fine">of {genMax}</span>
-                </span>
-              </label>
+              <label htmlFor="energy-integrity">Integrity now</label>
               <span className={STICKER[genSev]} aria-live="polite">{genSay}</span>
+              <span className="energy-integ-entry">
+                <input id="energy-integrity" className="energy-integ-input" type="number" min={0} inputMode="decimal" value={reactor.integrity}
+                  onChange={(e) => setReactor({ ...reactor, integrity: num(e.target.value) })} />
+                <span className="fine">of {genMax}</span>
+              </span>
             </div>
             <div className="energy-integ-meter" aria-hidden="true" style={{ '--fill': pct(reactor.integrity), '--mark': pct(STORE_POWER_THRESHOLD) } as CSSProperties}>
               <div className="energy-integ-bar">
@@ -324,9 +339,9 @@ export default function Energy() {
               </div>
               <p className="energy-integ-scale"><span>0</span><span className="energy-integ-off">{STORE_POWER_THRESHOLD} store off</span><span>{genMax}</span></p>
             </div>
-            <dl className="stats energy-gen-facts" aria-live="polite">
-              <div className="stat"><dt className="label">Stops powering the store</dt><dd>{storeText}</dd></div>
-              <div className={`stat${boomNights !== null && !genUnset ? ' tone-danger' : ''}`}><dt className="label">Explodes</dt><dd>{boomText}</dd></div>
+            <dl className="rows energy-gen-facts" aria-live="polite">
+              <div className="row"><dt className="row-main">Stops powering the store</dt><dd className="row-end">{storeText}</dd></div>
+              <div className={`row${boomNights !== null && !genUnset ? ' tone-danger' : ''}`}><dt className="row-main">Explodes</dt><dd className="row-end">{boomText}</dd></div>
             </dl>
             <p className="fine energy-hint">
               {genUnset
@@ -350,8 +365,9 @@ export default function Energy() {
                 </label>
               </div>
               <p className="fine">
-                Gives adjacent batteries {reactorOutput(reactor.upgrades)} kJ/night (unverified tiers). Repairs: {REACTOR.repairs.note}.
+                Gives adjacent batteries {reactorOutput(reactor.upgrades)} kJ a night <span className="sticker tone-unverified">Unverified</span>
               </p>
+              <p className="fine">Repairs: {REACTOR.repairs.note}.</p>
             </details>
           </div>
         </section>
@@ -374,12 +390,13 @@ export default function Energy() {
                   </button>
                 </div>
                 {nights !== SOON_NIGHTS && <button type="button" className="quiet" onClick={() => setNights(SOON_NIGHTS)}>Show {SOON_NIGHTS} nights</button>}
-                <span className="fine toolbar-end energy-key">
-                  <span className="is-low">Orange</span>: a quarter or less left. <span className="is-empty">Red</span>: empty.
-                </span>
+                <ul className="fine energy-key" aria-label="Key">
+                  <li><i className="is-low" aria-hidden="true" />A quarter or less left</li>
+                  <li><i className="is-empty" aria-hidden="true" />Empty</li>
+                </ul>
               </div>
-              <div className="table-wrap">
-                <table className="energy-sim">
+              <div className="table-wrap" tabIndex={0} role="region" aria-labelledby="energy-sim">
+                <table className="energy-sim" style={{ '--cols': sim.length + 1 } as CSSProperties}>
                   <caption className="visually-hidden">kJ left in each battery, and the generator&apos;s integrity, morning by morning</caption>
                   <thead>
                     <tr>
@@ -391,10 +408,10 @@ export default function Energy() {
                   <tbody>
                     {sorted.map((m) => (
                       <tr key={m.id}>
-                        <th scope="row">{swatch(m.name)}{m.name}</th>
+                        <th scope="row"><span className="energy-sim-name" title={m.name}>{swatch(m.name)}<span>{m.name}</span></span></th>
                         <td className="is-now">{chargeAfter(m, 0)}</td>
                         {sim.map((n) => {
-                          if (m.draw === null) return <td key={n.night} className="is-now">?</td>
+                          if (m.draw === null) return <td key={n.night} className="is-unknown">?</td>
                           const c = n.charges[m.id]
                           return (
                             <td key={n.night} className={c === 0 ? 'is-empty' : c <= m.capacity / 4 ? 'is-low' : undefined}>
@@ -405,14 +422,19 @@ export default function Energy() {
                       </tr>
                     ))}
                     <tr className="energy-sim-gen">
-                      <th scope="row">Generator integrity</th>
-                      <td className="is-now">{reactor.integrity}</td>
-                      {sim.map((n) => (
-                        <td key={n.night} className={n.integrity <= STORE_POWER_THRESHOLD ? 'is-empty' : undefined}>
-                          {n.integrity}
-                          {n.integrity <= EXPLODE_THRESHOLD ? <small>exploded</small> : n.integrity <= STORE_POWER_THRESHOLD ? <small>store off</small> : null}
-                        </td>
-                      ))}
+                      <th scope="row"><span className="energy-sim-name">Generator integrity</span></th>
+                      <td className={`is-now${reactor.integrity <= STORE_POWER_THRESHOLD ? ' is-empty' : ''}`}>
+                        {reactor.integrity}
+                        {genNote(reactor.integrity, Infinity) && <small>{genNote(reactor.integrity, Infinity)}</small>}
+                      </td>
+                      {sim.map((n, i) => {
+                        const note = genNote(n.integrity, i === 0 ? reactor.integrity : sim[i - 1].integrity)
+                        return (
+                          <td key={n.night} className={n.integrity <= STORE_POWER_THRESHOLD ? 'is-empty' : undefined}>
+                            {n.integrity}{note && <small>{note}</small>}
+                          </td>
+                        )
+                      })}
                     </tr>
                   </tbody>
                 </table>

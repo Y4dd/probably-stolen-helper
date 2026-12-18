@@ -1,5 +1,5 @@
 /* Energy: the power desk. Verdict, then the machines worst first, with the store generator in a side column that
-   stays in view; night by night below. Built on the shared .split / .verdict / .toolbar / .stats / .field / .empty.
+   stays in view; night by night below as a week-wide band table. Built on the shared .split / .verdict / .toolbar / .stats / .field / .empty.
    --tone (from the global .tone-* classes) is status only; --swatch is a machine's identity colour, as on the Bay. */
 
 /* the page's .stack already spaces the footer fold */
@@ -11,10 +11,16 @@
 .energy-how .fine { margin: 0 0 8px; }
 
 /* Four windows in phone order; from 960px the generator takes the side column beside the other three. */
+.energy-desk { --aside: 320px; }
 @media (min-width: 960px) {
   .energy-desk > * { grid-column: 1; }
   .energy-desk > .energy-gen { grid-column: 2; grid-row: 1 / span 3; }
   .energy-desk.is-empty > .energy-gen { grid-row: 1 / span 2; }
+}
+
+/* the rail widths: a narrower generator keeps each machine on one line */
+@media (min-width: 960px) and (max-width: 1179px) {
+  .energy-desk { --aside: 280px; }
 }
 
 /* verdict sentences here name a machine and a second clause, so they get a wider measure than the shared 26ch */
@@ -31,7 +37,7 @@
 
 /* Machine rows: one status row each, on fixed columns so figures, names and batteries line up down the list.
    Status rides on a full tone border and a light tint, like the verdict. */
-.energy-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.energy-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; container-type: inline-size; }
 .energy-row {
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr) auto auto;
@@ -54,11 +60,13 @@
 
 .energy-fig { display: grid; justify-items: center; gap: 1px; color: var(--tone); }
 .energy-fig .big-num { margin: 0; }
-.energy-unit { font: 700 0.7rem/1.1 var(--font-label); letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; }
+/* the small unit is lightened a step: plain red on the red-tinted row is 4.1:1, this is 5.3:1 */
+.energy-unit { color: color-mix(in srgb, var(--tone) 72%, white); font: 700 0.7rem/1.1 var(--font-label); letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; }
 
 .energy-main { min-width: 0; display: grid; gap: 1px; }
 .energy-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s-2); }
 .energy-name { font-weight: 600; overflow-wrap: anywhere; }
+.energy-detail { text-wrap: pretty; }
 .energy-detail b, .energy-morning b { color: var(--text); font-size: var(--text-md); }
 
 .energy-gauge { display: grid; justify-items: start; gap: 3px; width: 142px; }
@@ -98,25 +106,41 @@
 .energy button.energy-open[aria-expanded='true'] { background: var(--select); color: #fff; }
 .energy button.energy-x:hover { color: var(--danger); }
 
+/* one line under the row: the name takes the slack, four kJ figures, Done. The line above already says kJ, so the
+   unit is spoken, not drawn, until the fields stack on a phone. */
 .energy-edit {
-  grid-column: 2 / -1;
+  grid-column: 1 / -1;
   display: flex;
-  flex-wrap: wrap;
   align-items: end;
-  gap: var(--s-2) var(--s-3);
+  gap: var(--s-2);
   min-width: 0;
   margin: 6px 0 4px;
-  padding: var(--s-2) 0 0;
+  padding: var(--s-2) 2px 0 6px;
   border: 0;
   border-top: 1px solid var(--border);
+  animation: energy-open var(--dur) var(--ease);
 }
-.energy-edit input { width: 5.5em; }
-.energy-edit .energy-edit-name input { width: 11em; }
-.energy-done { margin-left: auto; margin-right: 2px; }
+@keyframes energy-open {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+.energy-edit .field { flex: 0 0 5em; white-space: nowrap; }
+.energy-edit .energy-edit-name { flex: 1 1 9em; }
+/* beside the generator on a rail-width screen the name takes its own line */
+@container (max-width: 600px) {
+  .energy-edit { flex-wrap: wrap; }
+  .energy-edit .field { flex: 1 1 5em; }
+  .energy-edit .energy-edit-name { flex-basis: 100%; }
+}
+.energy-edit input { width: 100%; padding-inline: 8px; }
+.energy-edit .energy-edit-max { flex-basis: 5.75em; } /* its preset list adds an arrow */
+.energy-edit-end { display: flex; gap: var(--s-2); }
+.energy-u { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.energy-remove { display: none; } /* phones only: wider screens keep the x on the row */
 
-/* generator: the integrity figure is the field you type in */
-.energy-integ { display: flex; align-items: end; justify-content: space-between; gap: var(--s-2); }
-.energy-integ-entry { display: flex; align-items: baseline; gap: var(--s-2); }
+/* Generator: the integrity figure is the field you type in; its state sticker sits on the label line. */
+.energy-integ { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s-1) var(--s-2); }
+.energy-integ > label { color: var(--muted); font-size: var(--text-sm); font-weight: 600; }
+.energy-integ-entry { grid-column: 1 / -1; display: flex; align-items: baseline; gap: var(--s-2); }
 .energy .energy-integ-input {
   width: 3.4em;
   padding: 2px 8px;
@@ -124,7 +148,7 @@
   color: var(--tone);
   font: 700 var(--text-3xl) / 1.1 var(--font);
 }
-.energy-integ .sticker { margin-bottom: 6px; white-space: nowrap; }
+.energy-integ .sticker { white-space: nowrap; }
 .energy-integ-meter { margin-top: var(--s-3); }
 .energy-integ-bar {
   position: relative;
@@ -142,55 +166,84 @@
 .energy-integ-bar::after { content: ''; position: absolute; top: 0; bottom: 0; left: var(--mark); width: 3px; margin-left: -1px; background: var(--text); box-shadow: 0 0 0 1px var(--ink); }
 .energy-integ-scale { position: relative; display: flex; justify-content: space-between; margin: 3px 0 0; font-size: var(--text-xs); color: var(--muted); }
 .energy-integ-off { position: absolute; left: var(--mark); transform: translateX(-50%); white-space: nowrap; }
-.energy-gen-facts { align-items: end; margin: var(--s-3) 0; padding: var(--s-3) 0; border-block: 1px solid var(--border); }
-.energy-gen-facts .tone-danger dd { color: var(--danger); }
+/* the two answers as a ledger: what happens on the left, when on the right */
+.energy-gen-facts { margin: var(--s-3) 0; border-block: 1px solid var(--border); }
+.energy-gen-facts .row { min-height: 40px; padding: 6px 0; }
+.energy-gen-facts dt { color: var(--muted); font-size: var(--text-sm); font-weight: 600; }
+.energy-gen-facts dd { margin: 0; color: var(--tone, var(--text)); font: 700 var(--text-lg) / 1.1 var(--font); }
 .energy-hint { margin: 0; }
 .energy-hint b { color: var(--text); }
 .energy-more { margin-top: var(--s-2); }
 .energy-more summary { padding: 4px 0; }
+.energy-more .sticker { margin-inline: 2px; }
 .energy-settings { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-3); margin: var(--s-2) 0; }
 .energy-settings input { width: 6em; }
 
-/* night by night: one row per machine in the monitor's order, one column per morning */
+/* Night by night: one row per machine in the monitor's order, one column per morning. Columns are a fixed width, so
+   a week fits the work column with no sideways scroll; more nights scroll inside the box under a pinned name column. */
 .energy-step { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
 .energy-step > span { min-width: 5.2em; text-align: center; font-size: var(--text-sm); color: var(--muted); }
 .energy-step b { color: var(--text); font-size: var(--text-md); }
 .energy-step button.icon { width: 28px; height: 28px; }
-.energy-key .is-low { color: var(--warn); font-weight: 700; }
-.energy-key .is-empty { color: var(--danger); font-weight: 700; }
-.energy-sim { width: 100%; }
-.energy-sim :where(td, thead th) { width: 52px; min-width: 44px; text-align: right; white-space: nowrap; }
-.energy-sim :where(td, th) { padding: 5px 8px; }
+.energy-key { display: flex; flex-wrap: wrap; gap: 2px var(--s-3); margin: 0 0 0 auto; padding: 0; list-style: none; }
+.energy-key li { display: inline-flex; align-items: center; gap: 6px; }
+.energy-key i { width: 12px; height: 12px; box-sizing: border-box; border: 1.5px solid var(--tone); border-radius: 3px; background: color-mix(in srgb, var(--tone) 30%, var(--surface)); }
+.energy-key .is-low { --tone: var(--warn); }
+.energy-key .is-empty { --tone: var(--danger); }
+.energy-sim {
+  --name: 180px;
+  --col: 54px;
+  table-layout: fixed;
+  width: 100%;
+  min-width: calc(var(--name) + var(--cols) * var(--col));
+}
+.energy-sim :where(td, th) { box-sizing: border-box; padding: 6px; vertical-align: baseline; }
+.energy-sim :where(td, thead th + th) { width: var(--col); text-align: right; white-space: nowrap; }
 /* the machine column stays put while the mornings scroll sideways */
-.energy-sim tr > :first-child { position: sticky; left: 0; z-index: 1; width: auto; background: var(--surface); text-align: left; white-space: normal; }
-.energy-sim tbody th { min-width: 9em; font-weight: 600; }
-.energy-sim tbody th .swatch { margin-right: var(--s-2); }
-.energy-sim tbody tr:hover > * { background: var(--surface-2); }
-.energy-sim td { font-weight: 600; vertical-align: top; }
+.energy-sim tr > :first-child { position: sticky; left: 0; z-index: 1; padding-left: 2px; background: var(--surface); text-align: left; }
+.energy-sim tbody th { font-weight: 600; }
+.energy-sim-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.energy-sim-name .swatch { margin-right: var(--s-2); }
+.energy-sim td { font-weight: 600; transition: background-color var(--dur-fast) ease-out, color var(--dur-fast) ease-out; }
 .energy-sim td small { display: block; font-size: var(--text-xs); font-weight: 700; line-height: 1.2; }
-.energy-sim .is-now { color: var(--muted); font-weight: 400; }
-.energy-sim .is-low { color: var(--warn); font-weight: 700; }
-.energy-sim .is-empty { color: var(--danger); font-weight: 700; }
+.energy-sim tbody tr:hover > :not(.is-low, .is-empty) { background: var(--surface-2); }
+/* today's column: plain figures, ruled off from the nights ahead */
+.energy-sim :is(td.is-now, thead th:nth-child(2)) { border-right: 1px solid var(--border); }
+.energy-sim .is-now, .energy-sim .is-unknown { color: var(--muted); font-weight: 400; }
+/* the nights a battery is low or flat read as a band across the row; 9% keeps the red figure at 4.5:1 */
+.energy-sim td.is-low { color: var(--warn); font-weight: 700; background: color-mix(in srgb, var(--warn) 9%, var(--surface)); }
+.energy-sim td.is-empty { color: var(--danger); font-weight: 700; background: color-mix(in srgb, var(--danger) 9%, var(--surface)); }
 .energy-sim-gen > * { border-top: 1px solid var(--control); border-bottom: 0; }
 .energy-sim-gen th { color: var(--muted); }
 
-/* Phones: figure | name and facts | edit over remove, with the battery on a second line under the name. */
+/* Phones: figure | name over battery | one edit button. Two lines a row; the full numbers are in the edit fields. */
 @media (max-width: 640px) {
-  .energy-row { grid-template-columns: 48px minmax(0, 1fr) auto; column-gap: var(--s-2); row-gap: 4px; padding: 6px 2px 6px 2px; }
+  .energy-row { grid-template-columns: 48px minmax(0, 1fr) auto; column-gap: 6px; row-gap: 0; padding: 4px 2px 8px; }
   .energy-fig { grid-row: 1 / span 2; }
-  .energy-acts { grid-column: 3; grid-row: 1 / span 2; flex-direction: column; gap: 0; }
-  .energy-gauge { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; width: auto; }
+  .energy-main { grid-area: 1 / 2; }
+  .energy-acts { grid-area: 1 / 3; }
+  .energy-detail, .energy-x { display: none; }
+  .energy-remove { display: inline-block; }
+  .energy-gauge { grid-area: 2 / 2 / auto / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: auto; }
   .energy button.energy-setdraw { min-height: 44px; padding-inline: 14px; }
-  .energy-edit { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; margin-inline: 6px; }
-  .energy-edit input, .energy-edit .energy-edit-name input { width: 100%; }
-  .energy-edit .energy-edit-name, .energy-done { grid-column: 1 / -1; }
-  .energy-edit input, .energy-done, .energy-settings input, .energy .energy-add, .energy-tools button:not(.icon) { min-height: 44px; }
+  .energy-edit { display: grid; grid-template-columns: 1fr 1fr; padding-inline: 6px; }
+  .energy-u { position: static; width: auto; height: auto; clip-path: none; }
+  .energy-edit .energy-edit-name, .energy-edit-end { grid-column: 1 / -1; }
+  .energy-edit-end { margin: var(--s-1) 0 0; }
+  .energy-edit-end > button { flex: 1; }
+  .energy-edit input, .energy-edit-end > button, .energy-settings input, .energy .energy-add, .energy-tools button:not(.icon) { min-height: 44px; }
   .energy .energy-add { width: 100%; }
   .energy-tools > button, .energy-tools > .toolbar-end, .energy-tools > .toolbar-end > button { flex: 1 1 auto; }
   .energy-step button.icon { width: 44px; height: 44px; }
-  .energy-key { flex-basis: 100%; }
+  .energy-more summary { padding-block: 10px; }
+  .energy-key { flex-basis: 100%; margin-left: 0; }
+  /* three mornings show whole and the fourth peeks in, so the table reads as one that scrolls */
+  .energy-sim { --name: 108px; --col: 50px; }
+  .energy-sim-name { white-space: normal; font-size: var(--text-sm); line-height: 1.25; text-wrap: balance; }
+  .energy-sim-name .swatch { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .energy-open .icon, .energy-integ-bar span, .energy-integ-bar i { transition: none; }
+  .energy-edit { animation-name: fade-in; }
 }

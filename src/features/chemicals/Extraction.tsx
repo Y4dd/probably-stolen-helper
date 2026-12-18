@@ -1,6 +1,5 @@
 import { useId, type CSSProperties, type ReactNode } from 'react'
 import { useLocalStorage } from '../../lib/useLocalStorage'
-import { Icon } from '../../lib/Icon'
 import { CHAINS, chainPlan, type Chain } from './chain'
 
 // Dream Cap Mush + alcohol on a Heating Plate makes Dream Cap Extract.
@@ -18,9 +17,9 @@ const host = (url: string) => {
 
 function BatchTip() {
   return (
-    <details className="chem-tip">
+    <details className="fold chem-tip">
       <summary>
-        <span className="sticker tone-unverified">unverified</span> Player tip: small batches need far less alcohol
+        <span>Player tip: small batches need far less alcohol <span className="sticker tone-unverified">unverified</span></span>
       </summary>
       <p>
         Players report that splitting the mush into small batches and reusing the same alcohol needs far less of it:
@@ -46,7 +45,7 @@ function Sources({ chain }: { chain: Chain }) {
 type Step = { title: string; figure?: string; unit?: string; tone?: 'warn' | 'danger'; alert?: string; why: ReactNode }
 
 /** "How to make it" window for an extract on the shopping list, sized from the ml still needed. Each step opens its reason. */
-export function MakeSteps({ name, chain, extractMl, color }: { name: string; chain: Chain; extractMl: number; color: string }) {
+export function MakeSteps({ id: anchor, name, chain, extractMl, color }: { id?: string; name: string; chain: Chain; extractMl: number; color: string }) {
   const plan = chainPlan(chain, extractMl)
   const id = useId()
   const steps: Step[] = [
@@ -72,7 +71,7 @@ export function MakeSteps({ name, chain, extractMl, color }: { name: string; cha
     },
   ]
   return (
-    <section className="win" aria-labelledby={id}>
+    <section className="win chem-how" id={anchor} aria-labelledby={id}>
       <div className="win-title">
         <span id={id}>How to make {name}</span>
         <span className="win-meta">
@@ -83,15 +82,15 @@ export function MakeSteps({ name, chain, extractMl, color }: { name: string; cha
         <ol className="rows chem-steps">
           {steps.map((s, i) => (
             <li key={s.title}>
-              <details>
+              <details className="fold">
                 <summary className="row">
                   <span className="chem-step-n" aria-hidden="true">{i + 1}</span>
                   <span className="row-main chem-step-what">
                     <b>{s.title}</b>
-                    {s.alert && <span className={`sticker is-filled tone-${s.tone}`}>{s.alert}</span>}
+                    {s.alert && <span className={`sticker is-filled is-wrap tone-${s.tone}`}>{s.alert}</span>}
                   </span>
-                  {s.figure && <span className="chem-step-fig"><b>{s.figure}</b> {s.unit}</span>}
-                  <span className="chem-step-why">Why <Icon name="chevron" size={16} /></span>
+                  {s.figure && <span className="fig"><b>{s.figure}</b> {s.unit}</span>}
+                  <span className="chem-step-why">Why</span>
                 </summary>
                 <p className="fine">{s.why}</p>
               </details>
@@ -113,7 +112,7 @@ export default function Extraction({ id, sources = true }: { id?: string; source
 
   return (
     <section className="win chem-calc" id={id} aria-labelledby={`${uid}-h`}>
-      <div className="win-title"><span id={`${uid}-h`}>Already have mush? Work out the alcohol</span></div>
+      <div className="win-title"><span id={`${uid}-h`}>Alcohol calculator</span></div>
       <div className="win-body">
         <div className="chem-band">
           <div className="field">

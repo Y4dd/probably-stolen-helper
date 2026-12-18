@@ -7,6 +7,7 @@ import {
 import { EFFORT, NOTICEABLE_KJ, type Suggestion } from './solver'
 import { MY_ITEMS, paletteGroups, shortLabel } from './palette'
 import { results } from './results'
+import { links } from './links'
 import { partColor } from './parts'
 import { Icon } from '../../lib/Icon'
 import { openSaveLoader } from '../../lib/save/open'
@@ -44,7 +45,6 @@ export default function BayEditor() {
   const [undo, setUndo] = useState<BayStore | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [hint, setHint] = useState('')
-  const [note, setNote] = useState('') // outcome of the controls above the bay, shown under them
   const [drag, setDrag] = useState<Drag | null>(null)
   const [effort, setEffort] = useLocalStorage<keyof typeof EFFORT>('bay:effort', 'normal')
   const [kept, setKept] = useLocalStorage('bay:exampleKept', false)
@@ -78,7 +78,6 @@ export default function BayEditor() {
     setUndo(store)
     setRaw({ ...store, bays: store.bays.map((b, i) => (i === store.active ? next : b)) })
     setHint(msg)
-    setNote('')
   }
   const focusItem = (uid: string) => {
     setSelected(uid)
@@ -190,10 +189,10 @@ export default function BayEditor() {
   const [pickedCustom, setCustomSize] = useState(false)
   const customSize = pickedCustom || presetIdx < 0
   const resize = (w: number, h: number, name: string) => {
-    if (!(w >= 1 && h >= 1 && w <= MAX_SIZE && h <= MAX_SIZE)) return setNote(`Pick a size from 1 to ${MAX_SIZE}.`)
+    if (!(w >= 1 && h >= 1 && w <= MAX_SIZE && h <= MAX_SIZE)) return setHint(`Pick a size from 1 to ${MAX_SIZE}.`)
     const next = { ...bay, w, h, name }
     const stuck = bay.items.filter((it) => canPlace(next, it))
-    if (stuck.length) return setNote(`${stuck.length} item${stuck.length > 1 ? 's' : ''} would be outside a ${w} x ${h} bay. Move or remove ${stuck.length > 1 ? 'them' : 'it'} first (or empty the bay under Reset / example).`)
+    if (stuck.length) return setHint(`${stuck.length} item${stuck.length > 1 ? 's' : ''} would be outside a ${w} x ${h} bay. Move or remove ${stuck.length > 1 ? 'them' : 'it'} first (or empty the bay under Reset / example).`)
     save(next)
   }
   const sizeInput = (dim: 'w' | 'h') => (
@@ -224,7 +223,7 @@ export default function BayEditor() {
     stop()
     const b = best.current
     if (b && b.value > b.fromValue) setProposal(b)
-    else setNote(msg)
+    else setHint(msg)
   }
   const arrange = () => {
     stop()
@@ -233,7 +232,6 @@ export default function BayEditor() {
     worker.current = w
     setProgress({ it: 0, total, kj })
     setHint('')
-    setNote('')
     best.current = null
     w.onmessage = (e: MessageEvent<{ type: string; it: number; kj: number; value: number; items: BayItem[] }>) => {
       const m = e.data
@@ -241,7 +239,7 @@ export default function BayEditor() {
       if (m.type === 'progress') return setProgress({ it: m.it, total, kj: m.kj })
       finish(`Your layout is already the best one found (${kj} kJ per night). Run it again to try another search.`)
     }
-    w.onerror = () => { stop(); setNote('Auto-arrange failed to run in this browser.') }
+    w.onerror = () => { stop(); setHint('Auto-arrange failed to run in this browser.') }
     w.postMessage({ bay, seed: Math.floor(Math.random() * 2 ** 31), iterations: total })
   }
   // what-ifs: add a bloc or a cell, or take out an item that takes no charge
@@ -265,16 +263,28 @@ export default function BayEditor() {
   const shown = viewing ? proposal.items : bay.items
   const res = useMemo(() => results({ items: shown }), [shown])
   const shownCharged = new Map(res.charged.map((r) => [r.item.uid, r.blocs]))
+  const shownLinks = useMemo(() => links(shown), [shown])
+  const lit = hover ?? (locked ? null : selected) // the part whose PowerBloc contacts light up
+  const freeCells = bay.w * bay.h - shown.reduce((n, it) => n + shapeCells(it).length, 0)
+  // what a selected part is doing: how many PowerBlocs feed it, or how many parts it feeds
+  const selSays = (it: BayItem) => {
+    const n = shownLinks.filter((l) => l.bloc === it.uid || l.target === it.uid).length
+    if (it.kind === 'bloc') return n ? `feeds ${n} part${n > 1 ? 's' : ''}, +${n * 2} kJ` : 'feeds nothing here'
+    if (it.kind === 'other') return 'never charged'
+    return n ? `+${n * 2} kJ from ${n} PowerBloc${n > 1 ? 's' : ''}` : 'not charged'
+  }
   const { pinned, groups } = paletteGroups(CATALOG, query)
   const chip = (c: CatalogItem) => {
     const shape = fromCatalog(c)
-    const px = Math.max(4, Math.min(10, Math.floor(40 / Math.max(c.w, c.h)))) // preview fits a 40px box
+    const px = Math.max(3, Math.min(8, Math.floor(28 / Math.max(c.w, c.h)))) // preview fits a 28px box
     const n = bay.items.filter((i) => catalogIdOf(i) === c.catalogId).length
     return (
       <li key={c.catalogId}>
         <button type="button" className="bay-chip" disabled={locked} onClick={() => addFromPalette(c)} onPointerDown={(e) => startDrag(e, shape, false)} title={`${c.name}, ${c.w} x ${c.h}${n ? `, ${n} in the bay` : ''}. Tap to add, or drag onto the bay.`}>
-          <span className="bay-chip-shape" style={{ width: c.w * px, height: c.h * px, '--part': partColor(c.catalogId) } as CSSProperties} aria-hidden="true">
-            {shapeCells(shape).map(([x, y]) => <i key={`${x},${y}`} style={{ left: x * px, top: y * px, width: px - 1, height: px - 1 }} />)}
+          <span className="bay-chip-box" aria-hidden="true">
+            <span className="bay-chip-shape" style={{ width: c.w * px, height: c.h * px, '--part': partColor(c.catalogId) } as CSSProperties}>
+              {shapeCells(shape).map(([x, y]) => <i key={`${x},${y}`} style={{ left: x * px, top: y * px, width: px - 1, height: px - 1 }} />)}
+            </span>
           </span>
           <span className="bay-chip-name">{c.name}</span>
           <span className="bay-dim">{c.w} x {c.h}</span>
@@ -323,12 +333,12 @@ export default function BayEditor() {
   ]
 
   return (
-    <div className={`bay${example ? ' has-example' : ''}`}>
+    <div className={`bay${example ? ' has-example' : ''}${viewKj ? '' : ' is-zero'}`}>
       <h2 className="visually-hidden">Machine Bay</h2>
 
       {example && (
         <div className="callout tone-info bay-example" role="group" aria-label="Example bay">
-          <p><span className="sticker tone-info">Example</span> This bay is an example, not yours. Load your save to bring yours in.</p>
+          <p><span className="sticker tone-info">Example</span> This bay is an example, not yours.<span className="bay-example-more"> Load your save to bring yours in.</span></p>
           <span className="bay-example-btns">
             <button type="button" onClick={openSaveLoader}>Load my save</button>
             <button type="button" disabled={locked} onClick={() => save({ ...bay, items: [] }, 'Emptied. Undo brings the example back.')}>Start empty</button>
@@ -401,23 +411,14 @@ export default function BayEditor() {
 
           <div className={`toolbar bay-bar${progress ? ' is-busy' : proposal ? ' is-proposal' : ''}`}>
             {progress ? (
-              <p className="bay-bar-say" aria-live="polite">
-                <progress value={progress.it} max={progress.total} aria-label="Search progress" /> <span>Searching... best so far {progress.kj} kJ per night</span>
+              <p className="bay-bar-say">
+                <progress value={progress.it} max={progress.total} aria-label="Search progress" /> <span>Searching for a better layout</span>
               </p>
             ) : proposal ? (
-              <>
-                <div className="bay-bar-say" role="group" aria-label="Auto-arrange result">
-                {proposal.text ? <p>{proposal.text}</p> : <p>
-                  Found a layout with <strong>{proposal.kj} kJ</strong> per night
-                  {proposal.kj > proposal.from ? <>, {proposal.kj - proposal.from} more than yours</> : proposal.kj < proposal.from ? <>, {proposal.from - proposal.kj} less than yours</> : ''}
-                  {(() => { const g = fedKj(proposal.items).fed - fedNow.fed; return g > 0 ? <>, and machines get {g} kJ more of the power they draw</> : null })()}.
-                </p>}
-                </div>
-                <div className="seg" role="group" aria-label="Show on the bay">
-                  <button type="button" aria-pressed={!peek} onClick={() => setPeek(false)}>Proposed</button>
-                  <button type="button" aria-pressed={peek} onClick={() => setPeek(true)}>Yours</button>
-                </div>
-              </>
+              <div className="seg" role="group" aria-label="Show on the bay">
+                <button type="button" aria-pressed={!peek} onClick={() => setPeek(false)}>Proposed</button>
+                <button type="button" aria-pressed={peek} onClick={() => setPeek(true)}>Yours</button>
+              </div>
             ) : (
               <>
                 <label className="bay-size" title="Bay size">
@@ -461,7 +462,6 @@ export default function BayEditor() {
               {primaryButton}
             </span>
           </div>
-          <p className="bay-note" aria-live="polite">{(!progress && !proposal && note) || null}</p>
 
           <div className="bay-board">
             <div
@@ -492,6 +492,9 @@ export default function BayEditor() {
                   </button>
                 )
               })}
+              {shownLinks.map((l) => (
+                <i key={l.bloc + l.target} className={`bay-pip${lit === l.bloc || lit === l.target ? ' on' : ''}`} style={{ left: `calc(${l.x} * var(--bay-cell))`, top: `calc(${l.y} * var(--bay-cell))` }} aria-hidden="true" />
+              ))}
               {!shown.length && !ghost && (
                 <p className="bay-empty"><strong>The bay is empty.</strong> <span>Tap a part to add it, or drag it here. Auto-arrange needs a PowerBloc and something to charge.</span></p>
               )}
@@ -501,11 +504,11 @@ export default function BayEditor() {
 
           <div className="bay-strip">
             {sel && !locked ? (
-              <div className="bay-selpanel" role="group" aria-label={`Selected: ${sel.name}`}>
+              <div className="bay-focus is-sel" role="group" aria-label={`Selected: ${sel.name}`}>
                 <span className="bay-sel-name">
                   <span className="swatch" style={{ '--swatch': colorOf(sel) } as CSSProperties} aria-hidden="true" />
                   <strong>{sel.name}</strong>
-                  <span className="fine">{sel.w} x {sel.h}{shownCharged.get(sel.uid) ? `, +${shownCharged.get(sel.uid)! * 2} kJ` : ''}</span>
+                  <span className="fine">{sel.w} x {sel.h}, {selSays(sel)}</span>
                 </span>
                 {sel.kind !== 'bloc' && sel.catalogId !== 'energy-cell' && (
                   <label className="bay-check">
@@ -518,7 +521,28 @@ export default function BayEditor() {
                   <button type="button" onClick={() => remove(sel)} aria-keyshortcuts="Delete">Remove <span className="kbd" aria-hidden="true">Del</span></button>
                 </span>
               </div>
-            ) : null}
+            ) : proposal ? (
+              <div className="bay-focus is-proposal" role="status">
+                <span className="sticker tone-ok">{proposal.text ? 'Idea' : 'Found'}</span>
+                {proposal.text ? <p>{proposal.text}</p> : <p>
+                  A layout with <strong>{proposal.kj} kJ</strong> per night
+                  {proposal.kj > proposal.from ? <>, {proposal.kj - proposal.from} more than yours</> : proposal.kj < proposal.from ? <>, {proposal.from - proposal.kj} less than yours</> : ''}
+                  {(() => { const g = fedKj(proposal.items).fed - fedNow.fed; return g > 0 ? <>, and machines get {g} kJ more of the power they draw</> : null })()}.
+                </p>}
+              </div>
+            ) : progress ? (
+              <div className="bay-focus"><p><strong>Searching.</strong> <span className="fine">Parts stay put until it is done. Stop keeps the best layout found so far.</span></p></div>
+            ) : (
+              <div className="bay-focus">
+                <p className="bay-facts"><strong>{shown.length} part{shown.length === 1 ? '' : 's'}</strong>, {freeCells} of {bay.w * bay.h} cells free</p>
+                <p className="fine bay-keys">
+                  <span className="bay-keys-touch">Tap a part on the bay to move, turn or remove it.</span>
+                  <span className="bay-keys-fine">
+                    Select a part, then <span><span className="kbd">Arrows</span> move</span> <span><span className="kbd">R</span> turn</span> <span><span className="kbd">Del</span> remove</span>
+                  </span>
+                </p>
+              </div>
+            )}
             <div className="bay-strip-foot">
               <p className="bay-status" aria-live="polite">
                 {status || (sel && !locked ? `Tap an empty spot to move ${sel.name} there.` : locked ? '' : canArrange || !shown.length ? 'Tap a part to add it, or drag it onto the bay.' : 'Auto-arrange needs a PowerBloc and something to charge. Tap a part to add it.')}
@@ -527,6 +551,7 @@ export default function BayEditor() {
               <ul className="bay-key" aria-label="Key">
                 <li><span className="bay-key-charged" aria-hidden="true" /> Charged</li>
                 <li><b className="bay-gain">+2</b> kJ it gets</li>
+                <li><i className="bay-pip" aria-hidden="true" /> PowerBloc contact</li>
                 <li><span className="bay-key-never" aria-hidden="true" /> Never charged</li>
               </ul>
             </div>
@@ -539,7 +564,9 @@ export default function BayEditor() {
             <div className="bay-res-head">
               <p className="bay-res-total">
                 <b className="big-num">{res.kj}</b> kJ a night
-                {res.charged.length > 0 && <span className="fine"> from {res.charged.length} charged item{res.charged.length > 1 ? 's' : ''}</span>}
+                {viewing && proposal.kj !== proposal.from
+                  ? <span className="sticker tone-ok bay-res-diff">{proposal.kj > proposal.from ? '+' : '-'}{Math.abs(proposal.kj - proposal.from)} kJ vs yours</span>
+                  : res.charged.length > 0 && <span className="fine"> from {res.charged.length} part{res.charged.length > 1 ? 's' : ''}</span>}
               </p>
               {res.charged.length > 0 && (
                 <div className="bay-res-bar" aria-hidden="true">

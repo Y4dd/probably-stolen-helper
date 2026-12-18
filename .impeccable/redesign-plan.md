@@ -1,285 +1,311 @@
 # Redesign plan: Probably Stolen Helper
 
-Lead: design director pass, round 1 of up to 4 (Dec 2026). Mode: Operate. Identity kept: "Lit slate" (DESIGN.md).
-This plan supersedes the surface brief's FIRST VIEWPORT line ("compact header over tabs"): the app now has a side panel.
+Lead: design director pass, round 2 of up to 4 (Dec 2026). Mode: Operate. Identity kept: "Lit slate" (DESIGN.md).
+This plan supersedes the surface brief's FIRST VIEWPORT line ("compact header over tabs"): the app has a side panel.
 Direction was inferred from the user's brief ("big changes welcome, iterate to top 5%"); no decision probe was run.
+The judge returned no score for round 1, so this round's brief is the lead's own reshoot.
 
-## 1. Audit (before this round)
+## 1. Where it stands (lead's reshoot, round 2)
 
-Shots: every tab, populated and empty, 1280 and 375 (`scratchpad/fable/<seed>-<tab>/r1-before`).
+Shots: every tab, populated and empty, at 1280 x 900, 1000 x 800 and 375 x 812, first screen and full page
+(`scratchpad/fable/<seed>-<tab>/r3-lead`, `r3-full`, `r3-final`). The blank `--full` shots reported last round did not reproduce.
+In a `--full` phone shot the bottom tab bar lands mid-page: that is the capture, not a bug.
 
-Heuristic score before: about 28/40. Consistent and honest, but it reads as a web page of stacked cards, not a tool.
+All seven pages are built on the round 1 plan: side panel, one-screen workbenches, rows instead of cards.
+Before the redesign the app scored about 28/40 on the heuristics. The lead's estimate now, not a judge's score:
 
-| Problem | Where | Why it costs |
+| Tab | Now | What holds it back |
 |---|---|---|
-| Centred 1040px column under a tab row: a website frame | shell | Wasted width, nav scrolls away, no status outside Tonight |
-| Five same-size stat cards under a tall, near-empty hero | Tonight | The "hero metric" template; half the viewport is dead |
-| Save status and "Load a newer save" repeated three times | header, Tonight | Chrome noise |
-| 119 rows each with an outlined stepper pill; add form above the list | Inventory | The list (the job) starts at y=330 and is 4,200px long; phone is 8,600px |
-| Recipe tiles plus a second "Your list" of the same recipes | Chemicals | Two controls for one choice |
-| Grid floats in dead space, parts tray steals the top, page needs scrolling to see results | Machine Bay | The signature tool does not fit one screen |
-| 63 pills for 7 machines (9 per row) | Modules, Whole shop | Wall of options |
-| 43 cards, 6,400px, no way to compare two machines | Reference | A wiki to scroll, not a lookup |
-| Each page rolls its own verdict, split, segmented control, empty state | all | Seven dialects |
-| No motion language, hard state changes | all | Feels assembled |
+| Tonight | 34 | The verdict says "No warnings yet" and never mentions that the bay feeds 46 of 74 kJ; the bay picture uses other colours than the Bay |
+| Inventory | 36 | Its own find field, stepper and undo line; wide screens stretch the Qty column away from the name |
+| Chemicals | 36 | Page-local stepper, folds and flash; boxed plus buttons are heavy on a phone |
+| Machine Bay | 37 | Toolbar wraps at 1000px; three stacked footer strips with a dead band; its own find field |
+| Modules | 32 | Whole shop is still a wall: 21 control groups for 7 machines, 300px a machine on a phone; the answer is far down on a phone |
+| Energy | 36 | Small red text at 4.1:1; page-local facts, fold and undo line |
+| Reference | 35 | Three-letter stubs in table cells ("4 x 4 (ite..."); its own find field |
+| Frame | 35 | Title bars in all caps were misread (below); three find fields, three steppers, five fold styles across pages |
 
-Kept as strengths: verdict sentences, stickers that say the state, the bay grid and its colours, Auto-arrange's propose/apply, sourced and unverified marks, undo everywhere.
+Two defects the lead found that no page report mentioned:
 
-## 2. Direction
+- **Title bars misread.** Pixelify's capital C closes into an O, so all-caps title bars read "MAOHINE BAY", "ALOOHOL",
+  "WHERE YOUR KJ OOMES FROM" (and "KJ" is not a unit). Fixed in the shared layer: title bars are shown as typed, in
+  sentence case, 1rem / 600. A capital C at the start of a word still reads soft ("Dream Cap"); it is the font.
+- **Full-page captures cut the side panel off** at the first screen. Fixed: the page paints the panel's column too.
 
-**The Machine Bay's control desk.** A fixed side panel holds the name, search, the seven tools with live figures from the player's own save, and the save status. The page beside it is a workbench: the answer and the working surface fit one screen at 1280 x 900, lists are dense rows instead of cards, inputs sit beside their results, and everything else folds away. Craft target: Linear / Things / Figma-panel density and calm, wearing the Lit slate skin.
+Kept as strengths: verdict sentences, stickers that say the state, the bay grid, Auto-arrange's propose and apply,
+sourced and unverified marks, undo everywhere, live figures in the tool list.
 
-### Frame and navigation (built, in `src/App.tsx` + `src/index.css`)
+## 2. Direction (unchanged)
+
+**The Machine Bay's control desk.** A fixed side panel holds the name, search, the seven tools with live figures from
+the player's own save, and the save status. The page beside it is a workbench: the answer and the working surface fit
+one screen at 1280 x 900, lists are dense rows, inputs sit beside their results, everything else folds away.
+Craft target: Linear / Things / Figma-panel density and calm, wearing the Lit slate skin.
+
+This pass adds one idea to it: **one of each small part.** A find field, a stepper, a fold, an undo line and a part
+colour look and behave the same on every tab. The page designers' pass that follows this plan is adoption plus the
+per-tab changes in section 6.
+
+### Frame and navigation (`src/App.tsx` + `src/index.css`)
 
 | Viewport | Frame | Content width |
 |---|---|---|
-| Wide, 1180px and up | Fixed side panel 224px: nameplate, search, tools (icon, name, live figure), save status at the foot | `min(viewport - 272px, 1120px)`; **1008px at 1280** |
-| Compact, 641 to 1179px | The panel folds to a 72px rail: icon over short label; search and save become 44px icon buttons | `viewport - 120px` (521 to 1059px) |
+| Wide, 1180px and up | Fixed side panel 224px: nameplate, search, tools (icon, name, live figure), key hint, save status at the foot | `min(viewport - 272px, 1120px)`; **1008px at 1280** |
+| Compact, 641 to 1179px | The panel folds to a 72px rail: icon over short label; search and save are 44px icon buttons | `viewport - 120px` |
 | Phone, 640px and below | One top row (name, search, save); tools in a fixed bottom bar, 56px + safe area, all seven visible | `viewport - 32px`; **343px at 375** |
 
-- Live figures in the tool list come from `src/lib/navStatus.ts` (read-only, from Tonight's `summarize`): warnings count on Tonight, item count, things to buy, bay kJ, spare modules, power state. They refresh 150ms after any tool saves (`useLocalStorage` fires `psh:stored`). In the rail and on phones only warnings show, as a dot on the icon.
-- Search: one field, `/` or Ctrl/Cmd + K. In the rail and on phones it is an icon that opens over the page when focused.
-- Save: the status block at the foot of the panel opens the one loader, now a modal `<dialog>` (loading a save rewrites several tools at once, so it earns protected focus; Escape, backdrop click and Close dismiss it; focus returns to the opener). Pages still call `openSaveLoader()`.
-- No top bar and no visible page heading: the panel names the page. A page starts with its tool.
-- Pages are wrapped in `.app-page` (max-width, centred). A page never sets outer margins or its own max-width.
+- Live figures come from `src/lib/navStatus.ts` (read-only). In the rail and on phones only warnings show, as a dot.
+- Search: `/` or Ctrl/Cmd + K. **New:** `1` to `7` open a tool from anywhere outside a field (hint under the tool list
+  on the wide panel). Pages must not bind digit keys.
+- **New:** a "Skip to <tool>" link is the first Tab stop; the browser tab is titled "<Tool> · Probably Stolen Helper".
+- Save: the status block opens the one loader, a modal `<dialog>`. Pages call `openSaveLoader()`.
+- No top bar, no visible page heading. Pages render inside `.app-page` and never set outer margins or a max-width.
 
 ### Breakpoints every page uses
 
-- Phone: `@media (max-width: 640px)`.
-- Two regions side by side: `@media (min-width: 960px)` (content is 840px or more). `.split` already does this.
-- Three regions (Bay, Modules): `@media (min-width: 1180px)` (content is 908px or more).
-- Design targets to check: 1280 x 900 (content 1008), 1000 x 800 (content 880, rail), 375 x 812 (content 343).
-- Do not put `transform`, `filter` or `contain` on a page root: it re-anchors fixed and sticky children.
+- Phone: `@media (max-width: 640px)`. Two regions: `@media (min-width: 960px)` (`.split`). Three regions (Bay, Modules): `@media (min-width: 1180px)`.
+- Check at 1280 x 900 (content 1008), 1000 x 800 (content 880, rail), 375 x 812 (content 343).
+- Never put `transform`, `filter` or `contain` on a page root.
 
-### Tokens (all in `:root`, `src/index.css`)
+### Tokens (`:root`, `src/index.css`)
 
-- Colour: unchanged palette, plus `--bg-side` (panel), `--floor`, `--gridline`.
-- Spacing: `--s-1` 4, `--s-2` 8, `--s-3` 12, `--s-4` 16, `--s-5` 24, `--s-6` 32, `--s-7` 48. Rhythm: 16px between a page's blocks, 8 to 12px inside a group, 24px page gutter (`--gutter`).
-- Type (fixed rem, Barlow): `--text-xs` 0.75 sticker, `--text-sm` 0.85 fine, `--text-md` 1 body, `--text-lg` 1.125 lead, `--text-xl` 1.375 figure, `--text-2xl` 1.75 verdict, `--text-3xl` 2.25 big number. No clamp() on new type. Pixelify stays on the nameplate and window title bars only.
-- Radius: `--radius-sm` 5, `--radius` 8, `--radius-lg` 10.
-- Elevation: `--shadow-win` (every window), `--shadow-pop` (popovers, dialogs, the phone action bar).
-- Motion: `--dur-fast` 120ms, `--dur` 200ms, `--dur-slow` 320ms, `--ease` (exponential ease-out).
-- Frame: `--side-w`, `--rail-w`, `--tabbar-h` (56px), `--gutter`, `--sticky-top` (16px), `--page`.
-- Window padding: set `--win-pad` on a window to change its body padding (default 10px 12px).
+- Colour: the palette, plus `--bg-side`, `--floor`, `--gridline`. **New:** `--danger-text` (#ff9c94) for red text under 14px on a tinted or raised row.
+- Spacing `--s-1` to `--s-7` (4, 8, 12, 16, 24, 32, 48). 16px between a page's blocks, 8 to 12px inside a group.
+- Type `--text-xs` 0.75, `-sm` 0.85, `-md` 1, `-lg` 1.125, `-xl` 1.375, `-2xl` 1.75, `-3xl` 2.25. No clamp().
+- Radius `--radius-sm` 5, `--radius` 8, `--radius-lg` 10. Elevation `--shadow-win`, `--shadow-pop`.
+- Motion `--dur-fast` 120ms, `--dur` 200ms, `--dur-slow` 320ms, `--ease`.
+- Frame `--side-w`, `--rail-w`, `--tabbar-h` 56px, `--gutter`, `--sticky-top` 16px, `--page`. **New:** `--action-bar-h` 52px.
 
-### Component system (shared classes, all in `src/index.css`; markup in the comments there)
+### Component system (all in `src/index.css`, markup in the comments there)
 
-| Class | Job | Used by |
+Round 1 classes, unchanged: `.win` family, `.win.verdict`, `.split`, `.stack`, `.toolbar`, `.seg`, `.chip`, `.scroll-row`,
+`.rows` / `.row`, `.stats`, `.meter`, `.callout`, `.empty`, `.field`, button variants, `.sticker`, `.swatch`, `.kbd`,
+`.label`, `.fine`, `.action-bar`, `.table-wrap`, `details.disclosure`, `<Icon>`.
+
+**New in round 2 (all opt-in; nothing a page uses today changed shape):**
+
+| Class or function | Job | Replaces (delete the page copy) |
 |---|---|---|
-| `.win`, `.win-title`, `.win-meta`, `.win-body`, `.win-body.is-flush` | The one container | all |
-| `.win.verdict` + `.verdict-say`, `.verdict-tags`, `.verdict-actions` | The one state verdict per tool; add `tone-danger / tone-warn / tone-ok / tone-info` | Tonight, Energy |
-| `.split`, `.split-aside`, `.split.is-left`, `--aside` | Work area plus sticky side column, one column under 960px | Tonight, Inventory, Chemicals, Energy, Reference |
-| `.stack`, `.stack.is-tight` | Vertical rhythm (16 / 8px) | all |
-| `.toolbar`, `.toolbar-end` | Row of controls, wraps | Inventory, Bay, Modules, Energy, Reference |
-| `.seg` | Segmented control, pick one (`button[aria-pressed]`) | Modules, Bay, Reference |
-| `.chip`, `.scroll-row` | Filter chips, swipeable row | Inventory, Reference, Modules |
-| `.rows`, `.row`, `.row-main`, `.row-end` | Dense list rows; `a.row` / `button.row` when the row acts | Tonight, Chemicals, Bay, Modules, Reference |
-| `.stats`, `.stat` | Label over figure | Inventory, Chemicals, Modules, Energy |
-| `.meter` (`--value`, tone class) | How full / how covered | Tonight, Bay, Energy |
-| `.callout` + tone class | A note that must be read (full border and tint) | Chemicals, Bay, Energy |
-| `.empty`, `.empty.is-dashed` | Empty state | all |
-| `.field` | Label over a control | Inventory, Chemicals, Bay, Energy |
-| `button.primary`, `button.quiet`, `button.danger`, `button.icon` | Lit action, text button, destructive outline, square icon button | all |
-| `.sticker` + tones, `.swatch`, `.kbd`, `.label`, `.fine`, `.muted`, `.big-num`, `.price` | Small parts | all |
-| `.action-bar`, `.has-action-bar` | Phone only: the page's primary action pinned above the tab bar | Chemicals, Bay, Modules |
-| `.table-wrap` | Wide table scrolls in its own box | Energy, Modules, Reference |
-| `details.disclosure` | Footer folds; animates open | all |
-| `<Icon name>` from `src/lib/Icon.tsx` | tonight, inventory, chemicals, bay, modules, energy, reference, search, save, arrow, chevron, plus, minus, close, check | all |
+| `label.find` | "Filter what is on this page" field: icon, search input, clear button. 36px, 44px on phones | `.inv-find`, `.bay-find`, `.ref-search` |
+| `.stepper` (+ `.is-boxed`) | minus, count, plus. 28px buttons, 44px on phones. Quiet in long lists; boxed when it is the row's one control | `.inv-step`, `.chem-stepper`, `.mod-stepper` |
+| `details.fold` | A fold inside a window, with a drawn chevron | browser-marker `<details>` in windows, `.chem-tip`, `.chem-step-why`, the Bay's "Custom item" chevron icon |
+| `p.undo-line` + `button.link` | "Removed X. Undo": mounted empty, announced, Undo takes focus | `.chem-undo`, `.energy-undo`, Inventory's undo note |
+| `button.link` | A button that reads as a link (in-page jumps) | `.chem-link` |
+| `.flash` | A value that just changed (colour only) | `.chem-flash`, the shop's moved-row flash |
+| `dl.facts` | Label and value pairs in a side column | `.energy-gen-facts` |
+| `.icon-plate`, `.fig`, `.row.is-flagged` | Icon at the head of a link row; figure with its unit; a row the verdict is about | `.tonight-icon`, `.tonight-fig`, Tonight's row wash |
+| `mark` (global) | The matched part of a name while finding | `.inv-name mark` |
+| `.sticker.is-wrap` | A long sticker may wrap in a narrow column | Chemicals' phone grids for step rows |
+| `var(--action-bar-h)` | The phone action bar's height | Chemicals' hard-coded 130px observer margin: use `calc(var(--tabbar-h) + var(--action-bar-h) + 24px)` |
+| `colorOfPart(item)` from `src/lib/partColor.ts` | One colour per bay part everywhere (matches save ids to the catalog by name) | the Bay's local `catalogIdOf` / `colorOf`; Tonight's `partColor(it.catalogId)` |
+| `.table-wrap:focus-visible` | Inset ring when a wide table is scrolled from the keyboard | give wide ones `tabIndex={0} role="region" aria-label` |
+
+Changed for everyone, no page work needed: title bars in sentence case; quiet buttons and fine print in a title bar take
+the bar's text colour (4.5:1); the verdict body is 12px shorter; inner panes get thin scrollbars; `.has-action-bar`
+reads the token.
 
 ### Motion
 
-- State changes only. Colour and opacity 120ms; size and position 200 to 320ms on `--ease`. No entrance animation per section, no stagger.
-- Built in the shared layer: page fade on tab switch, control colour transitions, the lit button pressing in, disclosures growing open, dialog and popover arriving, `.meter` fill easing to its value.
-- Pages may add: a row tint flash when a value changes, the bay part settling after a drop, a count ticking. Each must have a `prefers-reduced-motion` path (keep colour and opacity, drop movement).
+- State changes only. Colour and opacity 120ms; size and position 200 to 320ms on `--ease`. No entrance per section.
+- Shared: page fade on tab switch, control colours, the lit button pressing in, disclosures and folds, dialog and
+  popover arriving, `.meter` easing, `.flash` on a changed value.
+- Pages may add the bay part settling after a drop and a count ticking, each with a reduced-motion path.
 
-## 3. Rules for all seven page designers
+## 3. Rulings on round 1 requests
 
-1. Edit only your own `src/features/<tab>/` view files (`index.tsx`, other `.tsx` views, the `.css`). Never `src/index.css`, `src/App.tsx`, `src/lib/**`, another feature, or any calc / solver / model / simulate / projection / summary / parse / apply / data / recipes file or test. You may import and call exported functions from any feature to show figures that already exist.
-2. Build from the shared classes above. If something is missing, build it inside your feature with your prefix and list it under "requests" in your report; do not fork a shared class.
-3. Delete your page's own copies of what is now shared: verdict chrome, two-column grids, segmented pills, empty-state boxes, `[aria-pressed]` fills, chevron and x glyphs (use `<Icon>`; no Unicode `×`, `+`, `▸` as icons).
-4. Sticky things use `top: var(--sticky-top)`. Fixed things on phones sit above `var(--tabbar-h)` (use `.action-bar`). No hard-coded 60px.
-5. One teal button per tool view (DESIGN.md rule 1). Every `type="submit"` is teal by default, so secondary forms need `type="button"` handlers or a collapsed fold.
-6. Open with `<h2 className="visually-hidden">Tab name</h2>`. At most one `p.page-lead`, and only if the first window does not already say what the tool answers.
-7. Pages show no save file name and no "Load a newer save": the panel has it. An empty state may offer "Load my save" (default button, `openSaveLoader()`).
-8. State is a sticker or a tone plus words, never colour alone. Unverified is lavender and labelled. Money stays plain numbers (DESIGN.md rules 5, 6, 13).
-9. Phone at 375: no horizontal overflow, tap targets 44px, nothing hidden under the tab bar. Keyboard: visible focus on everything, a key path for every drag.
-10. Text contrast 4.5:1; `--ink` on any bright fill; muted text only on slate or darker.
-11. Read DESIGN.md (the full file, including "Consistency rules" and "Primitives") and `reference/craft-floor.md` before editing. Run `npx vitest run` and `npx tsc -b --noEmit` before reporting.
+| Request | Ruling |
+|---|---|
+| Tonight: Power row is 75px (113px phone) with a generator set | **Change.** One fine line in the row. The generator fact becomes a second sticker beside the state sticker ("Store off in 3 nights"). Target 64px, 88px on phones |
+| Tonight: verdict 220px against 200px | **Accepted as built**, new target 220px. Shared padding trimmed |
+| Tonight: verdict and bay disagree | **Display fix, no logic change.** `summary.ts` stays. They do not contradict: a short bay drains batteries over nights, and "Check power" is how the player learns when. The verdict's tag list gains the bay's figures as a neutral fact (section 6). The side panel's count stays as tested |
+| Tonight: shortfall list belongs in `bay/results.ts` | **Declined.** That file is logic with tests; the list stays derived in the view |
+| Tonight: promote icon plate, row figure, arrow, bay picture | **Promoted:** `.icon-plate`, `.fig`, `.row.is-flagged`. The arrow is `<Icon name="arrow">`. The picture stays in Tonight (one user) |
+| Inventory: `--full` shots blank | **Not reproduced**; `--full` works on every tab. The side panel being cut off at the first screen in those shots is fixed |
+| Inventory: `.kbd` variant for title bars | **Declined**: `.kbd` works there as is |
+| Inventory: promote the match highlight | **Promoted:** global `mark` |
+| Inventory: "by place" breakdown | **Accepted** (section 6): it answers "where?" from the player's own data |
+| Inventory: Qty far from the name above 1500px | **Change** in the page's column template (section 6) |
+| Chemicals: stickers never wrap | **Added** `.sticker.is-wrap` |
+| Chemicals: quiet button on a title bar is 4.4:1 | **Fixed** in the shared layer |
+| Chemicals: shared in-window fold | **Added** `details.fold` |
+| Chemicals: token for the action bar height | **Added** `--action-bar-h` |
+| Chemicals: shared stepper, flash, link button, undo line | **Added** all four |
+| Energy: verdict 241px against 180px | **Accepted**, new target 240px. No inline variant: one verdict shape on every tab |
+| Energy: inset label and value rows | **Added** `dl.facts` |
+| Energy: small red text at 4.1:1 on tinted rows | **Added** `--danger-text`; use it for red text under 14px on a tinted or raised row |
+| Energy: focusable `.table-wrap` | **Adopted** as the convention, with a shared focus ring |
+| Energy: screenshot harness `_energy-state.html` | **Keep** for round 3; delete before the last round |
+| Energy: "no draw set" against "Set power use" | **Keep both.** The sentence is tested text; the sticker "Draw unknown" matches it and the button names the action |
 
-## 4. Page specs
+## 4. Rules for all seven page designers
 
-Each spec: the job, what shows first, layout by region, what to remove, acceptance checks. "Fits" means visible at 1280 x 900 without scrolling.
+1. Edit only your own `src/features/<tab>/` view files (`index.tsx`, other `.tsx` views, the `.css`). Never `src/index.css`, `src/App.tsx`, `src/lib/**`, another feature, or any calc / solver / model / simulate / projection / summary / parse / apply / data / recipes file or test. You may import and call exported functions from any feature and from `src/lib` to show figures that already exist.
+2. **Adopt first.** For every row of the "New in round 2" table that names your page, switch to the shared class and delete your copy. Your CSS file should get shorter this round.
+3. Build from the shared classes. If something is missing, build it under your prefix and list it under "requests".
+4. Window titles are written in sentence case and shown as typed ("Where your kJ comes from"). Never all caps; units as written (kJ, ml).
+5. Sticky things use `top: var(--sticky-top)`. Fixed things on phones sit above `var(--tabbar-h)` (use `.action-bar`). No hard-coded copies of the frame's sizes.
+6. One teal button per tool view (DESIGN.md rule 1). Every `type="submit"` is teal by default.
+7. Open with `<h2 className="visually-hidden">Tab name</h2>`. At most one `p.page-lead`.
+8. No save file name and no "Load a newer save" on a page. An empty state may offer "Load my save" (default button, `openSaveLoader()`).
+9. State is a sticker or a tone plus words. Unverified is lavender and labelled. Money stays plain numbers.
+10. Keys: do not bind `1` to `7`, `/` or Ctrl/Cmd + K. Every drag has a key path. Focus is visible everywhere.
+11. Phone at 375: no horizontal overflow, 44px targets, nothing under the tab bar.
+12. Contrast 4.5:1; `--ink` on bright fills; `--danger-text` for small red text on tinted rows.
+13. Bay parts are coloured with `colorOfPart(item)` wherever they are drawn.
+14. Read DESIGN.md in full and `reference/craft-floor.md` before editing. Run `npx vitest run` and `npx tsc -b --noEmit` before reporting. Shoot first screen and `--full` at 1280 x 900 and 375 x 812, plus 1000 x 800.
+
+## 5. What "done" means for a tab
+
+- Its section 6 checks pass, measured in the browser.
+- No page-local copy of a shared part remains.
+- First screen at 1280 x 900 shows the answer and the working surface; nothing is cut mid-row by the fold on a phone's first screen where a row boundary could fall instead.
+- Empty and populated both read as finished; every empty state names the next step.
+
+## 6. Page specs
+
+Each spec: the job, what is built, what changes this round, the checks. "Fits" means visible at 1280 x 900 without scrolling.
 
 ### Tonight
 
 **Job:** in five seconds, know whether the night is safe and what to fix first.
-**First:** the verdict sentence and its one next step; beside it, the player's own bay.
+**Built:** `.split` (`--aside: 340px`): verdict, "Your night" (four link rows: Power, To buy, Inventory, Modules, fixed order), aside with the bay picture, fed / need line, the three machines furthest short, key. Phone: verdict, rows, bay.
 
-Wide (`.split`, `--aside: 340px`):
-- Main, top: `section.win.verdict.tone-*`. Title bar "Before tonight" (no save meta). `h3.verdict-say`, `ul.verdict-tags` (stickers from `headline()`), `.verdict-actions` with the one primary link, or "Load my save" plus its one-line hint when no save is loaded. Target height 200px or less.
-- Main, below: window "Your night", `.win-body.is-flush`, `ul.rows` with four `a.row` links: Power, To buy, Inventory, Modules, in that fixed order in every state (spatial memory, as the current code notes). Each row: a sticker with the state word (for example "Runs dry", "Soon", "OK", "Buy 3", "Not checked"), `.row-main` = name in 600 plus one `.fine` line of facts, `.row-end` = the figure (700, `--text-xl`, tone colour) with its unit in `.fine`, then `<Icon name="arrow">`. The whole row is the link; its accessible name includes the action ("Check power", "Open the shopping list"). Every state the current `cards` array covers must survive as a row state with the same figures, units and wording.
-- To buy row: the fine line lists up to three items with amounts ("Alcohol 500 ml, ...") and "and N more".
-- Aside (sticky): window "Machine Bay", `.win-meta` `<b>66</b> kJ a night`. Body: a small picture of the active bay drawn from the stored layout (`normalizeStore`, `cellsOf` / `dims`, `partColor`): `--floor` background, `--gridline` lines, each part a block in its hue, charged parts ringed green as on the Bay. Not interactive; the whole picture is one link to `#bay`. Under it: the fed / need line with a sticker ("Short 28 kJ" / "All fed") and a `.meter`, using the same functions the Bay results use (`results`, `fedKj`). Example bay: sticker "Example" and link "Lay out your own". No bay: `.empty.is-dashed` with "Lay out your bay".
+**Change:**
+1. **Bay colours.** Draw parts with `colorOfPart(it)`. Today the picture shows PowerBlocs blue and cells tan; the Bay shows them teal and orange.
+2. **The verdict names the bay's figures.** When the aside's own figures say the bay is short, append one sticker to `ul.verdict-tags`: "Bay feeds 46 of 74 kJ" (`tone-info`, outlined: a fact, not a warning), from the same `results()` / `fedKj` call the aside makes. It gives "Check power" its reason without contradicting "No warnings yet". The sentence and `summary.ts` are untouched. No sticker for an example bay or a bay that meets its need.
+3. **Power row is one height.** One `.fine` line. With a generator set, its fact is a second sticker after the state sticker. On a phone the stickers wrap under the name.
+4. **Adopt** `.icon-plate`, `.fig`, `.row.is-flagged tone-*`; delete `.tonight-icon`, `.tonight-fig` and the wash rule.
+5. **Shortfall list is a link list.** Each short machine is a row of the aside's list with its `.swatch` in `colorOfPart`; keep the hover dim. "and 3 more" links to `#bay`.
 
-Phone: verdict, "Your night" rows, bay picture (max 280px tall).
-
-Remove: the five stat cards, `.tonight-save` (file line and second load button), the "Save loaded" title-bar meta, the page's own verdict CSS.
-
-Accept:
-- Populated at 1280 x 900: everything fits; exactly one teal; no save file name on the page.
-- Rows 56 to 64px, whole-row hit area, visible focus, tone and word agree.
-- Empty (no save): verdict "Nothing planned yet. Load your save to start." with the teal "Load my save"; four rows show their next step; bay aside shows the dashed empty state.
-- 375: no overflow; rows 56px or taller.
+**Accept:**
+- Populated at 1280 x 900: everything fits; exactly one teal; no save file name.
+- The same part has the same colour on Tonight and on the Bay.
+- Bay short: the verdict tags and the aside show the same two numbers (fed and need).
+- Rows 56 to 64px at 1280 (Power included, generator set), 88px or less at 375; whole-row hit area; visible focus.
+- Verdict 220px or less at 1280.
+- Empty: "Nothing planned yet. Load your save to start." with the teal "Load my save"; four rows show their next step; dashed bay empty state.
 
 ### Inventory
 
 **Job:** "do I have it, how many, where?", then change a count fast.
-**First:** the list with its find field; add and totals beside it.
+**Built:** `.split` (`--aside: 300px`): "Items" window (find, chips, sortable table that scrolls inside itself, quiet steppers, expanding rows), aside "Add item" and "Storage". Phone: Add, Items, Storage.
 
-Wide (`.split`, `--aside: 300px`):
-- Main: one window "Items", `.win-meta` "212 items, 119 kinds". `.win-body.is-flush`:
-  - `.toolbar` (12px padding): find field that grows (search icon, "Find an item"), the category `.chip` row, `.toolbar-end` "Group same items" toggle. The undo status line sits here.
-  - Table: header row sticky at `top: 0` on slate; 36 to 40px rows; columns Item (name + category tag), Qty, Worth, Where. Sorting stays on the column heads.
-  - Qty: the number in 700 with two quiet 28px icon buttons (`minus`, `plus`) beside it, no outlined pill; they brighten on row hover and focus. Grouped rows show the total only.
-  - Expand uses `<Icon name="chevron">`; the detail row keeps its fields; Delete is `button.danger`.
-- Aside (sticky): window "Add item" first (item combobox full width; Qty and the teal Add on one line; paid / worth fields only when money is tracked; the hint as `.fine`). Then window "Storage": big number, category bar, read-only legend with counts, `.stats` for Worth / Paid / Profit, the "Space limit and money" fold.
-- Footer: Import / export, Edit categories (`details.disclosure`).
+**Change:**
+1. **Adopt** `label.find`, `.stepper`, `p.undo-line` + `button.link`, `details.fold` ("Space limit and money"), global `mark`.
+2. **Columns hold together on wide screens.** Table template: Item `minmax(220px, 2fr)`, Qty 112px, Worth 88px, Where `minmax(160px, 1.5fr)`. Qty never sits more than 2fr from the name; Where takes the slack.
+3. **Places.** In "Storage", under the category legend, a `.label` "Places" and up to five `button.row`s (36px): place name, item count at `.row-end`, most items first, then "and N more" as `.fine`. Pressing one fills the find field with that place (the find already matches places) and moves focus to the list; pressing it again, or Clear, empties it. Counts come from the items already loaded. Hidden when fewer than two places.
+4. The undo line sits at the foot of the list (as built).
 
-Phone: "Add item" as a compact window (item field; Qty + Add on one row), then Items, then Storage. Chips in `.scroll-row`. Rows are two lines (name + tag; where in `.fine`) with the count and 44px steppers at the right; 64px or less per row. Sort control stays as chips.
-
-Remove: the full-width "Add to storage" window above the list, outlined stepper pills, the title-bar filter field, duplicate count lines.
-
-Accept:
-- Populated at 1280 x 900: 17 or more item rows fit; the find field, Add form and totals are all visible.
-- Typing in the find field filters without layout jump; "Nothing matches" offers Clear.
+**Accept:**
+- Populated at 1280 x 900: 17 or more rows, the find field, the Add form, totals and Places all visible; no page scroll; Add is the only teal.
+- At 1600 x 1000 the Qty column starts within 480px of the row's left edge.
+- Find filters without a layout jump; "Nothing matches" offers Clear and Add.
 - 375: 6 or more rows in the first screen; no overflow; steppers 44px.
-- Empty: `.empty` in the list ("Storage is empty", one muted line, "Load my save" as a default button); the Add form still visible; one teal (Add).
+- Empty: "Storage is empty", one muted line, "Load my save" as a default button; Add form visible.
+- `inventory.css` no longer defines a find field, a stepper or a mark.
 
 ### Chemicals
 
 **Job:** "I want N of X: what do I buy, what do I cook, in what order?"
-**First:** the recipe list and the live shopping list side by side.
+**Built:** `.split.is-left` (`--aside: 380px`): "What to make" (one row per recipe with a stepper), "Shopping list" (To buy / To make / Already have, with why each is needed), "How to make" steps, the alcohol calculator band, footer folds. Phone action bar.
 
-Wide (`.split.is-left`, `--aside: 380px`):
-- Aside (sticky): window "What to make", `.win-meta` "N on the list" plus a quiet "Clear". `.win-body.is-flush`, `ul.rows`: one row per recipe: `.swatch`, name in 600 with the ingredients in `.fine` (and "2 runs, makes 4" when on the list), unverified sticker, then at the right either a quiet `plus` icon button (not on the list) or the stepper `minus` count `plus` (on the list). Rows on the list get the raised slate tint. This one list replaces the tiles and the separate "Your list".
-  Under the rows: a `.fine` link "Already have mush? Work out the alcohol" (moves focus to the calculator).
-- Main: window "Shopping list", `.win-meta` `<b>3</b> to buy, <b>1</b> to make`. Groups To buy / To make / Already have as now, each row on one grid: name + need, the amount short in 700, the "have" field. "Copy shopping list" is the tool's teal button. Below it, the "How to make it" steps window when an extract is on the list.
-  Nothing picked: `.empty.is-dashed` keeping the three-sticker legend.
-- Full width below the split: window "Already have mush? Work out the alcohol": one band of three columns: `.field` (mush in the bottle, ml), the answer (`.big-num` ml of alcohol + `.fine` range), `.stats` (Heat with its "Destroyed above 60 C" filled danger sticker, Expect about). Then `.callout.tone-warn` for "5x the mush, not the bottle", the player-tip fold, sources in `.fine`.
-- Footer: Edit recipes, How this works / sources.
+**Change:**
+1. **Adopt** `.stepper.is-boxed` (on the list), `button.icon.quiet` for the lone plus (not on the list: no box), `details.fold` (player tip, each step's "Why"), `button.link`, `p.undo-line`, `.flash`, `.sticker.is-wrap`, `--action-bar-h`.
+2. **Phone rows are lighter.** The lone plus has no box (its 44px hit area stays); the stepper appears boxed only once the recipe is on the list. A one-line recipe row is 56px or less on a phone.
+3. **Empty shopping list is shorter.** The dashed empty box is as tall as its content plus 32px padding, not the height of the recipe list; the calculator rises into the first screen.
 
-Phone: What to make, Shopping list, calculator. Replace `.chem-jump` with `.action-bar` ("3 to buy, 1 to make" + "See list"); give the last block `.has-action-bar`.
-
-Remove: `p.page-lead`, the "1." / "2." numbers in title bars, recipe tiles, the second queue list, `.chem-jump` and its hard-coded offset.
-
-Accept:
-- At 1280 x 900 tapping a recipe updates the shopping list with no scroll; both windows top-aligned; all eight recipes fit in the aside.
-- A recipe appears once on screen as a control. Stepper buttons 28px desktop, 44px phone.
-- One teal when the list has items (Copy shopping list); none when it is empty.
-- 375: action bar sits 8px above the tab bar and covers nothing at the end of the page.
+**Accept:**
+- At 1280 x 900 tapping a recipe updates the shopping list with no scroll; both windows top-aligned; all eight recipes fit.
+- Empty at 1280 x 900: the calculator's answer ("500 ml of alcohol") is fully visible.
+- One teal when the list has items (Copy shopping list); none when empty.
+- 375: action bar 8px above the tab bar, covering nothing at the end of the page; no overlapping stickers.
+- `chemicals.css` no longer defines a stepper, a link button, a flash or fold chevrons.
 
 ### Machine Bay
 
 **Job:** arrange the bay for the most kJ and see where each kJ comes from.
-**First:** the whole grid, its kJ total, and Auto-arrange. This is the signature screen: it must fit one viewport.
+**Built:** three regions at 1180px and up (`208px minmax(0, 1fr) 288px`): Parts (find, grouped tiles, own scroll), the bay window (toolbar, board at 42px cells, status, key), "Where your kJ comes from" (total, fed / need, charged list, improvements). Rail: same three regions, tighter. Phone: board first, action bar with Auto-arrange. The whole 11 x 14 grid, the total, Auto-arrange and 13 result rows fit at 1280 x 900.
 
-Wide (1180px and up), three regions in one row, top-aligned (grid `208px minmax(0, 1fr) 288px`, gap 16px):
-- Left, window "Parts" (sticky, its body scrolls: `max-height: calc(100dvh - 2 * var(--gutter))`): find field on top; groups stacked with `.label` heads; tiles in two columns. Tap to add, drag to place, as now.
-- Centre, window with the bay name: `.win-meta` `<b>66</b> kJ per night`. A `.toolbar` under the title bar: bay size select, Undo (`button.quiet`, when available), `.toolbar-end`: "Search longer" checkbox and the teal "Auto-arrange" (Stop while running). The board sits on `--floor`, centred; cell size = the largest that fits both the column width and `100dvh - 230px` for the bay's rows, clamped 22 to 52px (view code only; do not touch the solver). Under the board: the selection strip (name, size, Turn, Remove), the status line, and the key as one `.fine` row.
-  Proposal: a `.callout.tone-ok` between toolbar and board: "Found 70 kJ (yours: 66)" with the teal "Apply" and "Keep mine"; Auto-arrange drops to a default button while it shows.
-- Right, window "Where your kJ comes from" (sticky): total, fed / need sticker + `.meter`, the charged list as dense 36px `button.row`s (pips, `.swatch`, name, `+kJ`), "Could do more", "Changes worth making".
-- Example bay: a `.callout` above the row with "Start empty" and "Keep it".
-- Footer: Custom item, Reset / example, How this works.
+**Change:**
+1. **Adopt** `label.find`, `details.fold` ("Custom item"), `colorOfPart` (delete the local `catalogIdOf` / `colorOf`).
+2. **One toolbar row at every width.** At 1000px the toolbar wraps to two rows. Under 1180px drop the word "Size" from the select's face (keep it as the `aria-label`) and shorten "Search longer" to a checkbox labelled "Longer" with the full words in `title` and `aria-label`.
+3. **One footer strip.** Today: a status block (count, key hints), a dead band, "Tap a part to add it", then the key. Make it two lines with no band: line 1 = count and free cells at the left, the selection's actions or the key hints at the right; line 2 = the key as one `.fine` row. "Tap a part to add it, or drag it onto the bay" moves to the Parts window as its `.fine` first line under the find field.
+4. **Result rows never wrap.** A long name ("Old Hydroponic System") truncates with an ellipsis and keeps the full name in `title`; every row is 36px.
 
-Compact (641 to 1179): Parts becomes the horizontal tray above the board (as today); results beside the board from 960px, under it below that.
-
-Phone: bay window first (toolbar: size select only), board full width, selection strip, then the parts tray as a horizontal scroller, then results. `.action-bar`: "66 kJ a night" at the left, teal "Auto-arrange" at the right (Stop while running; Apply / Keep mine during a proposal).
-
-Remove: `.bay-win / .bay-wt / .bay-wb` (use `.win / .win-title / .win-body`), the full-width Parts bench above everything on wide screens, dead margins either side of the board.
-
-Accept:
-- Populated at 1280 x 900: the full 11 x 14 grid, the kJ total, Auto-arrange and the first 10 result rows all fit; cells 38px or larger.
-- Drag from Parts to the board, tap to add, arrow keys, R and Del all still work; the proposal flow is unchanged.
-- 375: board starts within the first 200px; no overflow; action bar present; palette tiles 44px or taller.
+**Accept:**
+- Populated at 1280 x 900: full grid, kJ total, Auto-arrange, 13 result rows; cells 40px or larger; no dead band under the board.
+- 1000 x 800: toolbar is one row; full grid visible; cells 28px or larger.
+- Drag, tap to add, arrows, R, Del and the proposal flow all unchanged.
+- 375: board starts within the first 200px; action bar present; palette tiles 44px or taller.
 - One teal at any time (Auto-arrange, or Apply during a proposal).
 
 ### Modules
 
 **Job:** "where should my modules go to hit my targets?", for one machine or the whole shop.
-**First:** the mode switch, then the answer for that mode.
+**Built:** `.seg` "One machine | Whole shop". One machine: machines list, "Your modules", "Best layout", "What you need". Whole shop: a ranked list, each machine two lines of segmented controls.
 
-Top of page: `.toolbar` with `.seg` "One machine | Whole shop"; in Whole shop, `.toolbar-end` holds the teal "Plan my shop".
+**Change, Whole shop (the biggest change this round):**
+1. **Rows are summaries; controls open on demand.** A closed row is one 48px line:
+   rank number, name in 600 with "4 modules" in `.fine`, then the current settings as text: "Plan" / "Keep as is" / "Empty it"; when Plan, a goal `.swatch` and word and the share word ("Quality, shares" / "Quality, max" / "Quality, up to 60%"); then the two rank `button.icon.quiet`s, then a `chevron`.
+   The name-and-summary part is one `button.row` with `aria-expanded`; the rank buttons are siblings, not inside it.
+2. **Open row:** under the line, on raised slate, three `.field`s in one row: What to do `.seg`, Goal `.seg` (only when Plan), Share `.seg` with its % input (only when Plan). Any number of rows may be open.
+3. **"Edit all" toggle** in the page toolbar (`button[aria-pressed]`, the same idea as Energy's "Edit all numbers") opens or closes every row.
+4. A changed setting updates the summary text with `.flash`. Results after planning sit under each row as now.
+5. Phone: closed rows are two lines (name; summary) at 64px or less; open rows stack the three fields full width.
 
-One machine, wide (1180px and up), grid `208px minmax(0, 1fr) 380px`:
-- Left, window "Machines" (sticky), `.rows` of `button.row[aria-pressed]`: `.swatch`, name, modules owned at `.row-end`.
-- Centre: window "Your modules" (spares from the save, the add tray as compact tiles, the owned list with `minus` / `plus` / `close` icon buttons and the shape / strength / traits editor using `.seg` and `.chip`); below it, window "What you need on the <machine>" (targets with `.meter` bars).
-- Right (sticky), window "Best layout": Goal `.seg` (Performance / Efficiency / Quality, coloured with `--chip`), Bay size `.seg`, the layout grid, totals as `.stats`, notes, the "How this is worked out" fold.
-- 960 to 1179: machines become a `.scroll-row` of chips on top; two columns (modules | layout). Phone: chips, Your modules, Best layout, What you need.
+**Change, One machine:**
+6. **Adopt** `.stepper`, `details.fold` ("How this is worked out").
+7. **Phone order:** machine chips, **Best layout** (the answer), Your modules, What you need. With nothing in the machine, Best layout shows its empty state and a `button.link` "Add modules" that scrolls to Your modules.
+8. The in-machine list's "Use it anyway" stays a default button; the left-out note is `.fine`.
 
-Whole shop: one window, a ranked list. A `.label` header row (Machine / What to do / Goal / Share). Per machine:
-- Line 1: rank number, name in 600 with "4 modules" in `.fine`, `.seg` "Plan | Keep as is | Empty it", two quiet `button.icon`s to move up / down (`chevron`, rotated for up).
-- Line 2, only when Plan: Goal `.seg` and Share `.seg` ("Share | Max it | Up to [n] %").
-- After planning: that machine's result (totals, modules in, modules out) under its row on a raised slate tint.
-- The three-line explainer becomes a "How sharing works" fold beside the button.
-- Phone: each `.seg` full width under a `.label`; `.action-bar` with "Plan my shop".
-- Footer: Module guide (`details.disclosure`, table in `.table-wrap`).
-
-Remove: `p.page-lead`, the `.mod-seg` pill groups, the two rows of machine chips on wide screens, per-row repeated pills.
-
-Accept:
-- Whole shop at 1280 x 900 with 7 machines before planning: all 7 fit; a Plan row is 88px or less, a Keep / Empty row 48px or less; at most three control groups per row.
-- One machine at 1280 x 900: machine list, the add tray and the layout grid with its totals all fit.
-- One teal per view ("Plan my shop" in Whole shop; none in One machine unless it offers the shop plan).
-- 375: no overflow; segmented buttons 40px or taller; reorder buttons 44px.
+**Accept:**
+- Whole shop at 1280 x 900, 7 machines, before planning: all 7 rows fit in 400px or less; at most 3 control groups visible with one row open; 21 with "Edit all" on.
+- Whole shop at 375: 7 closed rows fit in the first screen above the action bar.
+- Every setting is readable without opening a row; the tone of the goal is shown by swatch plus word.
+- One machine at 1280 x 900: machine list, add tray and layout grid with totals all fit.
+- One machine at 375: the layout grid starts within the first 400px.
+- One teal per view ("Plan my shop" in Whole shop).
+- 375: no overflow; segmented buttons 40px or taller; rank buttons 44px.
 
 ### Energy
 
 **Job:** "will my batteries last the night, which runs dry first, when does the generator stop?"
-**First:** the verdict, then machines worst first.
+**Built:** `.split` (`--aside: 320px`): verdict, "Power monitor" (toolbar, tone-bordered status rows worst first, inline edit), "Night by night" band table, aside "Store generator". All 8 rows fit at 1280 x 900.
 
-Wide (`.split`, `--aside: 320px`):
-- Main, top: `section.win.verdict.tone-*`: `h3.verdict-say` (aria-live as now), `ul.verdict-tags` (the tally stickers), `.verdict-actions` ("Use my bay" teal + its hint in `.fine`; or "Set power use for X"). 180px or less.
-- Main: window "Power monitor", `.win-meta` "7 machines, worst first". A `.toolbar`: add-a-machine select, "Use my bay again", "Edit all numbers" toggle, undo status. Machine rows keep the tone-bordered status row, on fixed columns: figure (nights, `.big-num`) 72px | swatch, name, sticker | battery pips | detail in `.fine` | edit and remove as quiet `button.icon`s. 64px or less closed; the edit fieldset opens under the row.
-- Main: window "Night by night" (controls in a `.toolbar`, table in `.table-wrap`).
-- Aside (sticky): window "Store generator": integrity `.field` beside the `.big-num`, the bar with its 25 mark, the two facts as `.stats` (Stops powering the store / Explodes), the hint in `.fine`, the "Generator settings" fold.
-- Footer: How this works / sources.
+**Change:**
+1. **Adopt** `dl.facts` (the generator's two answers), `details.fold` ("Generator settings"), `p.undo-line` + `button.link`, `--danger-text` for red text under 14px on tinted rows and in the night table ("runs dry", "store off", "exploded").
+2. **Remove sits apart from open.** Today the remove `close` button is 6px from the row's chevron. Keep both, put 8px between and give remove the `button.icon.quiet` look with a red hover (`.danger` colours on hover only). Undo already covers a slip.
+3. **Phone verdict button.** "Set power use for Old Hydroponic System" wraps to two lines. On phones the button reads "Set power use" and the machine is named in the `.fine` line beside it.
 
-Phone: verdict, monitor, generator, night by night.
-
-Remove: `.energy-verdict` chrome (use `.verdict`), the page's own grid and sticky offset (use `.split`), hand-drawn icon buttons (use `<Icon>`).
-
-Accept:
-- 7 machines at 1280 x 900: verdict plus all 7 rows fit; the generator stays in view while the list scrolls.
-- Empty: verdict offers "Use my bay" (or "Lay out my Machine Bay"); the monitor shows `.empty.is-dashed` with the add select. One teal.
-- A machine with no draw never reads as fine: it keeps "Set power use" and the info tone.
-- 375: rows wrap to two lines without overflow; icon buttons 44px.
+**Accept:**
+- 8 machines at 1280 x 900: verdict (240px or less) plus all 8 rows fit; the generator stays in view while the list scrolls.
+- Every red text under 14px measures 4.5:1 or more on its row.
+- Empty: verdict offers "Use my bay" (or "Lay out my Machine Bay"); the monitor shows the dashed empty state with the add select. One teal.
+- A machine with no draw never reads as fine.
+- 375: rows two lines, no overflow; icon buttons 44px; the verdict button is one line.
 
 ### Reference
 
 **Job:** "what does X cost, how big is it, how much power, where do I get it?" Look up and compare, fast.
-**First:** the find field and a table you can scan; the chosen entry's full card beside it.
+**Built:** `.split` (`--aside: clamp(300px, 31%, 380px)`): "Entries" window (find, category `.seg` with counts, grouped sortable table, 40px rows, footprint drawings), sticky detail card for the selected entry with corrections. Phone: rows open their card inline. 17 rows fit beside the card; the page is 2,312px.
 
-Wide (`.split`, `--aside: 380px`):
-- Above the split: the finder: large find field (kept sticky with `top: var(--sticky-top)`), category `.chip`s in one `.scroll-row`, the count line. No window chrome needed beyond one `.win`.
-- Main: window "Entries", `.win-body.is-flush`: a table grouped by category. Group header rows carry the category `.swatch`, name and count in `.label` style. Entry rows 40px: Name (swatch + name, unverified sticker if any value is), Footprint (the cell drawing + "3 x 3"), Cost, Power / night (green figure as now). The row is a button; the selected row takes the raised slate fill and `aria-current="true"`. Up / Down move the selection when focus is in the table.
-- Aside (sticky, `max-height: calc(100dvh - 2 * var(--gutter))`, own scroll): the selected entry as the existing card: title bar with swatch and name, description, stats, "Does", "Notes and corrections", where to get, sources. The first visible entry is selected by default; a search that leaves one hit selects it; `#reference?q=` from the app search selects the top hit.
-- The "guides on the Chemicals tab" block stays above the table when the search matches it.
-- Footer: How this works / sources.
+**Change:**
+1. **Adopt** `label.find` (keep the placeholder "Try PowerBloc or 3 x 3").
+2. **No stubs in cells.** Footprint and Cost cells show the figure only ("4 x 4", "1,200 Credits", plus "each" where it applies). Their qualifiers ("(item ...)", "(Joe Wild ...)", "base ...") live in the detail card, which already has them. The Power column may still truncate prose with an ellipsis when prose is the whole value, never after a figure: a figure's qualifier ("per smelt") shows whole or not at all.
+3. **Inventory mark has words.** The small box icon and number beside a name ("PowerBloc, 8") gets `title` and screen-reader text "8 in your inventory".
+4. **Detail card foot.** The arrow-key hint uses `.kbd` with the words "Up" and "Down" read out; hide the hint on touch (`@media (pointer: coarse)`).
 
-Compact and phone (under 960px): no aside. Rows are 48px or taller and open their card inline beneath (one open at a time). Columns on phone: Name, then Cost and Power in `.fine` under it; footprint drawing at the right.
-
-Remove: `p.page-lead`, the 3-column card grid, per-card repeated title bars in the list.
-
-Accept:
-- "All" at 1280 x 900: 14 or more entry rows fit beside one full detail card; the page is 2,400px or shorter (was 6,390).
-- Footprint, cost and power line up in columns across rows.
-- Corrections, undo, unverified and "sourced value" marks all still work in the detail card.
+**Accept:**
+- "All" at 1280 x 900: 16 or more rows beside one full card; no cell ends in a cut word of fewer than 6 letters; figures line up in columns.
+- Corrections, undo, unverified and "sourced value" marks all still work.
 - Arriving from the app search shows that entry selected and in view.
-- 375: no overflow; inline card readable; chips scroll in one row.
+- 375: no overflow; inline card readable; categories scroll in one row.
+- `reference.css` no longer defines a find field.
 
-## 5. Rounds
+## 7. Rounds
 
-- Round 1 (this one): audit, plan, shared layer (frame, tokens, primitives, motion, save dialog, search, live tool list), DESIGN.md.
-- Round 2: seven page designers implement section 4 in parallel.
-- Round 3: lead re-shoots everything, scores against the acceptance checks, fixes cross-page drift, folds repeated page-local pieces into the shared layer.
-- Round 4: polish (states, focus order, motion review, contrast sweep, 320px and 200% zoom).
+- Round 1: audit, plan, shared layer (frame, tokens, primitives, motion, save dialog, search, live tool list). Pages built on it.
+- Round 2, lead (this pass): reshoot, rulings, title-bar legibility fix, promoted small parts, skip link and number keys, this plan.
+- Round 2, designers (now, in parallel): adopt the shared parts and make the section 6 changes.
+- Next lead pass: reshoot, score against the checks, fix drift, fold any new page-local pieces into the shared layer.
+- Last round: polish (focus order, motion review, contrast sweep, 320px and 200% zoom); delete the screenshot harnesses.

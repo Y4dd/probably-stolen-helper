@@ -65,7 +65,7 @@ function ToolNav({ active }: { active: string }) {
         const badge = status[t.id]
         const alert = badge?.tone === 'danger' || badge?.tone === 'warn'
         return (
-          <a key={t.id} href={`#${t.id}`} className="app-tab" aria-current={t.id === active ? 'page' : undefined}>
+          <a key={t.id} href={`#${t.id}`} className="app-tab" aria-current={t.id === active ? 'page' : undefined} aria-keyshortcuts={String(tools.indexOf(t) + 1)}>
             <Icon name={t.icon} />
             <span className="app-tab-long">{t.name}</span>
             <span className="app-tab-short" aria-hidden="true">{t.short}</span>
@@ -99,6 +99,25 @@ export default function App() {
     }
   }, [active])
 
+  // The browser tab names the open tool.
+  useEffect(() => {
+    document.title = `${tool.name} · Probably Stolen Helper`
+  }, [tool.name])
+
+  // 1 to 7 open a tool, in list order, from anywhere outside a field.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target
+      const typing = el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))
+      const t = tools[Number(e.key) - 1]
+      if (!t || typing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return
+      e.preventDefault()
+      window.location.hash = t.id
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   // A new tab starts at its top, not at the old tab's scroll position (first render keeps the browser's restore).
   const shown = useRef(active)
   useEffect(() => {
@@ -108,6 +127,7 @@ export default function App() {
 
   return (
     <>
+      <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus() }}>Skip to {tool.name}</a>
       {/* Side panel on wide screens, icon rail on narrower ones, a top row plus bottom bar on phones (see index.css). */}
       <div className="app-side">
         <h1 className="app-title">
@@ -116,9 +136,10 @@ export default function App() {
         </h1>
         <HeaderSearch tabs={tools} />
         <ToolNav active={active} />
+        <p className="app-hint" aria-hidden="true"><kbd className="kbd">1</kbd> to <kbd className="kbd">7</kbd> switch tools</p>
         <SaveLoader onChange={() => setRev((r) => r + 1)} />
       </div>
-      <main className="app-main">
+      <main className="app-main" id="main" tabIndex={-1}>
         {/* keyed so a tab switch or a save import remounts the page (and replays its short fade) */}
         <div className="app-page" key={`${tool.id}:${rev}`}>
           <tool.Component />

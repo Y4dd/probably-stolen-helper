@@ -1,10 +1,12 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { useLocalStorage } from '../../lib/useLocalStorage'
+import { Icon } from '../../lib/Icon'
+import { openSaveLoader } from '../../lib/save/open'
 import { machineColor } from '../energy/meter'
 import { ACHIEVEMENT, BAY, FOOTPRINTS, MACHINES, MODULES, NODES, SHAPES, SOURCES, TRAIT_NOTES, TRAITS, TYPE_COLOR, type Machine, type SourceKey, type Stats, type Target, type Trait } from './data'
 import { bestFor, effective, moduleById, powerUse, reached } from './calc'
 import { baseStats, bayMask, bestLayout, type Goal } from './layout'
-import { BayGrid, Mini } from './parts'
+import { BayGrid, BayKey, Mini } from './parts'
 import { KEYS, KIND_NAME, nameOf, signed, STAT, strengthFor, toPiece, typeColor, isNode, type Owned } from './helpers'
 import ShopView from './shop'
 import './modules.css'
@@ -12,19 +14,13 @@ import './modules.css'
 // Suggestions use modules a player can buy; cores and corrupted ones are listed in the guide only.
 const POOL = MODULES.filter((m) => m.value <= 125 && m.id !== 'corrupted' && !m.unverified)
 const round = (n: number) => Math.round(n * 10) / 10
-const swatch = (name: string) => ({ '--part': machineColor(name) }) as CSSProperties
-
-function X() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-      <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
-    </svg>
-  )
-}
+const tone = (n: number) => (n > 0 ? 'tone-ok' : n < 0 ? 'tone-danger' : '')
+const cut = (n: number, need: number) => `${Math.max(0, Math.min(100, (n / need) * 100))}%`
+const short = (s: Stats) => KEYS.filter((k) => s[k]).map((k) => `${signed(s[k])}${k.toUpperCase()}`).join(' ')
 
 function Sources({ keys }: { keys: SourceKey[] }) {
   return (
-    <p className="mod-src">
+    <p className="fine mod-src">
       Sources:{' '}
       {keys.map((k, i) => (
         <span key={k}>
@@ -36,50 +32,43 @@ function Sources({ keys }: { keys: SourceKey[] }) {
   )
 }
 
-function StatChips({ s }: { s: Stats }) {
+/** A module's stats as signed figures: green adds, red costs. The sign and letter carry it without the colour. */
+function StatList({ s }: { s: Stats }) {
+  if (KEYS.every((k) => s[k] === 0)) return <span>no stats</span>
   return (
-    <span className="mod-chips">
+    <>
       {KEYS.filter((k) => s[k] !== 0).map((k) => (
-        <span key={k} className={`mod-chip ${s[k] > 0 ? 'is-up' : 'is-down'}`}>{signed(s[k])} {k.toUpperCase()}</span>
+        <b key={k} className={s[k] > 0 ? 'mod-up' : 'mod-down'}>{signed(s[k])} {k.toUpperCase()}</b>
       ))}
-      {KEYS.every((k) => s[k] === 0) && <span className="muted">no stats</span>}
-    </span>
+    </>
   )
 }
 
+/** A threshold still to reach: how far along, how much is missing, and what would close the gap. */
 function TargetRow({ t, total }: { t: Target; total: Stats }) {
-  const done = reached(total, t)
   const now = total[t.stat]
-  const best = done ? [] : bestFor(total, t, POOL).slice(0, 2)
+  const best = bestFor(total, t, POOL).slice(0, 2)
   return (
-    <li className={`mod-target ${done ? 'is-done' : ''}`}>
-      <div className="mod-target-head">
-        <span className="mod-target-name">
-          {t.label}
-          {t.unverified && <span className="sticker tone-unverified">unverified</span>}
-        </span>
-        <span className="mod-target-need">
-          <b>{t.need}</b> {STAT[t.stat]}
-        </span>
-      </div>
-      <span className="mod-bar" aria-hidden="true">
-        <i style={{ width: `${Math.max(0, Math.min(100, (now / t.need) * 100))}%` }} />
+    <li className="mod-target">
+      <span className="mod-target-mark" aria-hidden="true" />
+      <span className="mod-target-name">
+        {t.label}
+        {t.unverified && <span className="sticker tone-unverified">unverified</span>}
       </span>
-      <p className="mod-target-how">
-        {done ? (
-          <span className="mod-ok">Reached</span>
-        ) : (
-          <>
-            {signed(t.need - now)} to go:{' '}
-            {best.map((b, i) => (
-              <span key={b.module.id}>
-                {i > 0 && ' or '}
-                <b>{b.count}</b> {b.module.name}
-              </span>
-            ))}
-          </>
-        )}
-      </p>
+      <span className="mod-target-need"><b>{t.need}</b> {STAT[t.stat]}</span>
+      <div className="mod-target-gap">
+        <div className="meter tone-warn" style={{ '--value': cut(now, t.need) } as CSSProperties} aria-hidden="true"><span /></div>
+        <p className="fine">
+          <b>{signed(t.need - now)} to go</b>
+          {best.length > 0 && ': '}
+          {best.map((b, i) => (
+            <span key={b.module.id}>
+              {i > 0 && ' or '}
+              {b.count} {b.module.name}
+            </span>
+          ))}
+        </p>
+      </div>
     </li>
   )
 }
@@ -107,9 +96,20 @@ export default function Modules() {
   const eff = effective(m, total)
   const power = powerUse(m, total)
   const count = owned.reduce((n, s) => n + s.count, 0)
+  const countIn = (id: string) => (Array.isArray(all[id]) ? all[id].reduce((n, s) => n + s.count, 0) : 0)
+  const spareCount = spares.reduce((n, s) => n + s.count, 0)
   const targets = [...m.targets, { label: ACHIEVEMENT.label, stat: 'q' as const, need: ACHIEVEMENT.need }]
+  const done = targets.filter((t) => reached(total, t))
+  const todo = targets.filter((t) => !reached(total, t))
   const leftOut = layout.left.reduce<Record<string, number>>((acc, l) => ({ ...acc, [l.piece.id]: (acc[l.piece.id] ?? 0) + 1 }), {})
   const leftFits = new Set(layout.left.filter((l) => l.fits).map((l) => l.piece.id))
+  const same = layout.current && KEYS.every((k) => layout.current![k] === total[k])
+  const leftNote = Object.entries(leftOut)
+    .map(([id, n]) => {
+      const o = owned.find((x) => String(x.id) === id)
+      return `${n} × ${o ? nameOf(o) : '?'} (${leftFits.has(Number(id)) ? 'costs more than it adds' : 'no room left'})`
+    })
+    .join(', ')
   /** Why a module that fits was left out: what it gives the goal against what it costs. */
   const whyLeft = (st: Stats) => {
     const gain = KEYS.filter((k) => st[k] > 0 && m.weight[k] > 0).map((k) => `${signed(st[k])} ${STAT[k]}`)
@@ -134,278 +134,339 @@ export default function Modules() {
     setSpares(spares.flatMap((x) => (x !== sp ? [x] : x.count > 1 ? [{ ...x, count: x.count - 1 }] : [])))
   }
 
+  const switcher = (
+    <div className="seg mod-switch" role="group" aria-label="Plan for">
+      <button type="button" aria-pressed={view === 'one'} onClick={() => setView('one')}>One machine</button>
+      <button type="button" aria-pressed={view === 'shop'} onClick={() => setView('shop')}>Whole shop</button>
+    </div>
+  )
+
   return (
-    <div className="mod">
+    <div className="mod stack">
       <h2 className="visually-hidden">Modules</h2>
-      <p className="page-lead">
-        {view === 'shop'
-          ? 'Rank your machines and give each a goal. One plan then shares all your modules, spares included, across the shop.'
-          : 'Pick a machine and add the modules you own. You get the best way to lay them out, and what each upgrade still needs.'}
-      </p>
-
-      <div className="mod-seg mod-view" role="group" aria-label="View">
-        <button type="button" className="chip" aria-pressed={view === 'one'} onClick={() => setView('one')}>One machine</button>
-        <button type="button" className="chip" aria-pressed={view === 'shop'} onClick={() => setView('shop')}>Whole shop</button>
-      </div>
       {view === 'shop' ? (
-        <section className="win" aria-labelledby="shop-h">
-          <h3 className="win-title" id="shop-h">Whole shop</h3>
-          <div className="win-body"><ShopView /></div>
-        </section>
-      ) : (<>
-      <nav className="mod-machines" aria-label="Machine">
-        {MACHINES.map((x) => (
-          <button key={x.id} type="button" className="chip mod-machine" aria-pressed={x.id === m.id} style={swatch(x.name)} onClick={() => setMachineId(x.id)}>
-            {x.name}
-          </button>
-        ))}
-      </nav>
-
-      <div className="mod-work">
-        <section className="win mod-plan" aria-labelledby="mod-plan-h" style={swatch(m.name)}>
-          <h3 className="win-title mod-title" id="mod-plan-h">
-            <span><span className="mod-title-dot" aria-hidden="true" />Your modules</span>
-            <span className="win-meta">{count} owned</span>
-          </h3>
-          <div className="win-body">
-            {spares.length > 0 && (
-              <>
-                <p className="mod-step">From your save: spare modules, tap to put one in this machine</p>
-                <ul className="mod-tray" aria-label="Spare modules from your save">
-                  {spares.map((sp, i) => (
-                    <li key={i}>
-                      <button type="button" className="mod-tile" style={{ '--c': typeColor(sp.kind, sp.stats) } as CSSProperties} onClick={() => takeSpare(sp)} aria-label={`Put a spare ${nameOf(sp)} in this machine`}>
-                        <span className="mod-tile-name">{nameOf(sp)}</span>
-                        <span className="mod-tile-stats">{sp.stats ? KEYS.filter((k) => sp.stats![k]).map((k) => `${signed(sp.stats![k])}${k.toUpperCase()}`).join(' ') : ''}</span>
-                        {sp.count > 1 && <b className="mod-tile-have">{sp.count}</b>}
+        <ShopView switcher={switcher} />
+      ) : (
+        <div className="mod-one">
+          {/* scope: which plan, then which machine. A side column on wide screens, a toolbar with chips under 1180px. */}
+          <div className="mod-nav">
+            <div className="toolbar">
+              {switcher}
+              <nav className="mod-chipnav scroll-row" aria-label="Machine">
+                {MACHINES.map((x) => (
+                  <button key={x.id} type="button" className="chip" aria-pressed={x.id === m.id} style={{ '--chip': machineColor(x.name), '--chip-ink': 'var(--ink)' } as CSSProperties} onClick={() => setMachineId(x.id)}>
+                    {x.name}
+                  </button>
+                ))}
+              </nav>
+            </div>
+            <nav className="win mod-machines" aria-labelledby="mod-machines-h">
+              <h3 className="win-title" id="mod-machines-h">Machines</h3>
+              <div className="win-body is-flush">
+                <ul className="rows">
+                  {MACHINES.map((x) => (
+                    <li key={x.id}>
+                      <button type="button" className="row" aria-pressed={x.id === m.id} onClick={() => setMachineId(x.id)}>
+                        <span className="swatch" style={{ '--swatch': machineColor(x.name) } as CSSProperties} />
+                        <span className="row-main">{x.name}</span>
+                        {countIn(x.id) > 0 && <span className="row-end fine" title={`${countIn(x.id)} modules added`}>{countIn(x.id)}</span>}
                       </button>
                     </li>
                   ))}
                 </ul>
-              </>
-            )}
-            <p className="mod-step">1. Tap what you own to add it</p>
-            <ul className="mod-tray" aria-label="Add a module or node">
-              {[...MODULES.map((x) => x.id), ...NODES.map((n) => n.id)].map((kind) => {
-                const mod = moduleById(kind)
-                const have = owned.filter((o) => o.kind === kind).reduce((n, o) => n + o.count, 0)
-                return (
-                  <li key={kind}>
-                    <button type="button" className="mod-tile" style={{ '--c': typeColor(kind) } as CSSProperties} onClick={() => add(kind)} aria-label={`Add ${KIND_NAME(kind)}`}>
-                      <span className="mod-tile-name">{KIND_NAME(kind).replace('Neural Core', 'Neural')}</span>
-                      <span className="mod-tile-stats">{mod ? KEYS.filter((k) => mod.stats[k]).map((k) => `${signed(mod.stats[k])}${k.toUpperCase()}`).join(' ') || '0' : `${NODES.find((n) => n.id === kind)!.cells.length} cell${kind === 'node-medium' ? 's' : ''}`}</span>
-                      {have > 0 && <b className="mod-tile-have">{have}</b>}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-            <p className="mod-step">2. Tap a module to set its shape and traits</p>
-            {owned.length === 0 ? (
-              <p className="mod-empty"><b>No modules added yet.</b> Tap one above, or use Load my save at the top: it reads the modules already in your machines, with their exact shapes, stats and traits.</p>
-            ) : (
-              <ul className="mod-slots">
-                {owned.map((s) => {
-                  const node = isNode(s.kind)
-                  const name = nameOf(s)
-                  const color = typeColor(s.kind, s.stats)
-                  const open = selected === s.id
-                  const fp = FOOTPRINTS.find((f) => JSON.stringify(f.cells) === JSON.stringify(s.cells))?.id
-                  const traitNames = s.traits.map((t) => TRAITS.find((x) => x.id === t)?.name).join(', ')
-                  return (
-                    <li key={s.id} className={`mod-slot ${open ? 'is-open' : ''}`} style={{ '--c': color } as CSSProperties}>
-                      <div className="mod-slot-head">
-                        <button type="button" className="mod-slot-pick" aria-expanded={open} onClick={() => setSelected(open ? null : s.id)}>
-                          <Mini cells={s.cells} color={color} />
-                          <span className="mod-slot-name">{name}</span>
-                          <span className="mod-chips">
-                            {!node && <StatChips s={baseStats(toPiece(s))} />}
-                            {traitNames && <span className="mod-slot-traits">{traitNames}</span>}
-                            {leftOut[s.id] ? <span className="sticker tone-warn">{leftOut[s.id]} left out</span> : null}
-                          </span>
-                        </button>
-                        <span className="mod-stepper">
-                          <button type="button" aria-label={`One fewer ${name}`} onClick={() => (s.count > 1 ? edit(s.id, { count: s.count - 1 }) : setOwned((l) => l.filter((x) => x.id !== s.id)))}>−</button>
-                          <span aria-live="polite">{s.count}</span>
-                          <button type="button" aria-label={`One more ${name}`} onClick={() => edit(s.id, { count: s.count + 1 })}>+</button>
-                        </span>
-                        <button type="button" className="mod-x" aria-label={`Remove ${name}`} onClick={() => setOwned((l) => l.filter((x) => x.id !== s.id))}>
-                          <X />
-                        </button>
-                      </div>
-                      {leftOut[s.id] ? (
-                        <p className="mod-left">
-                          {leftFits.has(s.id) ? whyLeft(baseStats(toPiece(s))) : 'No room left in the bay for it.'}{' '}
-                          {leftFits.has(s.id) && <button type="button" onClick={() => edit(s.id, { keep: true })}>Use it anyway</button>}
-                        </p>
-                      ) : s.keep ? (
-                        <p className="mod-left">
-                          Kept in even if it lowers the result. <button type="button" onClick={() => edit(s.id, { keep: false })}>Let the search decide</button>
-                        </p>
-                      ) : null}
-                      {open && (
-                        <div className="mod-slot-edit">
-                          {s.stats && <p className="mod-fine">Shape, stats and traits come from your save, so they can't be changed here.</p>}
-                          {!node && !s.stats && (
-                            <div className="mod-field">
-                              <span>Shape</span>
-                              <div className="mod-shapes" role="group" aria-label="Shape">
-                                {FOOTPRINTS.map((f) => (
-                                  <button key={f.id} type="button" style={{ '--chip': color } as CSSProperties} aria-pressed={fp === f.id} aria-label={f.name} title={f.name} onClick={() => edit(s.id, { cells: f.cells, shape: strengthFor(s.kind, f.cells.length) })}>
-                                    <Mini cells={f.cells} color={fp === f.id ? 'var(--ink)' : color} />
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                          {!node && !s.stats && (
-                            <div className="mod-field">
-                              <span>Strength</span>
-                              <div className="mod-seg" role="group" aria-label="Strength">
-                                {SHAPES.map((x) => (
-                                  <button key={x.id} type="button" className="chip" aria-pressed={s.shape === x.id} title={x.text} onClick={() => edit(s.id, { shape: x.id })}>
-                                    {Math.round(x.mult * 100)}%
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                          <div className="mod-field">
-                            <span>Traits (up to 2)</span>
-                            {!s.stats && <div className="mod-traits" role="group" aria-label="Traits">
-                              {TRAITS.filter((t) => (t.id === 'support-node') === node).map((t) => {
-                                const on = s.traits.includes(t.id)
-                                return (
-                                  <button key={t.id} type="button" className="chip" aria-pressed={on} title={t.text} disabled={!on && s.traits.length >= 2} onClick={() => toggleTrait(s, t.id)}>
-                                    {t.name}
-                                  </button>
-                                )
-                              })}
-                            </div>}
-                            {s.traits.map((t) => <p key={t} className="mod-fine">{TRAITS.find((x) => x.id === t)?.name}: {TRAITS.find((x) => x.id === t)?.text}</p>)}
-                          </div>
-                        </div>
-                      )}
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-            {owned.length > 0 && <button type="button" className="mod-clear" onClick={() => setOwned(() => [])}>Clear all</button>}
-          </div>
-        </section>
-
-        <section className="win mod-result" aria-labelledby="mod-result-h">
-          <h3 className="win-title" id="mod-result-h">
-            Best layout: {m.name}
-            <span className="win-meta">{layout.placed.length ? `${layout.placed.length} placed` : 'nothing placed'}</span>
-          </h3>
-          <div className="win-body">
-            <div className="mod-goal" role="group" aria-label="Make the most of">
-              <span>Make the most of</span>
-              {KEYS.filter((k) => m.weight[k] > 0).map((k) => (
-                <button key={k} type="button" className="chip" aria-pressed={goal === k} onClick={() => setGoals({ ...goals, [m.id]: k })} style={{ '--chip': TYPE_COLOR[k], '--chip-ink': 'var(--ink)' } as CSSProperties}>
-                  {STAT[k]}
-                </button>
-              ))}
-            </div>
-            {!evaporator && (
-              <div className="mod-seg" role="group" aria-label="Bay size">
-                <span>Bay size</span>
-                {([1, 2, 3] as const).map((st) => (
-                  <button key={st} type="button" className="chip" aria-pressed={stage === st} onClick={() => setStage(st)}>
-                    {[26, 31, 35][st - 1]} cells
-                  </button>
-                ))}
               </div>
-            )}
-            <div className="mod-bay-wrap">
-              <BayGrid mask={mask} layout={layout} />
-              {layout.placed.length === 0 && (
-                <p className="mod-bay-empty">
-                  {owned.length === 0 ? 'Nothing to place yet: add the modules you own and the best layout appears here.' : 'Nothing worth placing: each module you added would lower the result.'}
-                  {spares.length > 0 && (
-                    <button type="button" className="primary mod-bay-shop" onClick={() => setView('shop')}>
-                      Plan your {spares.reduce((n, s) => n + s.count, 0)} spare modules across the whole shop
-                    </button>
-                  )}
+            </nav>
+          </div>
+
+            <section className="win mod-plan" aria-labelledby="mod-plan-h">
+              <h3 className="win-title" id="mod-plan-h">
+                Your modules
+                <span className="win-meta">{count} in the {m.name}</span>
+              </h3>
+              <div className="win-body">
+                {spares.length > 0 && (
+                  <>
+                    <p className="mod-head"><span className="label">Spares from your save</span> <span className="fine">tap to put one in</span></p>
+                    <ul className="mod-tray" aria-label="Spare modules from your save">
+                      {spares.map((sp, i) => (
+                        <li key={i}>
+                          <button type="button" className="mod-tile" style={{ '--c': typeColor(sp.kind, sp.stats) } as CSSProperties} onClick={() => takeSpare(sp)} aria-label={`Put a spare ${nameOf(sp)} in this machine`}>
+                            <span className="mod-tile-name">{nameOf(sp).replace(/ Module$/, '')}</span>
+                            <span className="mod-tile-stats">{sp.stats ? short(sp.stats) : ''}</span>
+                            {sp.count > 1 && <b className="mod-tile-have">{sp.count}</b>}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+                <p className="mod-head"><span className="label">Add what you own</span></p>
+                <ul className="mod-tray" aria-label="Add a module or node">
+                  {[...MODULES.map((x) => x.id), ...NODES.map((n) => n.id)].map((kind) => {
+                    const mod = moduleById(kind)
+                    const have = owned.filter((o) => o.kind === kind).reduce((n, o) => n + o.count, 0)
+                    return (
+                      <li key={kind}>
+                        <button type="button" className="mod-tile" style={{ '--c': typeColor(kind) } as CSSProperties} onClick={() => add(kind)} aria-label={`Add ${KIND_NAME(kind)}`}>
+                          <span className="mod-tile-name">{KIND_NAME(kind).replace('Neural Core', 'Neural')}</span>
+                          <span className="mod-tile-stats">{mod ? short(mod.stats) || '0' : `${NODES.find((n) => n.id === kind)!.cells.length} cell${kind === 'node-medium' ? 's' : ''}`}</span>
+                          {/* keyed on the count so the badge pops each time one is added */}
+                          {have > 0 && <b key={have} className="mod-tile-have">{have}</b>}
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+                <p className="mod-head">
+                  <span><span className="label">In this machine</span>{owned.length > 0 && <span className="fine mod-hint"> tap one for shape and traits</span>}</span>
+                  {owned.length > 0 && <button type="button" className="quiet mod-clear" onClick={() => setOwned(() => [])}>Clear all</button>}
                 </p>
-              )}
-            </div>
-            {layout.left.length > 0 && (
-              <p className="mod-note mod-leftout">
-                Left out:{' '}
-                {Object.entries(leftOut)
-                  .map(([id, n]) => {
-                    const o = owned.find((x) => String(x.id) === id)
-                    return `${n} × ${o ? nameOf(o) : '?'} (${leftFits.has(Number(id)) ? 'costs more than it adds' : 'no room left'})`
-                  })
-                  .join(', ')}
-                .
-              </p>
-            )}
-            <dl className="mod-totals">
-              {KEYS.map((k) => (
-                <div key={k} className={`mod-total ${m.weight[k] === 0 ? 'is-off' : ''}`}>
-                  <dt>{STAT[k]}</dt>
-                  <dd>
-                    <b className={total[k] > 0 ? 'tone-up' : total[k] < 0 ? 'tone-down' : ''}>{signed(total[k])}%</b>
-                    {m.weight[k] !== 1 && m.weight[k] !== 0 && <small>{signed(round(eff[k]))}% counts</small>}
-                    {layout.current && layout.current[k] !== total[k] && <small>now {signed(layout.current[k])}%</small>}
-                  </dd>
-                  <p>{m.does[k]}</p>
-                </div>
-              ))}
-              <div className="mod-total">
-                <dt>Power</dt>
-                <dd>
-                  <b className={power < m.power ? 'tone-up' : power > m.power ? 'tone-down' : ''}>{power}</b> kJ
-                </dd>
-                <p>{m.power} kJ a night without modules.</p>
+                {owned.length === 0 ? (
+                  <div className="empty is-dashed mod-none">
+                    <p>No modules added yet</p>
+                    <p className="muted">Tap one above, or load your save: it reads the modules already in your machines, with their exact shapes, stats and traits.</p>
+                    <button type="button" onClick={openSaveLoader}>Load my save</button>
+                  </div>
+                ) : (
+                  <ul className="mod-slots">
+                    {owned.map((s) => {
+                      const node = isNode(s.kind)
+                      const name = nameOf(s)
+                      const color = typeColor(s.kind, s.stats)
+                      const open = selected === s.id
+                      const fp = FOOTPRINTS.find((f) => JSON.stringify(f.cells) === JSON.stringify(s.cells))?.id
+                      const traitNames = s.traits.map((t) => TRAITS.find((x) => x.id === t)?.name).join(', ')
+                      return (
+                        <li key={s.id} className={`mod-slot ${open ? 'is-open' : ''}`}>
+                          <div className="mod-slot-head">
+                            <button type="button" className="mod-slot-pick" aria-expanded={open} title="Shape and traits" onClick={() => setSelected(open ? null : s.id)}>
+                              <Icon name="chevron" size={14} />
+                              <span className="mod-slot-glyph"><Mini cells={s.cells} color={color} /></span>
+                              <span className="mod-slot-text">
+                                <span className="mod-slot-name">{name}</span>
+                                {(!node || traitNames || leftOut[s.id]) && (
+                                  <span className="mod-slot-facts fine">
+                                    {!node && <StatList s={baseStats(toPiece(s))} />}
+                                    {traitNames && <span>{traitNames}</span>}
+                                    {leftOut[s.id] ? <span className="sticker tone-warn">{leftOut[s.id]} left out</span> : null}
+                                  </span>
+                                )}
+                              </span>
+                            </button>
+                            <span className="mod-stepper">
+                              <button type="button" className="icon quiet" aria-label={`One fewer ${name}`} onClick={() => (s.count > 1 ? edit(s.id, { count: s.count - 1 }) : setOwned((l) => l.filter((x) => x.id !== s.id)))}>
+                                <Icon name="minus" size={16} />
+                              </button>
+                              <b aria-live="polite">{s.count}</b>
+                              <button type="button" className="icon quiet" aria-label={`One more ${name}`} onClick={() => edit(s.id, { count: s.count + 1 })}>
+                                <Icon name="plus" size={16} />
+                              </button>
+                            </span>
+                            <button type="button" className="icon quiet mod-x" aria-label={`Remove ${name}`} onClick={() => setOwned((l) => l.filter((x) => x.id !== s.id))}>
+                              <Icon name="close" size={16} />
+                            </button>
+                          </div>
+                          {leftOut[s.id] ? (
+                            <p className="fine mod-left">
+                              {leftFits.has(s.id) ? whyLeft(baseStats(toPiece(s))) : 'No room left in the bay for it.'}{' '}
+                              {leftFits.has(s.id) && <button type="button" onClick={() => edit(s.id, { keep: true })}>Use it anyway</button>}
+                            </p>
+                          ) : s.keep ? (
+                            <p className="fine mod-left">
+                              Kept in even if it lowers the result. <button type="button" onClick={() => edit(s.id, { keep: false })}>Let the search decide</button>
+                            </p>
+                          ) : null}
+                          {open && (
+                            <div className="mod-slot-edit">
+                              {s.stats && <p className="fine">Shape, stats and traits come from your save, so they can't be changed here.</p>}
+                              {!node && !s.stats && (
+                                <div className="field">
+                                  <span>Shape</span>
+                                  <div className="mod-shapes" role="group" aria-label="Shape">
+                                    {FOOTPRINTS.map((f) => (
+                                      <button key={f.id} type="button" style={{ '--chip': color, '--chip-ink': 'var(--ink)' } as CSSProperties} aria-pressed={fp === f.id} aria-label={f.name} title={f.name} onClick={() => edit(s.id, { cells: f.cells, shape: strengthFor(s.kind, f.cells.length) })}>
+                                        <Mini cells={f.cells} color={fp === f.id ? 'var(--ink)' : color} />
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                              {!node && !s.stats && (
+                                <div className="field">
+                                  <span>Strength</span>
+                                  <div className="seg" role="group" aria-label="Strength">
+                                    {SHAPES.map((x) => (
+                                      <button key={x.id} type="button" aria-pressed={s.shape === x.id} title={x.text} onClick={() => edit(s.id, { shape: x.id })}>
+                                        {Math.round(x.mult * 100)}%
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                              <div className="field">
+                                <span>Traits (up to 2)</span>
+                                {!s.stats && (
+                                  <div className="mod-traits" role="group" aria-label="Traits">
+                                    {TRAITS.filter((t) => (t.id === 'support-node') === node).map((t) => {
+                                      const on = s.traits.includes(t.id)
+                                      return (
+                                        <button key={t.id} type="button" className="chip no-strike" aria-pressed={on} title={t.text} disabled={!on && s.traits.length >= 2} onClick={() => toggleTrait(s, t.id)}>
+                                          {t.name}
+                                        </button>
+                                      )
+                                    })}
+                                  </div>
+                                )}
+                                {s.traits.length === 0 && s.stats && <p className="fine">None.</p>}
+                                {s.traits.map((t) => <p key={t} className="fine"><b>{TRAITS.find((x) => x.id === t)?.name}:</b> {TRAITS.find((x) => x.id === t)?.text}</p>)}
+                              </div>
+                              {/* phones: the row has no room for a remove button, so it lives here */}
+                              <button type="button" className="danger mod-remove" onClick={() => setOwned((l) => l.filter((x) => x.id !== s.id))}>Remove {name}</button>
+                            </div>
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
               </div>
-            </dl>
-            {layout.current && KEYS.every((k) => layout.current![k] === total[k]) && (
-              <p className="mod-note">This is the layout already in your machine: nothing better was found.</p>
-            )}
-            <details className="mod-how">
-              <summary>How this is worked out</summary>
-              {layout.current && !KEYS.every((k) => layout.current![k] === total[k]) && (
-                <p className="mod-fine">This is not the layout in your machine now: each "now" figure is what it has today.</p>
-              )}
-              <p className="mod-fine">
-                Nodes do nothing alone: they lift Receiver modules they touch, and a Support Node takes 20% of its neighbours. Top and Side Mount modules go on the top and left edges.
-              </p>
-            </details>
-          </div>
-        </section>
-      </div>
+            </section>
 
-      <section className="win mod-goals" aria-labelledby="mod-goals-h">
-        <h3 className="win-title" id="mod-goals-h">What you need on the {m.name}</h3>
-        <div className="win-body">
-          {m.targets.length > 0 ? null : (
-            <p className="mod-fine">No upgrade thresholds are known for this machine; more Performance or Quality simply helps.</p>
-          )}
-          <ul className="mod-targets">
-            {targets.map((t) => <TargetRow key={t.label} t={t} total={total} />)}
-          </ul>
-          <details className="mod-how">
-            <summary>How this is worked out</summary>
-            <p className="mod-fine">
-              Amounts are module % before the machine's weighting, as the guides give them. "To go" counts plain modules you can
-              buy on top of the layout above; side effects (Refinement costs Efficiency) are not counted.
-            </p>
-          </details>
-          {m.note && <p className="mod-note">{m.note}</p>}
-          <Sources keys={m.sources} />
+            <div className="mod-side stack">
+              <section className="win mod-result" aria-labelledby="mod-result-h">
+                <h3 className="win-title" id="mod-result-h">
+                  Best layout
+                  <span className="win-meta">
+                    <b className={tone(total[goal]) || 'tone-info'}>{signed(total[goal])}%</b> {STAT[goal]}
+                  </span>
+                </h3>
+                <div className="win-body">
+                  <div className="mod-ctl">
+                    <span className="label" id="mod-goal-l">Goal</span>
+                    <div className="seg" role="group" aria-labelledby="mod-goal-l">
+                      {KEYS.filter((k) => m.weight[k] > 0).map((k) => (
+                        <button key={k} type="button" aria-pressed={goal === k} onClick={() => setGoals({ ...goals, [m.id]: k })} style={{ '--chip': TYPE_COLOR[k], '--chip-ink': 'var(--ink)' } as CSSProperties}>
+                          <i className="mod-dot" aria-hidden="true" />
+                          {STAT[k]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="mod-bay-wrap">
+                    <BayGrid mask={mask} layout={layout} />
+                    {layout.placed.length === 0 && (
+                      <div className="mod-bay-empty">
+                        <p>{owned.length === 0 ? 'Add the modules you own and the best layout appears here.' : 'Nothing worth placing: each module you added would lower the result.'}</p>
+                        {spares.length > 0 && (
+                          <button type="button" className="primary" onClick={() => setView('shop')}>
+                            Plan my {spareCount} spare{spareCount === 1 ? '' : 's'} across the shop
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <div className="mod-under">
+                    <p className="fine mod-placed" title={leftNote || undefined}>
+                      <b>{layout.placed.length} placed</b>
+                      {layout.left.length > 0 && <>, <span className="mod-warn">{layout.left.length} left out</span></>}
+                    </p>
+                    {!evaporator && (
+                      <div className="mod-size">
+                        <span className="label" id="mod-size-l">Bay cells</span>
+                        <div className="seg" role="group" aria-labelledby="mod-size-l">
+                          {([1, 2, 3] as const).map((st) => (
+                            <button key={st} type="button" aria-pressed={stage === st} aria-label={`${[26, 31, 35][st - 1]} cells`} onClick={() => setStage(st)}>
+                              {[26, 31, 35][st - 1]}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  <BayKey layout={layout} />
+                  {same && <p className="fine mod-leftnote">This is the layout already in your machine: nothing better was found.</p>}
+                  <dl className="mod-totals">
+                    {KEYS.map((k) => (
+                      <div key={k} className={m.weight[k] === 0 ? 'is-off' : ''}>
+                        <dt><i className="mod-dot" style={{ '--chip': TYPE_COLOR[k] } as CSSProperties} aria-hidden="true" />{STAT[k]}</dt>
+                        <dd className={`mod-fig ${m.weight[k] === 0 ? '' : total[k] > 0 ? 'mod-up' : total[k] < 0 ? 'mod-down' : ''}`}>{signed(total[k])}%</dd>
+                        <dd className="fine">
+                          {m.weight[k] !== 1 && m.weight[k] !== 0 && <>{signed(round(eff[k]))}% counts. </>}
+                          {layout.current && layout.current[k] !== total[k] && <>Now {signed(layout.current[k])}%. </>}
+                          {m.does[k]}
+                        </dd>
+                      </div>
+                    ))}
+                    <div>
+                      <dt>Power</dt>
+                      <dd className={`mod-fig ${power < m.power ? 'mod-up' : power > m.power ? 'mod-down' : ''}`}>{power} kJ</dd>
+                      <dd className="fine">a night. {m.power} kJ without modules.</dd>
+                    </div>
+                  </dl>
+                  <details className="mod-how">
+                    <summary>How this is worked out</summary>
+                    {layout.current && !same && (
+                      <p className="fine">This is not the layout in your machine now: each "now" figure is what it has today.</p>
+                    )}
+                    <p className="fine">
+                      Nodes do nothing alone: they lift Receiver modules they touch, and a Support Node takes 20% of its neighbours. Top and Side Mount modules go on the top and left edges.
+                    </p>
+                  </details>
+                </div>
+              </section>
+
+              <section className="win mod-goals" aria-labelledby="mod-goals-h">
+                <h3 className="win-title" id="mod-goals-h">
+                  <span>What you need <span className="visually-hidden">on the {m.name}</span></span>
+                  <span className="win-meta"><b className={todo.length === 0 ? 'tone-ok' : 'tone-warn'}>{done.length}</b> of {targets.length} reached</span>
+                </h3>
+                <div className="win-body is-flush">
+                  <ul className="mod-targets">
+                    {done.length > 0 && (
+                      <li className="mod-target is-done">
+                        {/* what is already reached folds to one line, so the gaps still open stay in view; short lists start open */}
+                        <details key={m.id} open={targets.length <= 4 || undefined}>
+                          <summary>
+                            <span className="mod-target-mark" aria-hidden="true"><Icon name="check" size={14} /></span>
+                            <span className="mod-target-name">{done.length} reached</span>
+                            <span className="fine">{done[done.length - 1].label}{done.length > 1 && ` and ${done.length - 1} more`}</span>
+                            <Icon name="chevron" size={14} />
+                          </summary>
+                          <ul>
+                            {done.map((t) => (
+                              <li key={t.label}>
+                                <span>{t.label}{t.unverified && <span className="sticker tone-unverified">unverified</span>}</span>
+                                <span className="fine"><b>{t.need}</b> {STAT[t.stat]}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      </li>
+                    )}
+                    {todo.map((t) => <TargetRow key={t.label} t={t} total={total} />)}
+                  </ul>
+                  <div className="mod-goals-foot">
+                    {m.targets.length === 0 && <p className="fine">No upgrade thresholds are known for the {m.name}; more Performance or Quality simply helps.</p>}
+                    {m.note && <p className="fine mod-note">{m.note}</p>}
+                    <details className="mod-how">
+                      <summary>How this is worked out, sources</summary>
+                      <p className="fine">
+                        Amounts are module % before the machine's weighting, as the guides give them. "To go" counts plain modules you can
+                        buy on top of the layout above; side effects (Refinement costs Efficiency) are not counted.
+                      </p>
+                      <Sources keys={m.sources} />
+                    </details>
+                  </div>
+                </div>
+              </section>
+            </div>
         </div>
-      </section>
-      </>)}
+      )}
 
-      <details className="disclosure">
+      <details className={`disclosure ${view === 'shop' ? 'has-action-bar' : ''}`}>
         <summary>Module guide: stats, where to buy, traits</summary>
         <div>
-          <div className="mod-table-wrap">
+          <div className="table-wrap">
             <table className="mod-table">
               <thead>
                 <tr>
@@ -414,18 +475,19 @@ export default function Modules() {
                   <th scope="col">E</th>
                   <th scope="col">Q</th>
                   <th scope="col">Value</th>
-                  <th scope="col" className="mod-where">Where to get</th>
+                  <th scope="col">Where to get</th>
                 </tr>
               </thead>
               <tbody>
                 {MODULES.map((x) => (
                   <tr key={x.id}>
                     <th scope="row">
+                      <i className="mod-dot" style={{ '--chip': typeColor(x.id) } as CSSProperties} aria-hidden="true" />
                       {x.name}
                       {x.unverified && <span className="sticker tone-unverified" title={x.note}>unverified</span>}
                     </th>
                     {KEYS.map((k) => (
-                      <td key={k} className={x.stats[k] > 0 ? 'tone-up' : x.stats[k] < 0 ? 'tone-down' : 'muted'}>{x.stats[k] ? signed(x.stats[k]) : '–'}</td>
+                      <td key={k} className={x.stats[k] > 0 ? 'mod-up' : x.stats[k] < 0 ? 'mod-down' : 'muted'}>{x.stats[k] ? signed(x.stats[k]) : '–'}</td>
                     ))}
                     <td>{x.value}</td>
                     <td className="mod-where">{x.where}</td>
@@ -446,7 +508,7 @@ export default function Modules() {
                 <li>Only shared edges count, not corners.</li>
               </ul>
               <h4>The bay</h4>
-              <p className="mod-fine">{BAY.text} {BAY.evaporator}</p>
+              <p className="fine">{BAY.text} {BAY.evaporator}</p>
               <Sources keys={BAY.sources} />
             </div>
             <div>
@@ -459,7 +521,7 @@ export default function Modules() {
                   </li>
                 ))}
               </ul>
-              <p className="mod-fine">{TRAIT_NOTES} Shapes: {SHAPES.slice(1).map((s) => `${s.name}: ${s.text}`).join(' ')}</p>
+              <p className="fine">{TRAIT_NOTES} Shapes: {SHAPES.slice(1).map((s) => `${s.name}: ${s.text}`).join(' ')}</p>
             </div>
           </div>
           <Sources keys={['allthings', 'psgModules', 'psGuide', 'gamertw', 'gamesgg', 'psWiki']} />

@@ -16,6 +16,7 @@ colors:
   machine-glass-teal: "#4fd8c8"
   glass-link: "#7fd6cc"
   close-button-red: "#ff7b70"
+  close-button-red-small-text: "#ff9c94"
   battery-orange: "#f2a33a"
   battery-green: "#86e05f"
   trim-lavender: "#c9a7e8"
@@ -34,10 +35,10 @@ typography:
     lineHeight: 1.15
   title-bar:
     fontFamily: "Pixelify Sans, Barlow, system-ui, sans-serif"
-    fontSize: "0.95rem"
-    fontWeight: 700
-    lineHeight: 1.2
-    letterSpacing: "0.03em"
+    fontSize: "1rem"
+    fontWeight: 600
+    lineHeight: 1.25
+    letterSpacing: "0.02em"
   verdict:
     fontFamily: "Barlow, system-ui, sans-serif"
     fontSize: "1.75rem"
@@ -118,7 +119,7 @@ components:
     backgroundColor: "{colors.title-bar-grey}"
     textColor: "{colors.text}"
     typography: "{typography.title-bar}"
-    padding: "6px 12px"
+    padding: "5px 12px"
   sticker:
     textColor: "{colors.muted}"
     typography: "{typography.sticker}"
@@ -151,12 +152,13 @@ The app is the game's Machine Bay window with the lights on, run from a control 
 Character comes from three places only: the pixel face on the app name and window title bars, the state colours borrowed from batteries and the close button, and the bright part colours on the bay grid. Everything else is plain Barlow on slate, tabular figures, 8px rhythm. Game-inspired, never copied: no game art, logos or branding. Dark only. The earlier "pharmacy label" look (Archivo, yellow stickers) is retired and is an anti-reference.
 
 **Key Characteristics:**
-- Slate windows with grey title bars are the one container for every tool.
+- Slate windows with grey title bars are the one container for every tool; the title is in the pixel face, written in sentence case.
 - Teal is the primary action and focus, and nothing else.
 - State is always colour plus words (stickers say "RUNS DRY", not just red).
 - Numbers are Barlow, tabular, and big when they are the answer.
 - A side panel names the tools and shows each one's live figure; it folds to an icon rail, then to a bottom bar on phones.
 - The answer and the working surface fit one screen at 1280 x 900; lists are dense rows, not cards.
+- One of each small part: one find field, one stepper, one fold, one undo line, one colour per bay part, on every tab.
 
 ## Colors
 
@@ -167,7 +169,7 @@ A cool slate neutral ramp, one teal accent, four battery-and-warning state colou
 - **Glass Link Teal** (glass-link): links, focus rings, caret, text selection, and the "info" state tone.
 
 ### Tertiary (state)
-- **Close-Button Red** (close-button-red): runs dry tonight, errors, destructive buttons (outlined red, never filled).
+- **Close-Button Red** (close-button-red): runs dry tonight, errors, destructive buttons (outlined red, never filled). Red text under 14px on a tinted or raised row uses the lighter `--danger-text` (close-button-red-small-text), which holds 4.5:1 there.
 - **Battery Orange** (battery-orange): soon, low, needs attention.
 - **Battery Green** (battery-green): fine, enough, positive kJ figures in title bars.
 - **Trim Lavender** (trim-lavender): unverified game data. Every unverified value carries it with the word "unverified".
@@ -201,14 +203,14 @@ Bright hues in `src/features/bay/parts.ts` (PART_HUES: blue, mustard, pink, lave
 **Body Font:** Barlow 400/600/700 (with system-ui), self-hosted woff2
 **Label Font:** Barlow, uppercase, tracked
 
-**Scale:** fixed rem steps, never fluid: `--text-xs` 0.75, `--text-sm` 0.85, `--text-md` 1, `--text-lg` 1.125, `--text-xl` 1.375, `--text-2xl` 1.75, `--text-3xl` 2.25. Kept exceptions: 0.95rem for window title bars and tool-list rows, 0.8rem for stickers and labels, 0.7rem for rail and phone tab labels.
+**Scale:** fixed rem steps, never fluid: `--text-xs` 0.75, `--text-sm` 0.85, `--text-md` 1, `--text-lg` 1.125, `--text-xl` 1.375, `--text-2xl` 1.75, `--text-3xl` 2.25. Kept exceptions: 0.95rem for tool-list rows, 0.8rem for stickers and labels, 0.7rem for rail and phone tab labels.
 
 **Character:** a pixel accent worn like a nameplate over a clean, slightly condensed grotesque that reads well small and dim. Tabular figures are on globally (`font-variant-numeric: tabular-nums` on :root).
 
 ### Hierarchy
 - **Brand** (700, 1.25rem, 1.1; 1.1rem on phones): the app name at the top of the side panel, two lines with "Helper" muted; "PS" in the rail. Pixelify.
 - **Headline** (700, 1.6rem h2 / 1.1rem h3, 1.15, -0.01em, balanced wrap): page and section headings. Barlow, never Pixelify.
-- **Title bar** (700, 0.95rem, uppercase, 0.03em): window title bars. Pixelify.
+- **Title bar** (600, 1rem, 1.25, 0.02em, sentence case as typed): window title bars. Pixelify.
 - **Verdict** (700, 1.75rem, 1.1; 1.375rem on phones): a tool's one-line verdict (`.verdict-say`). Barlow.
 - **Figure** (700, 1.375rem, 1.1): a figure in a row or a `.stat`, coloured by meaning.
 - **Big number** (700, 2.25rem, 1): headline figures (kJ, nights, totals), coloured by meaning. Title-bar figures are Barlow 700 1.25rem.
@@ -220,6 +222,8 @@ Bright hues in `src/features/bay/parts.ts` (PART_HUES: blue, mustard, pink, lave
 ### Named Rules
 **The Nameplate Rule.** Pixelify Sans appears only on the app name and window title bars. Never headings, body, buttons, inputs or tables.
 
+**The As-Typed Rule.** Title bars are never set in capitals. Pixelify's capital C closes into an O ("MAOHINE BAY", "ALOOHOL") and capitals turn kJ into KJ. Write titles in sentence case and let them show as written.
+
 **The Honest Digits Rule.** Any number, even inside a title bar, is set in Barlow: Pixelify's 2 reads as an 8 at small sizes.
 
 ## Layout
@@ -228,11 +232,11 @@ Bright hues in `src/features/bay/parts.ts` (PART_HUES: blue, mustard, pink, lave
 
 | Viewport | Frame | Content width |
 |---|---|---|
-| Wide, 1180px and up | Fixed side panel, 224px, on Side Panel grey: nameplate, search, tools (icon, name, live figure), save status at the foot | `min(viewport - 272px, 1120px)`; 1008px at 1280 |
+| Wide, 1180px and up | Fixed side panel, 224px, on Side Panel grey: nameplate, search, tools (icon, name, live figure), a one-line key hint, save status at the foot | `min(viewport - 272px, 1120px)`; 1008px at 1280 |
 | Compact, 641 to 1179px | The panel folds to a 72px rail: icon over short label; search and save are 44px icon buttons | viewport - 120px |
 | Phone, 640px and below | One top row (name, search, save); tools in a fixed bottom bar, 56px plus the safe-area inset, all seven visible | viewport - 32px |
 
-There is no top bar and no visible page heading: the panel names the page, and the page starts with its tool. Pages render inside `.app-page` (max-width `--page`, centred) and never set outer margins.
+There is no top bar and no visible page heading: the panel names the page, and the page starts with its tool. The page background paints the panel's column as well, so overscroll and full-page captures show one unbroken panel. The first Tab stop is a "Skip to <tool>" link, and the browser tab is titled with the open tool. Pages render inside `.app-page` (max-width `--page`, centred) and never set outer margins.
 
 **Spacing.** Steps of 4: `--s-1` 4, `--s-2` 8, `--s-3` 12, `--s-4` 16, `--s-5` 24, `--s-6` 32, `--s-7` 48. 16px between a page's blocks, 8 to 12px inside a group, 24px page gutter (16px on phones). Window body padding is 10px 12px (`--win-pad` overrides it).
 
@@ -259,7 +263,7 @@ Hybrid: tonal layering does most of the work (backdrop, slate, raised slate, tit
 State changes only; nothing plays on page load beyond the 200ms page fade on a tab switch.
 
 - **Tokens:** `--dur-fast` 120ms (colour, opacity), `--dur` 200ms and `--dur-slow` 320ms (size, position), `--ease` `cubic-bezier(0.16, 1, 0.3, 1)`.
-- **Built in:** controls ease their colours; the lit button presses in 1px; footer disclosures grow open; the save dialog and search results arrive with a short fade (the dialog also rises 8px); `.meter` fills ease to their value.
+- **Built in:** controls ease their colours; the lit button presses in 1px; footer disclosures grow open and fold chevrons turn; a changed value flashes its tint (`.flash`, colour only); the save dialog and search results arrive with a short fade (the dialog also rises 8px); `.meter` fills ease to their value.
 - **Pages may add** feedback for a changed value (a row tint, a part settling in the bay). No entrance animation per section, no stagger, no hover lift.
 - **Reduced motion:** colour and opacity stay; movement and size changes are dropped.
 - Never animate `transform` or `filter` on `.app-main`, `.app-page` or a page root: it re-anchors fixed and sticky children.
@@ -272,11 +276,10 @@ Gently rounded everywhere. Controls, tabs and inner panels use 8px; windows 10px
 
 ### Windows (cards with title bars)
 The one container. Markup: `section.win > .win-title (span title, span.win-meta) + .win-body`.
-- **Title bar:** title-bar grey, Pixelify uppercase title left, `.win-meta` right in Barlow 600 0.85rem; a key figure inside it is `<b>` at 1.25rem in green (recolour with `--tone`).
+- **Title bar:** title-bar grey, 32px, Pixelify title in sentence case left, `.win-meta` right in Barlow 600 0.85rem; a key figure inside it is `<b>` at 1.25rem in green (recolour with `--tone`). Quiet buttons and fine print in a title bar take the bar's text colour, since muted grey is 4.4:1 there.
 - **Body:** slate, 10px 12px padding.
 - **State variant:** the title bar fills with the tone colour and Ink text; the body gets a 14% tone gradient and a tone ring (Tonight verdict).
 - **Dropdown inside:** add `.is-open` so it can spill out.
-- The Bay keeps a duplicate (`.bay-win`, `.bay-wt`); treat it as the same component.
 
 ### Buttons
 - **Shape:** 8px radius, 1px control-outline border, slate fill, Barlow 600, padding 4px 10px.
@@ -304,7 +307,7 @@ Small uppercase tags: 1.5px border in the tone, 5px radius, Barlow 700 0.75rem. 
 - **Selected state:** one for all of them, a solid fill (`--chip` colour + `--chip-ink`, else selection grey + white). Shared `.chip` class and global `:where(button[aria-pressed="true"])`; see Consistency rule 11.
 
 ### Footer disclosure
-`details.disclosure`: slate bar, muted 44px summary with a drawn chevron, hairline under it when open. See Consistency rule 10.
+`details.disclosure`: slate bar, muted 44px summary with a drawn chevron, hairline under it when open. See Consistency rule 10. A fold inside a window is `details.fold`: the same drawn chevron, smaller, no bar.
 
 ### Tables
 Collapsed borders, 6px 8px cells, hairline under each row. Column heads use the Label style in muted. Expandable rows open a details row on a darker 45% backdrop tint with a small definition grid. Wide tables scroll inside a wrapper.
@@ -313,6 +316,7 @@ Collapsed borders, 6px 8px cells, hairline under each row. Column heads use the 
 - **Tool list** (`nav.app-tabs` of `a.app-tab`): icon, name, live figure. Rows are 36px, 8px radius, Barlow 600 0.95rem; hover fills slate; the current tool (`aria-current="page"`) fills selection grey with white text and icon.
 - **Live figures** (`.app-tab-badge`, from `src/lib/navStatus.ts`): warnings on Tonight, item count, things to buy, bay kJ, spare modules, power state. Muted by default, a state tone when it is a warning or an all-clear; white on the current row. The full words ride in a tooltip and for screen readers.
 - **Rail and phone bar:** icon over a short whole-word label at 0.7rem (Tonight, Items, Recipes, Bay, Modules, Energy, Wiki; checked at 375px). Figures hide; a warning becomes a 9px dot in its tone on the icon, with the words kept for screen readers. Phone tabs are 48px tall in a 56px bar.
+- **Number keys:** `1` to `7` open a tool, in list order, from anywhere outside a field or the save dialog. Pages never bind digits.
 - **Search** (`src/lib/HeaderSearch.tsx`): combobox, `/` or Ctrl/Cmd + K. Full field in the panel with a `.kbd` hint; a 44px icon in the rail and on phones that opens over the page when focused. Results float in a raised-slate popover, the kind in small caps at the right, selected hit in selection grey.
 - **Save status** (`src/lib/save/SaveLoader.tsx`): at the foot of the panel, the loaded file and how long ago, and the "Load my save" / "Load a newer save" button (icon only in the rail and on phones). It opens the loader as a modal `<dialog>` styled as a window.
 - **Icons:** `<Icon name>` from `src/lib/Icon.tsx`: one set, 20px grid, 1.75 stroke, round joins. No emoji or Unicode glyphs as icons.
@@ -332,7 +336,15 @@ Pages build from these and do not redefine them.
 - **`.win.verdict`** (+ `.verdict-say`, `.verdict-tags`, `.verdict-actions`): the one verdict per tool.
 - **Buttons:** `.primary` (lit), `.quiet` (text button), `.danger` (red outline), `.icon` (32px square, 44px on phones, needs an `aria-label`).
 - **`.action-bar`** (+ `.has-action-bar`): phones only, the page's primary action pinned above the tab bar.
-- **Small parts:** `.sticker`, `.chip`, `.swatch`, `.kbd`, `.label`, `.fine`, `.muted`, `.big-num`, `.price`, `.table-wrap`, `.scroll-row`, `details.disclosure`.
+- **Small parts:** `.sticker` (+ `.is-wrap`), `.chip`, `.swatch`, `.kbd`, `.label`, `.fine`, `.muted`, `.big-num`, `.price`, `.table-wrap` (give a wide one `tabIndex={0} role="region"` and a label), `.scroll-row`, `details.disclosure`.
+- **`label.find`**: the "filter what is on this page" field: search icon, `input[type=search]` with a placeholder, a quiet clear button that shows once something is typed. 36px, 44px on phones. The app search in the side panel is a different thing and keeps its own style.
+- **`.stepper`** (+ `.is-boxed`): minus, count, plus. 28px buttons, 44px on phones. Quiet in long lists; boxed when it is the row's one control. The count is a `<b>`, or an input when it can be typed.
+- **`details.fold`**: a fold inside a window ("Why", "Generator settings", "How this is worked out").
+- **`p.undo-line`** + **`button.link`**: what just happened and its way back ("Removed Blender. Undo"). Kept mounted and empty so it is announced; Undo takes focus. `button.link` is also the in-page jump.
+- **`dl.facts`**: label and value pairs in a side column, hairline between.
+- **`.icon-plate`**, **`.fig`**, **`.row.is-flagged`**: the icon at the head of a link row, a figure with its unit at the end, and a faint tone wash on the row a verdict is about.
+- **`.flash`**: a value that just changed; colour only, 900ms. **`mark`**: the matched part of a name while finding.
+- **`colorOfPart(item)`** (`src/lib/partColor.ts`): the colour of a bay part, wherever it is drawn.
 
 ### Machine Bay grid (signature)
 A darker floor with 1px gridlines at the cell size, cells 22 to 52px. Parts fill with their PART_HUES colour, a 2px top highlight, and Ink labels; the selected part gets a white ring. The parts tray scrolls sideways under tiny uppercase group labels. Results list where each kJ comes from, with the total in the title bar in green.
@@ -354,7 +366,7 @@ Every page designer follows these, so seven tools read as one app.
 7. **Empty states teach the next step.** Centred in the window body, one bold line saying what's missing, one muted line, and the tool's primary action (usually Load my save or add an item). Placeholders for missing content use a dashed hairline box.
 8. **Containers are windows.** New groups go in `.win` with a title bar; don't invent new card styles or reach for bare bordered divs.
 9. **Numbers that answer are big.** The headline figure of a tool uses Big number and its state colour; the same figure may also ride in the title bar meta.
-10. **One footer disclosure.** "How this works / sources", "Edit recipes", "Edit categories", "Import / export", "Notes and corrections", "Reset / example" and other page-level folds below the tool's windows are `<details className="disclosure"><summary>Label</summary>…</details>`: a slate bar, 44px tall summary in muted Barlow 600 with a drawn chevron (rotates on open), a hairline under the summary when open, 16px above the first and 8px between stacked ones. Delete the page's own margin, background, `win`/`win-title` classes, chevron icons and summary rules for these. Small folds inside a window ("Why?", "Where's my save?", "Generator settings", "Space limit and money", "How this is worked out") stay plain `<details>` with the default muted summary. Never a Pixelify title bar as a disclosure.
+10. **One footer disclosure.** "How this works / sources", "Edit recipes", "Edit categories", "Import / export", "Notes and corrections", "Reset / example" and other page-level folds below the tool's windows are `<details className="disclosure"><summary>Label</summary>…</details>`: a slate bar, 44px tall summary in muted Barlow 600 with a drawn chevron (rotates on open), a hairline under the summary when open, 16px above the first and 8px between stacked ones. Delete the page's own margin, background, `win`/`win-title` classes, chevron icons and summary rules for these. Small folds inside a window ("Why?", "Where's my save?", "Generator settings", "Space limit and money", "How this is worked out") are `<details className="fold">`: the muted summary with a small drawn chevron, never the browser's marker. Never a Pixelify title bar as a disclosure.
 11. **One selected state for toggles.** Every `aria-pressed` chip, pill or segmented button shows "on" as a solid fill. Neutral toggles fill selection grey with white text; coloured chips (category, stat, machine) set `--chip: <their colour>; --chip-ink: var(--ink)` and fill with that colour. The global `:where(button[aria-pressed='true'])` rule does it: delete the page's own `[aria-pressed='true']` rule (and any outline-only or inset-ring variant) to adopt it. New chips use `class="chip"` (pill, 1.5px border in `--chip`, 14% tint, 30% on hover). Unpressed never looks filled.
 12. **One verb pair for power.** A link that takes the player to Energy says **"Check power"**. The Energy button that reads the Machine Bay says **"Use my bay"**, and its refresh says **"Use my bay again"**. A machine without a known draw: **"Set power use"**. Don't coin new phrasings for these.
 13. **Money.** Item worth and profit stay plain numbers until a source confirms they share the in-game price unit; Reference prices keep their sourced wording ("200 Credits"). Don't add a currency word on a guess.
@@ -363,6 +375,10 @@ Every page designer follows these, so seven tools read as one app.
 16. **Read the frame's sizes from tokens.** `--sticky-top` for sticky offsets, `--tabbar-h` for anything fixed on a phone, `--gutter` for page padding. No hard-coded copies of the shell's numbers.
 17. **One icon set.** `<Icon name>`; a missing icon is drawn in the same 20px grid and 1.75 stroke.
 18. **One screen first.** At 1280 x 900 each tool shows its answer and its working surface without scrolling; rows over cards for anything listed.
+19. **One of each small part.** Find fields are `label.find`, count controls are `.stepper`, folds in a window are `details.fold`, undo is `p.undo-line` with a `button.link`, a changed value uses `.flash`. A page never keeps its own copy.
+20. **One colour per part.** The Bay and Tonight colour every drawn part and its swatch with `colorOfPart(item)`, so a PowerBloc is the same teal on both. Energy and Reference keep the colours their own modules already work out.
+21. **Titles as typed.** Window titles are sentence case, never capitals; units keep their case (kJ, ml).
+22. **Summaries before controls.** When a list repeats the same controls on every row (Modules, Whole shop; Energy's numbers), a row shows its current settings as text and opens its controls on demand, with one "Edit all" toggle for the whole list.
 
 ## Do's and Don'ts
 

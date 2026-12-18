@@ -84,6 +84,7 @@
   --ok: #86e05f; /* battery green */
   --info: #b4c6d4; /* steel: neutral "not known yet" state, kept off teal so only actions glow */
   --unverified: #c9a7e8; /* machine trim lavender */
+  --danger-text: #ff9c94; /* the red, lightened: red text under 14px on a tinted or raised row (5:1 there; plain --danger is 4.1:1) */
   --bg-side: #17191c; /* the side panel and phone tab bar: one step under the backdrop */
   --floor: #16181b; /* bay floor */
   --gridline: #2b3035; /* bay cell lines, the side panel's edge */
@@ -117,6 +118,7 @@
   --side-w: 224px;
   --rail-w: 72px;
   --tabbar-h: 56px; /* phone bottom bar, without the safe-area inset */
+  --action-bar-h: 52px; /* the phone action bar (.action-bar) that sits above the tab bar */
   --gutter: 24px;
   --sticky-top: 16px; /* top offset for anything a page makes sticky */
   --page: 1120px;
@@ -139,6 +141,32 @@
 
 body {
   margin: 0;
+  min-height: 100dvh;
+  /* the side panel's column, painted on the page too: overscroll and full-page captures show one unbroken panel */
+  background: linear-gradient(to right, var(--bg-side) calc(var(--side-now) - 1px), var(--gridline) calc(var(--side-now) - 1px) var(--side-now), transparent 0);
+  --side-now: var(--side-w);
+}
+
+/* first stop for the keyboard: jump past the tool list */
+.skip-link {
+  position: fixed;
+  z-index: 40;
+  left: var(--s-2);
+  top: var(--s-2);
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.skip-link:not(:focus-visible) {
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
 }
 
 /* ---------- App frame ----------
@@ -329,6 +357,15 @@ body {
   color: inherit;
 }
 
+/* key hint under the tools; the wide panel only */
+.app-hint {
+  margin: 0;
+  padding: 0 var(--s-2);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+}
+
 /* Save status, pinned to the foot of the panel. The button opens the one loader dialog. */
 .save-status {
   display: grid;
@@ -365,6 +402,11 @@ body {
   padding: var(--gutter) var(--gutter) var(--s-7);
 }
 
+/* the skip link lands here; the page itself needs no ring */
+.app-main:focus {
+  outline: none;
+}
+
 /* One page at a time. Opacity only: a transform here would re-anchor the pages' fixed and sticky parts. */
 .app-page {
   max-width: var(--page);
@@ -380,6 +422,10 @@ body {
 
 /* Compact: the panel folds to a rail. */
 @media (max-width: 1179px) {
+  body {
+    --side-now: var(--rail-w);
+  }
+
   .app-side {
     width: var(--rail-w);
     align-items: center;
@@ -446,6 +492,7 @@ body {
   }
 
   .app-search .kbd,
+  .app-hint,
   .save-status-file {
     display: none;
   }
@@ -516,6 +563,10 @@ body {
 
 /* Phones: one top row (name, search, save); tools in a fixed bottom bar in the thumb zone, all seven visible. */
 @media (max-width: 640px) {
+  body {
+    background: none;
+  }
+
   .app-side {
     position: relative;
     inset: auto;
@@ -899,12 +950,18 @@ li {
   }
 }
 
+/* inner panes (lists, trays, the detail card) get the thin bar on the panel colour */
+:where(body *) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--select) transparent;
+}
+
 html {
   scrollbar-color: var(--control) var(--bg);
   scrollbar-gutter: stable; /* the centred column doesn't jump between short and long tabs */
 }
 
-/* Game-style window: slate panel with a grey title bar. Shared by every page (the Bay uses its own copy, .bay-win).
+/* Game-style window: slate panel with a grey title bar. Shared by every page.
    <section class="win"><div class="win-title"><span>Title</span><span class="win-meta">…</span></div><div class="win-body">…</div></section> */
 .win {
   background: var(--surface);
@@ -920,11 +977,18 @@ html {
   justify-content: space-between;
   gap: var(--cell);
   margin: 0;
-  padding: 6px 12px;
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: 5px 12px;
   background: var(--titlebar);
-  font: 700 0.95rem/1.2 var(--font-head);
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  /* written as typed, never all caps: Pixelify's capital C closes up into an O, and "KJ" is not a unit */
+  font: 600 1rem/1.25 var(--font-head);
+  letter-spacing: 0.02em;
+}
+
+/* muted text is 4.4:1 on the title bar: quiet buttons and fine print there take the text colour */
+.win-title :is(button.quiet, .fine, .muted) {
+  color: inherit;
 }
 
 /* numbers and side info in a title bar: Barlow, since Pixelify's 2 reads as an 8 at small sizes */
@@ -932,7 +996,6 @@ html {
   white-space: nowrap;
   font: 600 0.85rem/1 var(--font);
   letter-spacing: 0.02em;
-  text-transform: none;
 }
 
 /* set --tone on the b (or .win-meta) to recolour: green by default */
@@ -1327,7 +1390,7 @@ html {
 }
 
 .verdict > .win-body {
-  padding: var(--s-4) var(--s-5) var(--s-5);
+  padding: var(--s-4) var(--s-5) 20px;
   background: linear-gradient(color-mix(in srgb, var(--tone) 14%, var(--surface)), var(--surface) 75%);
 }
 
@@ -1353,7 +1416,7 @@ html {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s-2) var(--s-4);
-  margin-top: var(--s-4);
+  margin-top: var(--s-3);
 }
 
 .verdict-actions > :where(p) {
@@ -1363,6 +1426,11 @@ html {
 /* wide tables scroll inside their own box, never the page */
 .table-wrap {
   overflow-x: auto;
+}
+
+/* give a wide one tabIndex={0}, role="region" and a label so the keyboard can scroll it; the ring sits inside */
+.table-wrap:focus-visible {
+  outline-offset: -2px;
 }
 
 /* Phones: a page's primary action stays in the thumb zone, just above the tab bar. Hidden on larger screens,
@@ -1382,7 +1450,7 @@ html {
     align-items: center;
     justify-content: space-between;
     gap: var(--s-3);
-    min-height: 52px;
+    min-height: var(--action-bar-h);
     box-sizing: border-box;
     padding: var(--s-1) var(--s-1) var(--s-1) var(--s-3);
     border: 1px solid var(--control);
@@ -1396,7 +1464,7 @@ html {
   }
 
   .has-action-bar {
-    margin-bottom: 68px;
+    margin-bottom: calc(var(--action-bar-h) + var(--s-4));
   }
 
   .verdict > .win-body {
@@ -1416,6 +1484,267 @@ html {
 @media (pointer: coarse) {
   .seg > button {
     min-height: 40px;
+  }
+}
+
+/* ---------- Shared small parts (round 2) ----------
+   Promoted from the pages, where three of each had grown. All opt-in: a page adopts one by using the class and
+   deleting its own copy (the page prefix is named beside each). */
+
+/* find field: <label class="find"><Icon name="search" /><input type="search" placeholder="Find an item" />
+   <button type="button" class="icon quiet" aria-label="Clear">…close icon…</button></label>
+   One look for every "filter what is on this page" field (was .inv-find, .bay-find, .ref-search). */
+.find {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.find > .icon:first-child {
+  position: absolute;
+  left: 10px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.find > input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 34px;
+  background: var(--bg);
+}
+
+.find > input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.find:focus-within > .icon:first-child {
+  color: var(--text);
+}
+
+.find > button {
+  position: absolute;
+  right: 2px;
+}
+
+.find > input:placeholder-shown ~ button {
+  display: none;
+}
+
+/* stepper: <div class="stepper" role="group" aria-label="Caffeine Pill, how many"><button type="button" class="icon quiet"
+   aria-label="One fewer">minus</button><b>3</b><button type="button" class="icon quiet" aria-label="One more">plus</button></div>
+   The count is a <b>, or an <input inputmode="numeric"> when it can be typed. Quiet by default (long lists);
+   .is-boxed draws the tray when the stepper is the row's one control (was .inv-step, .chem-stepper, .mod-stepper). */
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  border-radius: var(--radius);
+}
+
+.stepper > :where(b, output, input) {
+  min-width: 2ch;
+  box-sizing: content-box;
+  padding: 0 var(--s-1);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: 700 var(--text-md) / 1 var(--font);
+  text-align: center;
+}
+
+.stepper > input {
+  width: 3ch;
+  height: 28px;
+  border-radius: var(--radius-sm);
+}
+
+.stepper > :where(button).icon {
+  width: 28px;
+  height: 28px;
+}
+
+.stepper.is-boxed {
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--control);
+}
+
+/* in-window fold: <details class="fold"><summary>Generator settings</summary>…</details>. A drawn chevron instead of
+   the browser's marker, which differs by browser. Page-level folds under the windows stay details.disclosure. */
+.fold > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 28px;
+  list-style: none;
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold > summary::before {
+  content: '';
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin-inline: 3px;
+  border: solid currentColor;
+  border-width: 0 1.75px 1.75px 0;
+  transform: rotate(-45deg);
+  transition: transform var(--dur-fast) ease-out;
+}
+
+.fold[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.fold[open] > summary {
+  margin-bottom: var(--s-2);
+}
+
+/* a button that reads as a link, for in-page jumps and Undo (tabs own the URL hash, so these can't be anchors) */
+:where(button).link {
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--link);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+:where(button).link:hover:not(:disabled) {
+  background: none;
+  color: var(--text);
+}
+
+/* what just happened, with its way back: <p class="undo-line" role="status">Removed Blender. <button class="link">Undo</button></p>
+   Keep the element mounted and empty so the status is announced; empty takes no room. Focus the Undo when it appears. */
+.undo-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-1) var(--s-2);
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.undo-line:empty {
+  display: none;
+}
+
+/* label and value pairs in a side column: <dl class="facts"><div><dt>Explodes</dt><dd class="tone-danger">in 4 nights</dd></div>…</dl> */
+.facts {
+  display: grid;
+  margin: 0;
+}
+
+.facts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-2) 0;
+}
+
+.facts > div + div {
+  border-top: 1px solid var(--border);
+}
+
+.facts :where(dt, dd) {
+  max-width: none;
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.facts dd {
+  color: var(--tone, var(--text));
+  font-weight: 700;
+  text-align: right;
+}
+
+/* the icon at the head of a link row: <span class="icon-plate"><Icon name="energy" /></span> */
+.icon-plate {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--tone, var(--muted));
+}
+
+/* a figure with its unit, at the end of a row: <span class="fig"><b>212</b> items</span> */
+.fig {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.fig > b {
+  color: var(--tone, var(--text));
+  font: 700 var(--text-xl) / 1.1 var(--font);
+}
+
+/* a row the verdict is about: a faint wash of its tone (add a tone-* class). Words still say the state. */
+.row.is-flagged {
+  background: color-mix(in srgb, var(--tone) 8%, transparent);
+}
+
+/* a long sticker may wrap in a narrow column instead of spilling out */
+.sticker.is-wrap {
+  white-space: normal;
+}
+
+/* the matched part of a name while finding */
+mark {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--link) 32%, transparent);
+  color: inherit;
+}
+
+/* a value that just changed: add .flash (re-key the element to replay). Colour only, so it stays under reduced motion. */
+.flash {
+  animation: flash 900ms ease-out;
+}
+
+@keyframes flash {
+  from {
+    background-color: color-mix(in srgb, var(--tone, var(--link)) 28%, transparent);
+  }
+}
+
+@media (max-width: 640px) {
+  .find > input {
+    height: 44px;
+  }
+
+  .stepper > :where(button).icon,
+  .stepper > input {
+    width: 44px;
+    height: 44px;
+  }
+
+  .fold > summary {
+    min-height: 44px;
+  }
+
+  :where(button).link {
+    min-height: 44px;
   }
 }
 
@@ -1471,7 +1800,8 @@ dialog[open]::backdrop {
   }
 
   .disclosure::details-content,
-  .meter > span {
+  .meter > span,
+  .fold > summary::before {
     transition: none;
   }
 

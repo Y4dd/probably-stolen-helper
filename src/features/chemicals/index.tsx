@@ -48,7 +48,7 @@ const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(pre
 function Amount({ value, children }: { value: string | number; children: ReactNode }) {
   const [seen, setSeen] = useState({ value, changed: false })
   if (seen.value !== value) setSeen({ value, changed: true })
-  return <b key={value} className={seen.changed ? 'chem-flash' : undefined}>{children}</b>
+  return <b key={value} className={seen.changed ? 'flash' : undefined}>{children}</b>
 }
 
 export default function Chemicals() {
@@ -66,6 +66,8 @@ export default function Chemicals() {
   const [copied, setCopied] = useState<'' | 'ok' | 'failed'>('')
   const [cleared, setCleared] = useState<ListEntry[] | null>(null) // the list before Clear, for Undo
   const [draft, setDraft] = useState<Recipe | null>(null)
+  const [undoRecipes, setUndoRecipes] = useState<{ what: string; recipes: Recipe[] } | null>(null) // before Delete or Reset
+  const [hot, setHot] = useState<string | null>(null) // the recipe under the pointer or focus: its ingredients light up
   const ids = useId()
 
   // phones: the shopping list sits below the recipes, so a bar above the tab bar shows the count and jumps there
@@ -74,8 +76,11 @@ export default function Chemicals() {
   useEffect(() => {
     const el = shopRef.current
     if (!el || typeof IntersectionObserver === 'undefined') return
-    // the bottom margin leaves out the strip behind the phone tab bar and the action bar
-    const io = new IntersectionObserver(([e]) => setShopInView(e.isIntersecting), { rootMargin: '0px 0px -130px 0px' })
+    // the bottom margin leaves out the strip behind the phone tab bar and the action bar (rootMargin takes px only)
+    const css = getComputedStyle(document.documentElement)
+    const px = (token: string) => parseFloat(css.getPropertyValue(token)) || 0
+    const covered = px('--tabbar-h') + px('--action-bar-h') + 24
+    const io = new IntersectionObserver(([e]) => setShopInView(e.isIntersecting), { rootMargin: `0px 0px -${covered}px 0px` })
     io.observe(el)
     return () => io.disconnect()
   }, [])
@@ -87,8 +92,22 @@ export default function Chemicals() {
     const i = recipes.findIndex((r) => r.id === id)
     return RECIPE_COLORS[id] ?? SPARE_COLORS[Math.max(0, i) % SPARE_COLORS.length]
   }
-  const ingredientColor = (name: string) =>
-    recipeColor(recipes.find((r) => r.ingredients.some((i) => i.name === name))?.id ?? '')
+  // the recipes on the list that use an ingredient: the row shows their colours and names
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+  const usedBy = (name: string) =>
+    recipes.filter((r) => list.some((x) => x.recipeId === r.id) && r.ingredients.some((i) => same(i.name, name)))
+  const ingredientColor = (name: string) => recipeColor(usedBy(name)[0]?.id ?? '')
+  /** Swatches, the hover link and the "for ..." words for a shopping row fed by these ingredients. */
+  function rowLink(ingredients: string[]) {
+    const users = [...new Set(ingredients.flatMap(usedBy))]
+    const lit = users.find((r) => r.id === hot)
+    return {
+      dots: <span className="chem-dots">{users.map((r) => <span key={r.id}>{swatch(recipeColor(r.id))}</span>)}</span>,
+      names: users.map((r) => r.name || '(unnamed)').join(', '),
+      className: `row chem-item${lit ? ' is-hot' : ''}`,
+      style: lit ? ({ '--hot': recipeColor(lit.id) } as CSSProperties) : undefined,
+    }
+  }
 
   function change(next: ListEntry[]) {
     setList(next)
@@ -117,15 +136,27 @@ export default function Chemicals() {
   function save(r: Recipe) {
     setRecipes(recipes.some((x) => x.id === r.id) ? recipes.map((x) => (x.id === r.id ? r : x)) : [...recipes, r])
     setDraft(null)
+    setUndoRecipes(null)
   }
+  // Delete acts at once and offers Undo, like Clear. Reset wipes every recipe you wrote, so it asks first and still offers Undo.
   function remove(r: Recipe) {
-    if (confirm(`Delete recipe "${r.name}"?`)) setRecipes(recipes.filter((x) => x.id !== r.id))
+    setUndoRecipes({ what: `Deleted ${r.name || 'the recipe'}.`, recipes })
+    setRecipes(recipes.filter((x) => x.id !== r.id))
   }
   function reset() {
-    if (confirm('Replace all recipes with the starter set? Your own recipes will be lost.')) setRecipes(SEED_RECIPES)
+    if (!confirm('Replace all recipes with the starter set? Your own recipes will be lost.')) return
+    setUndoRecipes({ what: 'Back to the starter recipes.', recipes })
+    setRecipes(SEED_RECIPES)
   }
+  // the Delete button that had focus is gone and Undo sits under the list: take focus (and the view) to it
+  const undoRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => { if (undoRecipes) undoRef.current?.focus() }, [undoRecipes])
+  // arrival fades are for rows the player just added, not for the whole list when the tab opens
+  const [live, setLive] = useState(false)
+  useEffect(() => setLive(true), [])
   const scrollTo = (el: Element | null | undefined) =>
     el?.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' })
+  const stepsId = (name: string) => `${ids}-steps-${name.replace(/\W+/g, '-')}`
   function toCalculator() {
     const calc = document.getElementById(`${ids}-calc`)
     calc?.querySelector('input')?.focus({ preventScroll: true })
@@ -144,15 +175,15 @@ export default function Chemicals() {
   )
 
   function shopRow(row: ShopRow, tone: 'warn' | 'info' | 'ok') {
+    const link = rowLink([row.name])
     return (
-      <li key={`${row.name}|${row.unit}`} className="row chem-item">
-        <span className="chem-item-name">
-          {swatch(ingredientColor(row.name))}<span>{row.name}</span>
-          <span className="fine">
-            need {row.needed} {row.unit}
-            {row.overridden ? ', have typed by you'
-              : row.inventory !== null && <>, {row.inventory} in <a href="#inventory">Inventory</a></>}
-          </span>
+      <li key={`${row.name}|${row.unit}`} className={link.className} style={link.style}>
+        {link.dots}
+        <span className="chem-item-name">{row.name}</span>
+        <span className="fine chem-item-note">
+          Need {row.needed} {row.unit}{link.names && <> for {link.names}</>}
+          {row.overridden ? `. Using your number${row.inventory === null ? '' : `, not the ${row.inventory} in Inventory`}.`
+            : row.inventory !== null ? <>. {row.inventory} in <a href="#inventory">Inventory</a>.</> : '.'}
         </span>
         <input type="number" min="0" step="any" inputMode="decimal" aria-label={`${row.name} you have (${row.unit})`}
           value={row.overridden ? row.onHand : ''} placeholder={row.inventory === null ? '0' : String(row.inventory)}
@@ -164,15 +195,14 @@ export default function Chemicals() {
     )
   }
   function chainRow(b: ChainBuy) {
-    const first = b.forName.split(', ')[0]
+    const link = rowLink(b.forName.split(', '))
     const span = b.min === b.max ? `${b.min}` : `${b.min}–${b.max}`
     return (
-      <li key={`${b.name}|${b.unit}`} className="row chem-item">
-        <span className="chem-item-name">
-          {swatch(ingredientColor(first))}<span>{b.name}</span>
-          <span className="fine">
-            {b.unit === 'ml' ? '' : `Enough to blend into this much mush; guides give no cap count. `}For {b.forName}.
-          </span>
+      <li key={`${b.name}|${b.unit}`} className={`${link.className} is-chain`} style={link.style}>
+        {link.dots}
+        <span className="chem-item-name">{b.name}</span>
+        <span className="fine chem-item-note">
+          For {b.forName}.{b.unit === 'ml' ? '' : ' Enough to blend into this much mush; guides give no cap count.'}
         </span>
         <span className="chem-amt is-wide tone-warn"><Amount value={span}>{span}</Amount> {b.unit === 'ml' ? 'ml' : 'ml mush'}</span>
       </li>
@@ -183,19 +213,22 @@ export default function Chemicals() {
     <span className="fine">{group.every((r) => r.inventory === null && !r.overridden) ? 'Not' : 'Some not'} in Inventory: type what you have</span>
   )
   // a group's head row; it carries the column labels, which CSS shows on the first group only
-  const groupHead = (tone: 'warn' | 'info' | 'ok', title: string, note?: ReactNode) => (
+  const groupHead = (tone: 'warn' | 'info' | 'ok', title: string, note?: ReactNode, link?: ReactNode) => (
     <h3 className="chem-group">
-      <span className="chem-group-what"><span className={`sticker tone-${tone}${tone === 'ok' ? '' : ' is-filled'}`}>{title}</span>{note}</span>
+      <span className="chem-group-what">
+        <span className="chem-group-tag"><span className={`sticker tone-${tone}${tone === 'ok' ? '' : ' is-filled'}`}>{title}</span>{link}</span>
+        {note}
+      </span>
       <span className="label" aria-hidden="true">Have</span>
       <span className="label" aria-hidden="true">Still need</span>
     </h3>
   )
 
   return (
-    <div className="chemicals stack">
+    <div className={`chemicals stack${live ? ' is-live' : ''}`}>
       <h2 className="visually-hidden">Chemicals</h2>
 
-      <div className={`split is-left chem-split${rows.length === 0 ? ' is-empty' : ''}`} style={{ '--aside': '380px' } as CSSProperties}>
+      <div className="split is-left" style={{ '--aside': '380px' } as CSSProperties}>
         <aside className="split-aside">
           <section className="win chem-pick" aria-labelledby={`${ids}-make`}>
             <div className="win-title">
@@ -227,6 +260,8 @@ export default function Chemicals() {
                     return (
                       // the whole row adds one for a pointer; the plus button is the keyboard path
                       <li key={r.id} className={`row chem-recipe${on ? ' is-on' : ''}`}
+                        onPointerEnter={() => setHot(r.id)} onPointerLeave={() => setHot(null)}
+                        onFocus={(e) => { if (e.target.matches(':focus-visible')) setHot(r.id) }} onBlur={() => setHot(null)}
                         onClick={(e) => { if (!(e.target as Element).closest('button, input')) addRecipe(r.id) }}>
                         {swatch(recipeColor(r.id))}
                         <span className="row-main">
@@ -239,9 +274,11 @@ export default function Chemicals() {
                             {runs > 0 && made !== on!.count && <b className="chem-runs"> {runs} run{runs === 1 ? '' : 's'}, makes {made}</b>}
                           </span>
                         </span>
-                        <span className="chem-stepper">
+                        {/* one wrapper either way, so the plus keeps its place and its focus when the count arrives */}
+                        <span className={on ? 'stepper is-boxed' : 'stepper'} role={on ? 'group' : undefined}
+                          aria-label={on ? `${name}, how many` : undefined}>
                           {on && (
-                            <button type="button" onClick={() => (n <= 1 ? drop() : setCount(r.id, n - 1))}
+                            <button type="button" className="icon quiet" onClick={() => (n <= 1 ? drop() : setCount(r.id, n - 1))}
                               aria-label={n <= 1 ? `Remove ${name}` : `One less ${name}`}><Icon name="minus" size={16} /></button>
                           )}
                           {on && (
@@ -249,7 +286,7 @@ export default function Chemicals() {
                               value={Number.isFinite(on.count) ? on.count : ''}
                               onChange={(e) => setCount(r.id, e.target.valueAsNumber)} />
                           )}
-                          <button type="button" id={moreId} onClick={() => addRecipe(r.id)}
+                          <button type="button" id={moreId} className="icon quiet" onClick={() => addRecipe(r.id)}
                             aria-label={on ? `One more ${name}` : `Add ${name}${r.unverified ? ', unverified' : ''}`}><Icon name="plus" size={16} /></button>
                         </span>
                       </li>
@@ -263,7 +300,7 @@ export default function Chemicals() {
                 </div>
               )}
               <p className="fine chem-pick-foot">
-                <button type="button" className="chem-link" onClick={toCalculator}>Already have mush? Work out the alcohol</button>
+                <button type="button" className="link" onClick={toCalculator}>Already have mush? Work out the alcohol</button>
               </p>
             </div>
           </section>
@@ -297,7 +334,10 @@ export default function Chemicals() {
                 )}
                 {make.length > 0 && (
                   <>
-                    {groupHead('info', 'To make', <><span className="fine">steps below</span>{unmatched(make)}</>)}
+                    {groupHead('info', 'To make', unmatched(make),
+                      <button type="button" className="link" onClick={() => scrollTo(document.getElementById(stepsId(make[0].name)))}>
+                        See the steps
+                      </button>)}
                     <ul className="rows">{make.map((r) => shopRow(r, 'info'))}</ul>
                   </>
                 )}
@@ -325,8 +365,11 @@ export default function Chemicals() {
           </section>
 
           {make.map((row) => (
-            <MakeSteps key={row.name} name={row.name} chain={rowChain(row)!} extractMl={row.short} color={ingredientColor(row.name)} />
+            <MakeSteps key={row.name} id={stepsId(row.name)} name={row.name} chain={rowChain(row)!} extractMl={row.short} color={ingredientColor(row.name)} />
           ))}
+
+          {/* a steps window for the same extract already lists these sources */}
+          <Extraction id={`${ids}-calc`} sources={!make.some((r) => rowChain(r) === CHAINS['dream cap extract'])} />
         </div>
       </div>
 
@@ -336,9 +379,6 @@ export default function Chemicals() {
           <button type="button" onClick={() => scrollTo(shopRef.current)}>See list</button>
         </div>
       )}
-
-      {/* a steps window for the same extract already lists these sources */}
-      <Extraction id={`${ids}-calc`} sources={!make.some((r) => rowChain(r) === CHAINS['dream cap extract'])} />
 
       <div className={list.length > 0 ? 'chem-folds has-action-bar' : 'chem-folds'}>
         <details className="disclosure">
@@ -366,6 +406,12 @@ export default function Chemicals() {
           <div className="toolbar chem-edit-bar">
             <button type="button" onClick={() => setDraft(blank())}>New recipe</button>
             <button type="button" className="quiet" onClick={reset}>Reset to starter recipes</button>
+            <p role="status" className="undo-line">{undoRecipes && (
+              <>
+                {undoRecipes.what}
+                <button type="button" ref={undoRef} className="link" onClick={() => { setRecipes(undoRecipes.recipes); setUndoRecipes(null) }}>Undo</button>
+              </>
+            )}</p>
           </div>
           {draft && <Editor key={draft.id} initial={draft} onSave={save} onCancel={() => setDraft(null)} />}
         </details>
@@ -437,13 +483,13 @@ function Editor({ initial, onSave, onCancel }: { initial: Recipe; onSave: (r: Re
       <fieldset>
         <legend>Ingredients per run</legend>
         {r.ingredients.map((ing, i) => (
-          <div className="chem-row" key={i}>
+          <div className="chem-row chem-ing" key={i}>
             <label className="field"><span>Name</span><input value={ing.name} onChange={(e) => setIng(i, { name: e.target.value })} /></label>
             <label className="field"><span>Amount</span><input type="number" min="0" step="any" value={Number.isFinite(ing.amount) ? ing.amount : ''}
               onChange={(e) => setIng(i, { amount: e.target.valueAsNumber })} /></label>
-            <label className="field"><span>Unit</span><input className="chem-unit" value={ing.unit} onChange={(e) => setIng(i, { unit: e.target.value })} /></label>
+            <label className="field"><span>Unit</span><input value={ing.unit} onChange={(e) => setIng(i, { unit: e.target.value })} /></label>
             <button type="button" onClick={() => set({ ingredients: r.ingredients.filter((_, j) => j !== i) })}
-              aria-label={`Remove ingredient ${ing.name || i + 1}`} className="quiet">Remove</button>
+              aria-label={`Remove ingredient ${ing.name || i + 1}`} className="icon quiet"><Icon name="close" size={16} /></button>
           </div>
         ))}
         <button type="button" onClick={() => set({ ingredients: [...r.ingredients, { name: '', amount: 0, unit: 'ml' }] })}>
@@ -453,9 +499,9 @@ function Editor({ initial, onSave, onCancel }: { initial: Recipe; onSave: (r: Re
       <label className="field"><span>Source URLs (one per line)</span>
         <textarea rows={2} value={sources} onChange={(e) => setSources(e.target.value)} /></label>
       <label className="field"><span>Notes</span><textarea rows={2} value={r.notes} onChange={(e) => set({ notes: e.target.value })} /></label>
-      <label><input type="checkbox" checked={r.unverified} onChange={(e) => set({ unverified: e.target.checked })} /> Unverified</label>
+      <label className="chem-check"><input type="checkbox" checked={r.unverified} onChange={(e) => set({ unverified: e.target.checked })} /> Unverified</label>
       {error && <p role="alert" className="chem-error">{error}</p>}
-      <div className="chem-row">
+      <div className="toolbar">
         <button type="submit">Save recipe</button>
         <button type="button" onClick={onCancel}>Cancel</button>
       </div>

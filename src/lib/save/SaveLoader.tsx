@@ -167,7 +167,7 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
             Last loaded: <b>{loaded.fileName}</b>, {new Date(loaded.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.
           </p>
         )}
-        <details className="save-loader-where" onToggle={() => setCopied(false)}>
+        <details className="fold save-loader-where" onToggle={() => setCopied(false)}>
           <summary>Where's my save?</summary>
           <p>Paste this folder into File Explorer's address bar, then pick a file like save_0.es3:</p>
           <p className="save-loader-row">
