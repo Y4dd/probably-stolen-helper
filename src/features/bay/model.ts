@@ -20,6 +20,7 @@ export type BayItem = {
   need?: number // kJ the machine draws a night; charging these comes first
   stats?: { p: number; e: number; q: number } // a machine's module stats from the save, shown beside its name
   locked?: boolean // auto-arrange leaves it where it is
+  charge?: { now: number; max: number } // kJ in its battery when the save was made
 }
 /** psu: the shop has the Commercial Grade Power Supply Unit service, so each PowerBloc side gives 4 kJ, not 2. */
 export type Bay = { name: string; w: number; h: number; items: BayItem[]; psu?: boolean }
@@ -237,6 +238,8 @@ const int = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Num
 
 const stats = (v: unknown) => !!v && typeof v === 'object' && ['p', 'e', 'q'].every((k) => int((v as Record<string, unknown>)[k], -9999, 9999))
 
+const charge = (v: unknown) => !!v && typeof v === 'object' && int((v as Record<string, unknown>).max, 1, 99999) && int((v as Record<string, unknown>).now, 0, 99999)
+
 function cleanItem(v: unknown): BayItem | null {
   if (!v || typeof v !== 'object') return null
   const o = v as Record<string, unknown>
@@ -258,6 +261,7 @@ function cleanItem(v: unknown): BayItem | null {
     ...(int(o.need, 0, 999) ? { need: o.need as number } : {}),
     ...(stats(o.stats) ? { stats: o.stats as BayItem['stats'] } : {}),
     ...(o.locked === true ? { locked: true } : {}),
+    ...(charge(o.charge) ? { charge: o.charge as BayItem['charge'] } : {}),
   }
 }
 

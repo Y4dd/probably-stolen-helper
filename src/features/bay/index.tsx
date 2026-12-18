@@ -7,7 +7,7 @@ import {
 } from './model'
 import { better, EFFORT, noticeableKj, SEARCHES, type AnnealResult, type Suggestion } from './solver'
 import { MY_ITEMS, paletteGroups, shortLabel } from './palette'
-import { results } from './results'
+import { results, type FullCell } from './results'
 import { links } from './links'
 import { colorOfPart } from '../../lib/partColor'
 import { Icon } from '../../lib/Icon'
@@ -302,10 +302,16 @@ export default function BayEditor() {
   const lit = hover ?? pointed ?? (locked ? null : selected) // the part whose PowerBloc contacts light up
   const freeCells = bay.w * bay.h - shown.reduce((n, it) => n + shapeCells(it).length, 0)
   // what a selected part is doing: how many PowerBlocs feed it, or how many parts it feeds
+  // where a full loose cell should go (results.ts picks the machine)
+  const fullSays = (f: FullCell) => !f.into
+    ? 'Sell it, or keep it for a machine that runs low'
+    : `Swap into ${f.into.name}${dupNo(f.into)}${f.nights !== null ? `, out in ${f.nights} night${f.nights === 1 ? '' : 's'}` : ` (${f.into.charge!.now} of ${f.into.charge!.max} kJ)`}`
   const selSays = (it: BayItem) => {
     const n = shownLinks.filter((l) => l.bloc === it.uid || l.target === it.uid).length
     if (it.kind === 'bloc') return n ? `feeds ${n} part${n > 1 ? 's' : ''}, +${n * per} kJ` : 'feeds nothing here'
     if (it.kind === 'other') return 'never charged'
+    const full = res.full.find((f) => f.item === it)
+    if (full) return `full. ${fullSays(full)}`
     return n ? `+${n * per} kJ from ${n} PowerBloc${n > 1 ? 's' : ''}` : 'not charged'
   }
   const { pinned, groups } = paletteGroups(CATALOG, query)
@@ -704,6 +710,20 @@ export default function BayEditor() {
               ))
             ) : (
               <p className="fine bay-res-none">Nothing is charged yet. Put chargeable items next to a PowerBloc&apos;s sides.</p>
+            )}
+
+            {res.full.length > 0 && (
+              <div className="bay-res-sec">
+                <h3 className="label">Full cells</h3>
+                <ul className="rows bay-res-list bay-res-idle">
+                  {res.full.map((f) => (
+                    <li key={f.item.uid}><button type="button" className="row" onClick={() => pick(f.item.uid)} disabled={locked}>
+                      <span className="sticker tone-info">Full</span>{nameCell(f.item)}<span className="row-end fine">{fullSays(f)}</span>
+                    </button></li>
+                  ))}
+                </ul>
+                <p className="fine">Full when you saved, so charging {res.full.length > 1 ? 'them' : 'it'} adds nothing tonight.{res.full.some((f) => f.into) && ' After a swap, charge the cell that comes out.'}</p>
+              </div>
             )}
 
             {(res.uncharged.length > 0 || res.idleBlocs.length > 0) && (

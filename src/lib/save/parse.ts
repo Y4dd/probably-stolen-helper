@@ -168,6 +168,11 @@ function bayItem(it: SaveItem, byUuid: Map<string, SaveItem>): BayItem {
   // what the machine draws a night, modules included, as the game saved it
   const need = value(it, 'machinery_drawn_power')?.valueInt
   if (kind === 'target' && hasKey(it, 'MACHINE') && typeof need === 'number' && need > 0) item.need = need
+  // Charge in its battery (a loose cell's own, or the cell installed in a machine) as of the save
+  const cell = hasKey(it, 'ENERGY_CELL') ? it : (it.childItems ?? []).map((u) => byUuid.get(u)).find((c) => hasKey(c, 'ENERGY_CELL'))
+  const energy = (id: string) => (cell ? value(cell, id)?.valueInt : undefined)
+  const now = energy('power_source_item_energy'), max = energy('power_source_item_max_energy')
+  if (kind === 'target' && typeof now === 'number' && typeof max === 'number' && max > 0) item.charge = { now: Math.max(0, Math.round(now)), max: Math.round(max) }
   // Mask is row-major, width x height (inferred from L-shaped module masks; no masked item was seen in a bay).
   const data = it.itemShape?.data
   if (Array.isArray(data) && data.length === w * h && data.includes(0)) {
