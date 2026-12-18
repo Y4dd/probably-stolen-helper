@@ -9,10 +9,12 @@ const it_ = (uid: string, kind: BayItem['kind'], x: number, y: number, w: number
 test('the bay total splits into machines, parts and overflow, and adds back up', () => {
   // one bloc touching a machine that draws 1 (fed 1, 1 over) and a cell (2 to parts)
   const items = [it_('b', 'bloc', 0, 0, 2, 2), it_('m', 'target', 2, 0, 1, 2, 1), it_('c', 'target', 0, 2, 2, 1)]
-  const p = bayPower(items)
+  const p = bayPower({ items })
   expect(p).toEqual({ kj: 4, fed: 1, need: 1, short: 0, toParts: 2, over: 1 })
   expect(p.fed + p.toParts + p.over).toBe(p.kj)
   expect(powerSplit(p)).toBe('4 kJ a night: 1 to machines, 2 to cells and other parts, 1 past what machines draw')
+  // the Commercial Grade PSU doubles every PowerBloc side
+  expect(bayPower({ items, psu: true })).toEqual({ kj: 8, fed: 1, need: 1, short: 0, toParts: 4, over: 3 })
 })
 
 test('repeated Energy rows take the bay tile number they were filled from', () => {

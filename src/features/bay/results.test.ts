@@ -21,6 +21,20 @@ describe('results', () => {
     expect(r.idleBlocs.map((i) => i.uid)).toEqual(['idle'])
   })
   it('handles an empty bay', () => {
-    expect(results({ items: [] })).toEqual({ kj: 0, charged: [], uncharged: [], idleBlocs: [] })
+    expect(results({ items: [] })).toEqual({ kj: 0, charged: [], uncharged: [], idleBlocs: [], full: [] })
+  })
+  it('points a full loose cell at the machine that runs out soonest, else one under half charge', () => {
+    const at = (uid: string, x: number, now: number, need?: number): BayItem => ({ ...item(uid, 'target', x, 3), charge: { now, max: 100 }, ...(need ? { need } : {}) })
+    const items = [item('b', 'bloc', 0, 0, 2, 2), at('fed', 0, 50, 2), at('slow', 5, 90, 10), at('fast', 7, 30, 10), at('far', 13, 100, 1), at('cell', 9, 100), at('half', 11, 60)]
+    items[1].y = 2 // under the bloc: gets 2, draws 2, never drains
+    const r = results({ items })
+    expect(r.full.map((f) => [f.item.uid, f.into?.uid, f.nights])).toEqual([['cell', 'fast', 3]])
+    // nothing drains: the machine under half charge, with no countdown
+    const fedAt = (now: number) => ({ ...items[1], charge: { now, max: 100 } })
+    expect(results({ items: [items[0], fedAt(20), at('cell', 9, 100)] }).full.map((f) => [f.into?.uid, f.nights])).toEqual([['fed', null]])
+    // nothing drains and nothing is low: sell it or keep it
+    expect(results({ items: [items[0], fedAt(50), at('cell', 9, 100)] }).full[0].into).toBeNull()
+    // a machine that drains slowly (100 nights left) isn't running low
+    expect(results({ items: [items[0], at('far', 13, 100, 1), at('cell', 9, 100)] }).full[0].into).toBeNull()
   })
 })

@@ -124,7 +124,7 @@ export default function Tonight() {
 
   // the bay's own power story: a bay that leaves machines short is a warning even before Energy can count nights
   const own = bay && !isExample(bay) ? bay : null
-  const bp = own ? bayPower(own.items) : null
+  const bp = own ? bayPower(own) : null
   const short = bp?.short ?? 0
   const hungry = own && short > 0 ? shortOf(own, ms, names) : []
 

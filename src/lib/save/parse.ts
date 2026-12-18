@@ -26,8 +26,7 @@ export class SaveError extends Error {}
 const KNOWN_VERSION = /^VERSION 100-Rev\d+$/
 
 // Inner grid sizes are not in the save. Expanded = 11 x 14 per CLAUDE.md (checked against a real save's contents).
-// The standard bay's size is unverified, so it falls back to the extent of its contents.
-// shortcut: the standard bay's 6 x 8 is from guides, not a save; check it once a save with one turns up
+// The plain bay is 6 x 8 (wikily.gg storage bays); its identifier "machine_bay" is assumed, not seen in a save yet.
 const BAY_SIZES: Record<string, [number, number]> = { machine_bay_ext: [11, 14], machine_bay: [6, 8] }
 
 // Inventories that hold things the player owns; sold, trash, hidden and the tutorial dossier are left out.
@@ -169,6 +168,11 @@ function bayItem(it: SaveItem, byUuid: Map<string, SaveItem>): BayItem {
   // what the machine draws a night, modules included, as the game saved it
   const need = value(it, 'machinery_drawn_power')?.valueInt
   if (kind === 'target' && hasKey(it, 'MACHINE') && typeof need === 'number' && need > 0) item.need = need
+  // Charge in its battery (a loose cell's own, or the cell installed in a machine) as of the save
+  const cell = hasKey(it, 'ENERGY_CELL') ? it : (it.childItems ?? []).map((u) => byUuid.get(u)).find((c) => hasKey(c, 'ENERGY_CELL'))
+  const energy = (id: string) => (cell ? value(cell, id)?.valueInt : undefined)
+  const now = energy('power_source_item_energy'), max = energy('power_source_item_max_energy')
+  if (kind === 'target' && typeof now === 'number' && typeof max === 'number' && max > 0) item.charge = { now: Math.max(0, Math.round(now)), max: Math.round(max) }
   // Mask is row-major, width x height (inferred from L-shaped module masks; no masked item was seen in a bay).
   const data = it.itemShape?.data
   if (Array.isArray(data) && data.length === w * h && data.includes(0)) {
@@ -219,6 +223,9 @@ export function parseSave(text: string): ParsedSave {
     )
   }
 
+  // Commercial Grade PSU bought (store upgrade state 2, as for every other bought one): each PowerBloc side gives 4 kJ.
+  // Checked on one save: its bay's charge figures match 4 kJ per side.
+  const psu = (store.networkUpgrade as Record<string, { state?: unknown }> | undefined)?.COMMERCIAL_POWER?.state === 2
   const inventory = new Map<string, Item>()
   const bays: Bay[] = []
   const machines: SaveMachine[] = []
@@ -277,7 +284,7 @@ export function parseSave(text: string): ParsedSave {
         const extent = (axis: 'w' | 'h') =>
           Math.max(1, ...bayItems.map((b) => (axis === 'w' ? b.x : b.y) + footprint(b)[axis]))
         const [w, h] = BAY_SIZES[it.identifier] ?? [extent('w'), extent('h')]
-        bays.push({ name, w, h, items: bayItems })
+        bays.push({ name, w, h, items: bayItems, ...(psu && { psu }) })
       }
     }
   }

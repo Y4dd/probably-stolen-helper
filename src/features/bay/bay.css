@@ -1397,3 +1397,28 @@ p.bay-bar-say {
 }
 
 .bay-tag { font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* ---------- power and goal settings ---------- */
+.bay-settings {
+  display: grid;
+  justify-items: start;
+  gap: var(--s-2);
+  margin: var(--s-2) 0 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.bay-settings .label { margin: var(--s-2) 0 0; }
+
+/* a part auto-arrange keeps in place: a pin dot in its top-left corner */
+.bay-item.bay-pinned::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--text);
+  pointer-events: none;
+}

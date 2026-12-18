@@ -33,15 +33,15 @@ const mainInv = {
     item('m1', 'system_module_performance', 'Performance Module', { ...shape(3, 2, 2, 0, 1, [1, 1, 1, 0, 0, 1]), ...mod(20, 0, 'MODULE_EFFECT_RECEIVER', 'MODULE_EFFECT_SOMETHING_NEW') }),
     item('n1', 'node_medium', 'Node', { ...shape(1, 2, 4, 1), ...mod(0, 0, 'NODE_EFFECT_SUPPORT') }),
     item('spare', 'system_module_quality', 'Quality Module', { ...shape(2, 2), ...mod(0, 8) }),
-    item('inner', 'energy_credit', 'Energy Cell', { _keys: [feat('ENERGY_CELL')] }),
-    item('cell', 'energy_credit', 'Energy Cell', { ...shape(1, 2, 0, 2, 1), _keys: [feat('ENERGY_CELL')] }),
+    item('inner', 'energy_credit', 'Energy Cell', { _keys: [feat('ENERGY_CELL')], _values: [val('power_source_item_energy', 62), val('power_source_item_max_energy', 250)] }),
+    item('cell', 'energy_credit', 'Energy Cell', { ...shape(1, 2, 0, 2, 1), _keys: [feat('ENERGY_CELL')], _values: [val('power_source_item_energy', 100), val('power_source_item_max_energy', 100)] }),
     item('conv', 'current_converter', 'Current Converter', { ...shape(1, 2, 0, 3), _keys: [feat('power_source_item_energy')] }),
     item('mod', 'system_module_quality', 'Module', shape(3, 2, 6, 0, 0, [1, 1, 1, 0, 0, 1])),
     item('loose', 'bottled_water', 'Water {1:"x"}', { unitCount: 3 }),
   ],
 }
 
-function fixture(version = 'VERSION 100-Rev13') {
+function fixture(version = 'VERSION 100-Rev13', psuState?: number) {
   const json = JSON.stringify({
     playerStore: {
       __type: 'PlayerStore,Assembly-CSharp',
@@ -52,6 +52,7 @@ function fixture(version = 'VERSION 100-Rev13') {
         mainInvJSON: JSON.stringify(mainInv),
         soldInvJSON: JSON.stringify({ saveItems: [item('s', 'sold_save_bag', 'x', { childItems: ['t'] }), item('t', 'tv', 'Sold TV')] }),
         tracker: { __type: 'dict', value: { BAREKEY: { a: 1 } } },
+        ...(psuState !== undefined && { networkUpgrade: { COMMERCIAL_POWER: { id: 'COMMERCIAL_POWER', cost: 350, state: psuState } } }),
       },
     },
   })
@@ -71,6 +72,20 @@ describe('quoteBareKeys', () => {
 
 describe('parseSave', () => {
   const save = parseSave(fixture())
+
+  it("reads each target's battery charge: a loose cell's own, a machine's installed cell", () => {
+    const by = (uid: string) => save.bays[0].items.find((i) => i.uid === uid)
+    expect(by('cell')?.charge).toEqual({ now: 100, max: 100 })
+    expect(by('hydro')?.charge).toEqual({ now: 62, max: 250 })
+    expect(by('conv')?.charge).toBeUndefined()
+  })
+
+  it('marks bays with the Commercial Grade PSU only when it was bought (state 2)', () => {
+    expect(save.bays[0].psu).toBeUndefined()
+    expect(parseSave(fixture(undefined, 1)).bays[0].psu).toBeUndefined()
+    expect(parseSave(fixture(undefined, 2)).bays[0].psu).toBe(true)
+    expect(normalizeStore({ bays: parseSave(fixture(undefined, 2)).bays, active: 0 }).bays[0].psu).toBe(true)
+  })
 
   it('reads machine modules with their stats, traits and installed cells, and spare modules', () => {
     expect(save.machines).toHaveLength(1)

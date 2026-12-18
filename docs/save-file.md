@@ -105,6 +105,9 @@ The root of `mainInvJSON` is a single `save_bag` item. Every other item is reach
 - Machines are saved rotated too: in the checked bay, purifiers and hydroponics have `orientation` 3. `CLAUDE.md` assumes
   machines can't rotate, so the bay feature owner should check this in-game.
 - One save had more than one `machine_bay*` item, so the importer should list every bay and let the user pick.
+- Store upgrades live in `playerStore.value.networkUpgrade`, keyed by id, each with a `state` (2 = bought, 1 = offered, by
+  comparing ids with what the shop has). `COMMERCIAL_POWER` is the Commercial Grade PSU: with it bought, one save's cell charge
+  figures match 4 kJ per PowerBloc side. The importer reads it into the bay's `psu` flag.
 - How the `data` mask rotates for non-rectangular items is **unverified**: no L-shaped item was in a bay checked.
 
 ## Feasibility verdict

@@ -62,7 +62,7 @@ export default function BayPicture({ bay, draw, hint }: { bay: Bay | null; draw:
 
   const res = results(bay)
   const example = isExample(bay)
-  const need = bayPower(bay.items).need
+  const need = bayPower(bay).need
   const lit = res.charged.length > 0
   const bloc = bay.items.find((it) => it.kind === 'bloc')
   return (

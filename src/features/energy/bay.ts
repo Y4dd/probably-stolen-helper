@@ -12,7 +12,7 @@ export interface BayItemLike {
   rot: 0 | 1 | 2 | 3; kind: 'bloc' | 'target' | 'other'; cells?: Cell[]; need?: number
 }
 
-export const KJ_PER_BLOC = 2 // CLAUDE.md: 2 kJ per edge-adjacent PowerBloc (4 with Commercial Grade PSU, not modelled here)
+export const KJ_PER_BLOC = 2 // per edge-adjacent PowerBloc; 4 with the Commercial Grade PSU (the bay's psu flag, see readPerBloc)
 
 /** Grid cells an item occupies, using the bay editor's rotation rule so both tabs agree. */
 export const occupied = (it: BayItemLike): Cell[] => shapeCells(it).map(([x, y]): Cell => [x + it.x, y + it.y])
@@ -38,6 +38,16 @@ export function readBay(raw: string | null): BayItemLike[] | null {
     return items?.some((i) => i?.kind === 'target') ? items : null
   } catch {
     return null
+  }
+}
+
+/** kJ per PowerBloc for the active bay in a raw "bay:layout" value: doubled when the shop has the Commercial Grade PSU. */
+export function readPerBloc(raw: string | null): number {
+  try {
+    const store = raw ? JSON.parse(raw) : null
+    return store?.bays?.[store.active ?? 0]?.psu === true ? 2 * KJ_PER_BLOC : KJ_PER_BLOC
+  } catch {
+    return KJ_PER_BLOC
   }
 }
 

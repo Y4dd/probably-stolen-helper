@@ -1,6 +1,6 @@
 // The bay's power story in one place, so every page says the same numbers the same way (DESIGN.md "Power words").
 // Read-only: composes the Bay's own scoreBay and fedKj; no maths of its own beyond the split of what is left over.
-import { fedKj, scoreBay, KJ_PER_PAIR, type BayItem } from '../features/bay/model'
+import { fedKj, kjPerBloc, scoreBay, type Bay } from '../features/bay/model'
 
 export type BayPower = {
   /** kJ the bay puts out a night: every PowerBloc contact (the nav figure, the Bay title bar) */
@@ -17,11 +17,12 @@ export type BayPower = {
   over: number
 }
 
-export function bayPower(items: BayItem[]): BayPower {
-  const { kj, charged } = scoreBay({ items })
-  const { fed, need } = fedKj(items)
+export function bayPower(bay: Pick<Bay, 'items' | 'psu'>): BayPower {
+  const { kj, charged } = scoreBay(bay)
+  const { fed, need } = fedKj(bay)
+  const per = kjPerBloc(bay)
   let toParts = 0
-  for (const it of items) if (!it.need) toParts += (charged.get(it.uid) ?? 0) * KJ_PER_PAIR
+  for (const it of bay.items) if (!it.need) toParts += (charged.get(it.uid) ?? 0) * per
   return { kj, fed, need, short: Math.max(0, need - fed), toParts, over: kj - fed - toParts }
 }
 

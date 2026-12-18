@@ -13,7 +13,7 @@ export function navStatus(get: (key: string) => string | null): Record<string, N
 
   // the bay's own shortfall (bayPower, the same figure Tonight's verdict and the Bay show)
   const b = t.bay && !t.bay.example ? readBay(get) : null
-  const short = b ? bayPower(b.items).short : 0
+  const short = b ? bayPower(b).short : 0
 
   // Tonight's count is every warning its page shows: the headline's, plus the bay's shortfall when the headline left it out
   const alerts = h.stickers.filter((s) => s.tone === 'danger' || s.tone === 'warn').map((s) => ({ text: s.text, tone: s.tone }))
