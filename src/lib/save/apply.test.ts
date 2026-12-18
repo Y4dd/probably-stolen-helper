@@ -31,14 +31,10 @@ describe('nextInventory', () => {
 })
 
 describe('nextBayStore', () => {
-  it('replaces only the active bay', () => {
-    const prev = JSON.stringify({ bays: [bay('one'), bay('two')], active: 1 })
-    const next = nextBayStore(prev, bay('saved'))
-    expect(next.bays.map((b) => b.name)).toEqual(['one', 'saved'])
-    expect(next.active).toBe(1)
-  })
-  it('uses the imported bay alone when nothing is stored (not the example bay)', () => {
-    expect(nextBayStore(null, bay('saved')).bays.map((b) => b.name)).toEqual(['saved'])
+  it('takes every bay from the save, opening the first', () => {
+    const next = nextBayStore([bay('one'), bay('two')])
+    expect(next.bays.map((b) => b.name)).toEqual(['one', 'two'])
+    expect(next.active).toBe(0)
   })
 })
 

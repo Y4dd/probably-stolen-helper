@@ -2,6 +2,7 @@
 // BayItemLike is the subset of the bay model's BayItem this tab needs.
 import type { Machine } from './projection'
 import { shapeCells } from '../bay/model'
+import { readAllBays } from '../../lib/combineBays'
 import { ENTRIES } from '../reference/data'
 import { CELL_PRESETS, MACHINE_PRESETS } from './data'
 
@@ -10,7 +11,6 @@ export interface BayItemLike {
   uid: string; catalogId?: string; name: string; w: number; h: number; x: number; y: number
   rot: 0 | 1 | 2 | 3; kind: 'bloc' | 'target' | 'other'; cells?: Cell[]; need?: number
 }
-interface BayLike { name: string; w: number; h: number; items: BayItemLike[] }
 
 export const KJ_PER_BLOC = 2 // CLAUDE.md: 2 kJ per edge-adjacent PowerBloc (4 with Commercial Grade PSU, not modelled here)
 
@@ -30,12 +30,11 @@ export function bayTargets(items: BayItemLike[], perBloc = KJ_PER_BLOC): BayTarg
   })
 }
 
-/** Active bay's items from the raw localStorage value, or null when missing / not the expected shape. */
+/** Every bay's items (side by side) from the raw localStorage value, or null when missing / not the expected shape. */
 export function readBay(raw: string | null): BayItemLike[] | null {
   try {
-    const store = raw ? JSON.parse(raw) : null
-    const bay: BayLike | undefined = store?.bays?.[store.active ?? 0]
-    const items = Array.isArray(bay?.items) ? bay.items : null
+    const bay = readAllBays(() => raw)
+    const items = bay?.items ?? null
     return items?.some((i) => i?.kind === 'target') ? items : null
   } catch {
     return null

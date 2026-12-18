@@ -18,7 +18,6 @@ const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? o
 export function SaveLoader({ onChange }: { onChange: () => void }) {
   const [save, setSave] = useState<{ file: string; data: ParsedSave } | null>(null)
   const [error, setError] = useState('')
-  const [bayIndex, setBayIndex] = useState(0)
   const [machineIndex, setMachineIndex] = useState(0)
   const [done, setDone] = useState<{ text: string; snap: Snapshot | null } | null>(null)
   const [copied, setCopied] = useState(false)
@@ -48,7 +47,6 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
     setSave(null)
     setError('')
     setDone(null)
-    setBayIndex(0)
     setMachineIndex(0)
     try {
       setSave({ file: file.name, data: parseSave(await file.text()) })
@@ -85,14 +83,14 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
   }
 
   function loadBay() {
-    const bay = save?.data.bays[bayIndex]
-    if (!bay) return
-    const store = nextBayStore(get(STORE_KEY), bay)
+    const bays = save?.data.bays ?? []
+    if (!bays.length) return
+    const store = nextBayStore(bays)
     // the same bay fills Energy's Power monitor, so Tonight can answer without a trip to Energy; one Undo reverts both
     const machines = energyFromBay(get(ENERGY_KEY), store)
     apply(
       { [STORE_KEY]: store, ...(machines ? { [ENERGY_KEY]: machines } : {}) },
-      `Loaded ${bay.name} into Machine Bay, replacing the bay you had open${machines ? ', and added its powered machines to Energy' : ''}.`,
+      `Loaded ${bays.length > 1 ? `${bays.length} bays` : bays[0].name} into Machine Bay, replacing the bays you had${machines ? `, and added ${bays.length > 1 ? 'their' : 'its'} powered machines to Energy` : ''}.`,
     )
   }
 
@@ -138,8 +136,8 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
   const label = loaded ? 'Load a newer save' : 'Load my save'
   const data = save?.data
   const machines = (data?.machines ?? []).filter((m): m is typeof m & { machineId: string } => !!m.machineId)
-  const bay = data?.bays[bayIndex]
-  const bayLabel = (b: NonNullable<typeof bay>) => `${b.name} (${b.w} x ${b.h}, ${plural(b.items.length, 'item')})`
+  const bays = data?.bays ?? []
+  const bayLabel = (b: (typeof bays)[number]) => `${b.name} (${b.w} x ${b.h}, ${plural(b.items.length, 'item')})`
   const close = () => dialogRef.current?.close()
   return (
     <>
@@ -199,16 +197,10 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
                 <button type="button" onClick={() => addInventory('replace')}>Replace inventory</button>
               </p>
             )}
-            {bay && (
+            {bays.length > 0 && (
               <p className="save-loader-row">
-                {data.bays.length > 1 ? (
-                  <select aria-label="Bay to load" value={bayIndex} onChange={(e) => setBayIndex(Number(e.target.value))}>
-                    {data.bays.map((b, i) => <option key={i} value={i}>{bayLabel(b)}</option>)}
-                  </select>
-                ) : (
-                  <span>{bayLabel(bay)}</span>
-                )}
-                <button type="button" onClick={loadBay}>Load this bay</button>
+                <span>{bays.map(bayLabel).join(', ')}</span>
+                <button type="button" onClick={loadBay}>{bays.length > 1 ? 'Load every bay' : 'Load this bay'}</button>
               </p>
             )}
             {machines.length > 0 && (

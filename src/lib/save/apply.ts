@@ -32,9 +32,9 @@ export function nextInventory(prevRaw: string | null, items: Item[], mode: 'add'
 }
 
 /** New "bay:layout" value: the imported bay replaces the active bay; a missing or broken store becomes just this bay. */
-export function nextBayStore(prevRaw: string | null, bay: Bay) {
-  const store = normalizeStore(parse(prevRaw), () => ({ bays: [bay], active: 0 }))
-  return normalizeStore({ ...store, bays: store.bays.map((b, i) => (i === store.active ? bay : b)) })
+/** The save's bays replace every bay in the app, so the Machine Bay mirrors the shop. */
+export function nextBayStore(bays: Bay[]) {
+  return normalizeStore({ bays, active: 0 })
 }
 
 export const MODULES_KEY = 'modules:owned'
