@@ -41,14 +41,9 @@ export function readBay(raw: string | null): BayItemLike[] | null {
   }
 }
 
-/** kJ per PowerBloc for the active bay in a raw "bay:layout" value: doubled when the shop has the Commercial Grade PSU. */
+/** kJ per PowerBloc from a raw "bay:layout" value: doubled when the shop has the Commercial Grade PSU. */
 export function readPerBloc(raw: string | null): number {
-  try {
-    const store = raw ? JSON.parse(raw) : null
-    return store?.bays?.[store.active ?? 0]?.psu === true ? 2 * KJ_PER_BLOC : KJ_PER_BLOC
-  } catch {
-    return KJ_PER_BLOC
-  }
+  return readAllBays(() => raw)?.psu ? 2 * KJ_PER_BLOC : KJ_PER_BLOC
 }
 
 const NOT_CONSUMERS = new Set(['Power', 'Storage', 'Item', 'Vendor'])

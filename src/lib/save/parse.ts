@@ -26,7 +26,7 @@ export class SaveError extends Error {}
 const KNOWN_VERSION = /^VERSION 100-Rev\d+$/
 
 // Inner grid sizes are not in the save. Expanded = 11 x 14 per CLAUDE.md (checked against a real save's contents).
-// The plain bay is 6 x 8 (wikily.gg storage bays); its identifier "machine_bay" is assumed, not seen in a save yet.
+// shortcut: the standard bay's 6 x 8 is from guides, not a save; check it once a save with one turns up
 const BAY_SIZES: Record<string, [number, number]> = { machine_bay_ext: [11, 14], machine_bay: [6, 8] }
 
 // Inventories that hold things the player owns; sold, trash, hidden and the tutorial dossier are left out.

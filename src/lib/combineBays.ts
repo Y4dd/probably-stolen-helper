@@ -10,8 +10,8 @@ export function combineBays(bays: Bay[]): Bay | null {
     x0 += b.w + 1
     return b.items.map((it) => ({ ...it, uid: `${at}:${it.uid}`, x: it.x + at }))
   })
-  // the PSU is a shop service, so one bay having it means all do
-  return { name: bays.map((b) => b.name).join(' + '), w: x0 - 1, h: Math.max(...bays.map((b) => b.h)), items, ...(bays.some((b) => b.psu) ? { psu: true } : {}) }
+  // the Commercial Grade PSU is a shop service, so any bay that has it speaks for all
+  return { name: bays.map((b) => b.name).join(' + '), w: x0 - 1, h: Math.max(...bays.map((b) => b.h)), items, ...(bays.some((b) => b.psu) && { psu: true }) }
 }
 
 /** Every stored bay as one, or null when none is stored or it can't be read. */

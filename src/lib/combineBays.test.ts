@@ -20,5 +20,6 @@ describe('combineBays', () => {
     expect(all).toMatchObject({ name: 'A + B', w: 6, h: 4 })
     expect(all.items.map((i) => i.x)).toEqual([0, 3])
     expect(bayPower(all)).toMatchObject({ need: 6, fed: 0 })
+    expect(combineBays([a, { ...b, psu: true }])!.psu).toBe(true)
   })
 })
