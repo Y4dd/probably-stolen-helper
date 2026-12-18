@@ -10,8 +10,8 @@ import { TRAITS, TYPE_COLOR, type Machine, type Stats } from './data'
 import { reached } from './calc'
 import { bayMask, evaluate, type Goal, type Piece, type Placed } from './layout'
 import { BayGrid, BayKey, BayThumb, Mini } from './parts'
-import { KEYS, nameOf, signed, STAT, typeColor } from './helpers'
-import { defaultGoal, machineInfo, modeOf, ordered, planShop, type Amount, type Mode, type ShopPrefs, type ShopResult } from './shopPlan'
+import { KEYS, nameOf, signed, STAT, statTag, typeColor } from './helpers'
+import { defaultGoal, machineInfo, modeOf, ordered, planShop, statsNow, type Amount, type Mode, type ShopPrefs, type ShopResult } from './shopPlan'
 
 const MODES: { id: Mode; label: string; help: string }[] = [
   { id: 'plan', label: 'Plan', help: 'Gives and takes modules' },
@@ -26,7 +26,6 @@ const ordinal = (n: number) => {
 /** A machine's setting in plain words, for its row: what happens to its modules when the shop is planned. */
 const settingWords = (mode: Mode, a: Amount) =>
   mode === 'keep' ? 'keeps its own' : mode === 'empty' ? 'gives its modules away' : a === 'share' ? 'gets spares' : a === 'max' ? 'gets spares first' : `gets spares first, up to ${a}%`
-const short = (s: Stats) => KEYS.filter((k) => s[k]).map((k) => `${signed(s[k])} ${k.toUpperCase()}`).join(' ')
 const traitNames = (ids: string[]) => ids.map((t) => TRAITS.find((x) => x.id === t)?.name ?? t).join(', ')
 
 /** The modules where the save has them now. Null when any lacks a saved spot: then nothing is estimated.
@@ -266,6 +265,7 @@ export default function ShopView({ switcher, onOne }: { switcher: ReactNode; onO
                 const editId = `shop-edit-${m.key.replace(/[^\w-]/g, '-')}`
                 const now = placedNow(m)
                 const nowStats = now ? evaluate(now).total : null
+                const tag = statTag(statsNow(m))
                 const mask = pl?.mask ?? bayMask(m.stage, info?.bay === 'evaporator')
                 const shown = pl && pl.mode !== 'keep' ? pl.layout.placed : now
                 const after = pl?.mode === 'plan' ? pl.layout.total : null
@@ -323,7 +323,7 @@ export default function ShopView({ switcher, onOne }: { switcher: ReactNode; onO
                       <button type="button" className={`row shop-toggle ${tone}`} aria-expanded={isOpen} aria-controls={isOpen ? editId : undefined} onClick={() => toggle(m.key)}>
                         <span className="shop-rank">{i + 1}</span>
                         {shown ? <BayThumb mask={mask} placed={shown} /> : <span className="mod-thumb is-unknown" aria-hidden="true" />}
-                        <b className="shop-name">{m.name}</b>
+                        <b className="shop-name">{m.name}{tag && <span className="shop-tag"> {tag}</span>}</b>
                         {/* keyed on the words, so a changed setting replays the flash */}
                         <span key={setting} className={`fine shop-sum ${changed === m.key ? 'flash' : ''}`} onAnimationEnd={() => setChanged(null)}>
                           {moves} · {showFig && mode === 'plan' && <span className="shop-sum-goal">{STAT[goal]}, </span>}{setting}
@@ -517,8 +517,8 @@ export default function ShopView({ switcher, onOne }: { switcher: ReactNode; onO
                       <span className="shop-spare-shape"><Mini cells={p.cells} color={typeColor(p.kind, p.stats)} /></span>
                       <span className="row-main">
                         <b>{nameOf(p).replace(/ Module$/, '')}</b>
-                        {(p.stats && short(p.stats)) || p.traits.length ? (
-                          <span className="fine">{[p.stats && short(p.stats), traitNames(p.traits)].filter(Boolean).join(' · ')}</span>
+                        {(p.stats && statTag(p.stats)) || p.traits.length ? (
+                          <span className="fine">{[p.stats && statTag(p.stats), traitNames(p.traits)].filter(Boolean).join(' · ')}</span>
                         ) : null}
                       </span>
                       {n > 1 && <span className="row-end">× {n}</span>}

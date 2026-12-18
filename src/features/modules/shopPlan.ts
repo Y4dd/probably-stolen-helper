@@ -40,7 +40,8 @@ export function ordered(shop: Shop, prefs: ShopPrefs): ShopMachine[] {
   return [...shop.machines].sort((a, b) => rank(a) - rank(b))
 }
 
-const current = (m: ShopMachine) =>
+/** The machine's stats with its modules where they sit now. */
+export const statsNow = (m: ShopMachine) =>
   evaluate(m.pieces.flatMap((p) => (p.at?.[0] ? [{ piece: { ...p, kind: nodeKind(p) }, copy: 0, cells: p.at[0] }] : []))).total
 
 /** Machines higher in the order pick first from everything that is free. */
@@ -58,7 +59,7 @@ export function planShop(shop: Shop, prefs: ShopPrefs, tries = 40): ShopResult {
     const mode = modeOf(m, prefs)
     const goal = prefs.goal[m.key] ?? defaultGoal(info)
     const mask = bayMask(m.stage, info?.bay === 'evaporator')
-    const before = current(m)
+    const before = statsNow(m)
     if (mode === 'keep') {
       const placed = m.pieces.flatMap((p) => (p.at?.[0] ? [{ piece: { ...p, kind: nodeKind(p) }, copy: 0, cells: p.at[0] }] : []))
       return { machine: m, info, mode, goal, mask, layout: { placed, left: [], total: before }, before, moveIn: [], takeOut: [] }

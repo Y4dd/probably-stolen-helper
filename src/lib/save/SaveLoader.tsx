@@ -5,6 +5,8 @@ import { INVENTORY_KEY, MODULES_KEY, SAVE_FOLDER, SHOP_KEY, SPARES_KEY, toShop, 
 import { OPEN_EVENT } from './open'
 import { ENERGY_KEY, energyFromBay } from './energyFill'
 import { ago } from '../../features/tonight/summary'
+import { statTag } from '../../features/modules/helpers'
+import { statsNow } from '../../features/modules/shopPlan'
 import { Icon } from '../Icon'
 import './save.css'
 
@@ -212,7 +214,7 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
             {machines.length > 0 && (
               <p className="save-loader-row">
                 <select aria-label="Machine whose modules to load" value={machineIndex} onChange={(e) => setMachineIndex(Number(e.target.value))}>
-                  {machines.map((m, i) => <option key={i} value={i}>{m.name} ({plural(m.modules.length, 'module')})</option>)}
+                  {toShop(machines, []).machines.map((m, i) => <option key={i} value={i}>{[m.name, statTag(statsNow(m))].filter(Boolean).join(' ')} ({plural(m.pieces.length, 'module')})</option>)}
                 </select>
                 <button type="button" onClick={loadModules}>Load its modules</button>
                 <button type="button" onClick={loadShop}>Load every machine's modules</button>

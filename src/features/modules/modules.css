@@ -750,6 +750,7 @@
 }
 
 .shop-name { grid-area: name; font-weight: 600; line-height: 1.3; }
+.shop-tag { font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
 .shop-sum { grid-area: sub; justify-self: start; max-width: 100%; border-radius: var(--radius-sm); line-height: 1.35; }
 
 /* the next step, under every machine: the next threshold, the top one reached, or why there is no figure */

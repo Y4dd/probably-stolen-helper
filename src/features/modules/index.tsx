@@ -8,7 +8,7 @@ import { ACHIEVEMENT, BAY, FOOTPRINTS, MACHINES, MODULES, NODES, SHAPES, SOURCES
 import { bestFor, effective, moduleById, powerUse, reached } from './calc'
 import { baseStats, bayMask, bestLayout, type Goal } from './layout'
 import { BayGrid, BayKey, Mini } from './parts'
-import { KEYS, KIND_NAME, nameOf, signed, STAT, strengthFor, toPiece, typeColor, isNode, type Owned } from './helpers'
+import { KEYS, KIND_NAME, nameOf, signed, STAT, statTag, strengthFor, toPiece, typeColor, isNode, type Owned } from './helpers'
 import ShopView from './shop'
 import './modules.css'
 
@@ -17,7 +17,6 @@ const POOL = MODULES.filter((m) => m.value <= 125 && m.id !== 'corrupted' && !m.
 const round = (n: number) => Math.round(n * 10) / 10
 const tone = (n: number) => (n > 0 ? 'tone-ok' : n < 0 ? 'tone-danger' : '')
 const cut = (n: number, need: number) => `${Math.max(0, Math.min(100, (n / need) * 100))}%`
-const short = (s: Stats) => KEYS.filter((k) => s[k]).map((k) => `${signed(s[k])}${k.toUpperCase()}`).join(' ')
 
 function Sources({ keys }: { keys: SourceKey[] }) {
   return (
@@ -319,7 +318,7 @@ export default function Modules() {
                         <li key={i}>
                           <button type="button" className="mod-tile" style={{ '--c': typeColor(sp.kind, sp.stats) } as CSSProperties} onClick={() => takeSpare(sp)} aria-label={`Put a spare ${nameOf(sp)} in this machine`}>
                             <span className="mod-tile-name">{nameOf(sp).replace(/ Module$/, '')}</span>
-                            <span className="mod-tile-stats">{sp.stats ? short(sp.stats) : ''}</span>
+                            <span className="mod-tile-stats">{sp.stats ? statTag(sp.stats) : ''}</span>
                             {sp.count > 1 && <b className="mod-tile-have">{sp.count}</b>}
                           </button>
                         </li>
@@ -336,7 +335,7 @@ export default function Modules() {
                       <li key={kind}>
                         <button type="button" className="mod-tile" style={{ '--c': typeColor(kind) } as CSSProperties} onClick={() => add(kind)} aria-label={`Add ${KIND_NAME(kind)}`}>
                           <span className="mod-tile-name">{KIND_NAME(kind).replace('Neural Core', 'Neural')}</span>
-                          <span className="mod-tile-stats">{mod ? short(mod.stats) || '0' : `${NODES.find((n) => n.id === kind)!.cells.length} cell${kind === 'node-medium' ? 's' : ''}`}</span>
+                          <span className="mod-tile-stats">{mod ? statTag(mod.stats) || '0' : `${NODES.find((n) => n.id === kind)!.cells.length} cell${kind === 'node-medium' ? 's' : ''}`}</span>
                           {/* keyed on the count so the badge pops each time one is added */}
                           {have > 0 && <b key={have} className="mod-tile-have">{have}</b>}
                         </button>
