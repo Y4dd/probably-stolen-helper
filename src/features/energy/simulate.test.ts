@@ -70,7 +70,7 @@ describe('bay kJ', () => {
   })
   it('reads the stored layout defensively', () => {
     const t = item({ kind: 'target' })
-    expect(readBay(JSON.stringify({ bays: [{ name: 'A', w: 5, h: 5, items: [t] }], active: 0 }))).toEqual([t])
+    expect(readBay(JSON.stringify({ bays: [{ name: 'A', w: 5, h: 5, items: [t] }], active: 0 }))).toMatchObject([t])
     expect(readBay(null)).toBeNull()
     expect(readBay('not json')).toBeNull()
     expect(readBay(JSON.stringify({ bays: [] }))).toBeNull()

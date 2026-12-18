@@ -7,6 +7,7 @@ import { EXPLODE_THRESHOLD, reactorLoss, STORE_POWER_THRESHOLD, type Machine } f
 import { REACTOR } from '../energy/data'
 import { generatorText, status, statusText, verdict, worstFirst, type Severity, type Status } from '../energy/simulate'
 import { readSaveRecord, SAVE_KEY, type SaveRecord } from '../../lib/save/apply'
+import { combineBays } from '../../lib/combineBays'
 
 type Get = (key: string) => string | null
 
@@ -61,7 +62,7 @@ function bay(get: Get): Tonight['bay'] {
   const raw = read(get, STORE_KEY)
   if (raw === undefined) return null
   const store = normalizeStore(raw, () => ({ bays: [], active: 0 }))
-  const b = store.bays[store.active]
+  const b = combineBays(store.bays)
   if (!b) return null
   const f = fedKj(b)
   return { name: b.name, kj: scoreBay(b).kj, example: isExample(b), short: f.need - f.fed }

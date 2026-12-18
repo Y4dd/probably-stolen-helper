@@ -1,24 +1,16 @@
 // The player's Machine Bay as a small, read-only picture beside the night's verdict. Every figure comes from the
 // Bay's own functions (bayPower, results); nothing is worked out here.
 import type { CSSProperties } from 'react'
-import { dims, isExample, normalizeStore, PRESETS, shapeCells, STORE_KEY, type Bay } from '../bay/model'
+import { dims, isExample, PRESETS, shapeCells, type Bay } from '../bay/model'
 import { colorOfPart } from '../../lib/partColor'
 import { partNo } from '../../lib/partNo'
 import { results } from '../bay/results'
 import { Icon } from '../../lib/Icon'
 import { bayPower } from '../../lib/bayPower'
+import { readAllBays } from '../../lib/combineBays'
 
-/** The active bay from storage; null when none is stored or it can't be read (same rule as summary.ts). */
-export function readBay(get: (key: string) => string | null): Bay | null {
-  try {
-    const raw = get(STORE_KEY)
-    if (raw === null) return null
-    const store = normalizeStore(JSON.parse(raw), () => ({ bays: [], active: 0 }))
-    return store.bays[store.active] ?? null
-  } catch {
-    return null
-  }
-}
+/** Every stored bay, side by side; null when none is stored or it can't be read (same rule as summary.ts). */
+export const readBay = readAllBays
 
 const vars = (v: Record<string, string | number>) => v as CSSProperties
 
