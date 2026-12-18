@@ -72,6 +72,14 @@ describe('headline', () => {
     expect(h.title).toBe('Nothing planned yet. Load your save to start.')
     expect(h.stickers.map((s) => s.text)).toEqual(['Power not checked', 'Example bay'])
   })
+  it('warns when the bay leaves machines short and Energy has no machines', () => {
+    const one = (uid: string, kind: string, x: number, need?: number) => ({ uid, catalogId: uid, name: uid, w: 1, h: 1, x, y: 0, rot: 0, kind, ...(need ? { need } : {}) })
+    const bay = { bays: [{ name: 'Mine', w: 3, h: 1, items: [one('bloc', 'bloc', 0), one('m', 'target', 1, 10)] }], active: 0 }
+    const h = headline(summarize(from({ 'bay:layout': bay })))
+    expect(h).toMatchObject({ tone: 'warn', next: { href: '#bay' } })
+    expect(h.title).toContain('8 kJ')
+    expect(h.stickers.map((x) => x.text)).toContain('8 kJ short')
+  })
   it('points to the shopping list when only buying is left', () => {
     const h = headline(summarize(from({ 'chemicals:list': [{ recipeId: SEED_RECIPES[0].id, count: 1 }] })))
     expect(h).toMatchObject({ tone: 'warn', next: { href: '#chemicals' } })

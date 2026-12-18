@@ -11,7 +11,8 @@ describe('bay', () => {
   })
   it('lists distinct rotations', () => {
     expect(orientations([[0, 0], [1, 0]])).toHaveLength(2)
-    expect(orientations([[0, 0], [0, 1], [0, 2], [1, 2]])).toHaveLength(4) // L: turns, no mirror
+    expect(orientations([[0, 0], [0, 1], [0, 2], [1, 2]])).toHaveLength(8) // L: four turns of it and four of its mirror
+    expect(orientations([[0, 0], [1, 0], [2, 0], [1, 1]])).toHaveLength(4) // T is its own mirror
     expect(orientations([[0, 0], [1, 0], [0, 1], [1, 1]])).toHaveLength(1)
   })
 })

@@ -1,6 +1,6 @@
 // Tonight: one read-only picture of the player's night, derived from the other tabs' localStorage keys.
 // Missing or corrupt keys give an empty state (null / []) so the view can teach the next step. Never writes.
-import { isExample, normalizeStore, scoreBay, STORE_KEY } from '../bay/model'
+import { fedKj, isExample, normalizeStore, scoreBay, STORE_KEY } from '../bay/model'
 import { inventoryAmounts, isEntry, migrateList, shoppingList, type ShopRow } from '../chemicals/calc'
 import { SEED_RECIPES, type Recipe } from '../chemicals/recipes'
 import { EXPLODE_THRESHOLD, reactorLoss, STORE_POWER_THRESHOLD, type Machine } from '../energy/projection'
@@ -14,7 +14,8 @@ export type Tonight = {
   save: SaveRecord | null
   /** null = nothing planned in Chemicals; [] = planned and you have everything. */
   buy: ShopRow[] | null
-  bay: { name: string; kj: number; example: boolean } | null
+  /** short: kJ a night the bay's machines draw beyond what its PowerBlocs give them. */
+  bay: { name: string; kj: number; example: boolean; short: number } | null
   /** Worst battery first; null = no machines in Energy. */
   /** nights = nights until it runs dry, only for 'soon' and 'ok'. */
   battery: { name: string; text: string; kind: Status["kind"]; urgent: boolean; draw: number | null; nights: number | null } | null
@@ -61,7 +62,9 @@ function bay(get: Get): Tonight['bay'] {
   if (raw === undefined) return null
   const store = normalizeStore(raw, () => ({ bays: [], active: 0 }))
   const b = store.bays[store.active]
-  return b ? { name: b.name, kj: scoreBay(b).kj, example: isExample(b) } : null
+  if (!b) return null
+  const f = fedKj(b.items)
+  return { name: b.name, kj: scoreBay(b).kj, example: isExample(b), short: f.need - f.fed }
 }
 
 function machines(get: Get): Machine[] {
@@ -162,7 +165,9 @@ export function headline(t: Tonight): { title: string; tone: Tone; next: Step | 
   if (noDraw) stickers.push({ text: 'Draw not set', tone: 'info', filled: false })
   if (t.buy && !t.buy.length) stickers.push({ text: 'Stocked', tone: 'ok', filled: false })
   if (p?.severity === 'ok' && !noDraw) stickers.push({ text: 'Power OK', tone: 'ok', filled: false })
-  if (!p && (t.save || t.bay)) stickers.push({ text: 'Power not checked', tone: 'info', filled: false })
+  const short = !p && t.bay && !t.bay.example ? t.bay.short : 0 // Energy's own check wins when it has machines
+  if (short > 0) stickers.push({ text: `${short} kJ short`, tone: 'warn', filled: false })
+  if (!p && !short && (t.save || t.bay)) stickers.push({ text: 'Power not checked', tone: 'info', filled: false })
   if (t.bay?.example) stickers.push({ text: 'Example bay', tone: 'info', filled: false })
 
   const n = t.buy?.length ?? 0
@@ -173,6 +178,7 @@ export function headline(t: Tonight): { title: string; tone: Tone; next: Step | 
     : p && (p.severity === 'tonight' || p.severity === 'soon') ? [p.text, p.severity === 'tonight' ? 'danger' : 'warn', energy('See your batteries')]
     : n ? [`Buy ${n} ${n === 1 ? 'thing' : 'things'} before you cook`, 'warn', { label: 'Open the shopping list', href: '#chemicals' }]
     : p ? [p.text, noDraw ? 'info' : 'ok', noDraw ? energy('Set the missing draw') : null]
+    : short > 0 ? [`Your bay's machines draw ${short} kJ a night more than their PowerBlocs give`, 'warn', { label: 'See your Machine Bay', href: '#bay' }]
     : empty ? ['Nothing planned yet. Load your save to start.', 'info', null]
     : ['No warnings yet. Add your machines in Energy to check power.', 'info', energy('Add your machines')]
   return { title, tone, next, stickers }

@@ -42,14 +42,16 @@ const norm = (cells: Cell[]): Cell[] => {
 }
 const key = (cells: Cell[]) => cells.map((c) => c.join(',')).join(';')
 
-/** Every distinct rotation of a footprint. Modules turn but never flip (no save has a flipped one). */
+/** Every distinct turn of a footprint and of its mirror image: modules can be flipped as well as turned. */
 export function orientations(cells: Cell[]): Cell[][] {
   const out = new Map<string, Cell[]>()
-  let cur = cells
-  for (let r = 0; r < 4; r++) {
-    cur = cur.map(([x, y]) => [y, -x] as Cell)
-    const n = norm(cur)
-    out.set(key(n), n)
+  for (const start of [cells, cells.map(([x, y]) => [-x, y] as Cell)]) {
+    let cur = start
+    for (let r = 0; r < 4; r++) {
+      cur = cur.map(([x, y]) => [y, -x] as Cell)
+      const n = norm(cur)
+      out.set(key(n), n)
+    }
   }
   return [...out.values()]
 }

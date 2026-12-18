@@ -225,7 +225,10 @@ export function parseSave(text: string): ParsedSave {
             const c = byUuid.get(u)
             const m = c && saveModule(c)
             if (!m) return []
-            const sh = { w: Math.max(1, num(c.itemShape, 'width')), h: Math.max(1, num(c.itemShape, 'height')), cells: m.cells, rot: ((4 - num(c.itemModifiedShape, 'orientation')) & 3) as BayItem['rot'] } // the save turns modules anticlockwise (checked: no overlaps in any bay)
+            const w = Math.max(1, num(c.itemShape, 'width'))
+            // shortcut: a flipped module is mirrored left to right before it turns; no save with a flipped module has been checked yet
+            const cells = c.itemModifiedShape?.['<flipped>k__BackingField'] === true ? m.cells.map(([a, b]) => [w - 1 - a, b] as [number, number]) : m.cells
+            const sh = { w, h: Math.max(1, num(c.itemShape, 'height')), cells, rot: ((4 - num(c.itemModifiedShape, 'orientation')) & 3) as BayItem['rot'] } // the save turns modules anticlockwise (checked: no overlaps in any bay)
             const x = num(c.itemModifiedShape, 'minX'), y = num(c.itemModifiedShape, 'minY')
             return [{ ...m, placed: shapeCells(sh).map(([a, b]) => [a + x, b + y] as [number, number]) }]
           })

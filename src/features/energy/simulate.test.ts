@@ -161,3 +161,11 @@ describe('verdict', () => {
       .toBe('Evaporator runs dry tonight; 2 machines have no draw set')
   })
 })
+
+describe('applyBay uses the Machine Bay draw', () => {
+  it("takes the bay's own draw over the preset, so both tabs agree", () => {
+    expect(bayDraw({ name: 'Water Purifier', need: 10 })).toBe(10)
+    const out = applyBay([{ id: '1', name: 'Water Purifier', capacity: 40, charge: 20, draw: 4, received: 0 }], [{ name: 'Water Purifier', kj: 4, need: 10 }], 40)
+    expect(out[0]).toMatchObject({ draw: 10, received: 4 })
+  })
+})
