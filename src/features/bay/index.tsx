@@ -14,10 +14,13 @@ import { Icon } from '../../lib/Icon'
 import { openSaveLoader } from '../../lib/save/open'
 import { bayPower, powerSplit } from '../../lib/bayPower'
 import { statTag } from '../modules/helpers'
+import { joinBays } from './acrossBays'
+import { combineBays } from '../../lib/combineBays'
 import './bay.css'
 
 type Drag = { item: BayItem; fromGrid: boolean; ox: number; oy: number; sx: number; sy: number; px: number; py: number; moved: boolean; at?: { inside: boolean; x: number; y: number } }
-type Proposal = { items: BayItem[]; kj: number; from: number; value: number; fromValue: number; moved?: number; text?: string }
+// all: every bay, when the search ran across all of them (items is then the open bay's part of it)
+type Proposal = { items: BayItem[]; kj: number; from: number; value: number; fromValue: number; moved?: number; text?: string; all?: Bay[]; across?: { name: string; to: string }[] }
 
 // Parts read from a save keep the save's own ids ("powerblock"), so the parts list counts them by catalog name.
 const catalogIdOf = (it: Pick<BayItem, 'catalogId' | 'name'>) => CATALOG.find((c) => c.name === it.name)?.catalogId ?? it.catalogId
@@ -228,7 +231,9 @@ export default function BayEditor() {
   )
 
   // ---- auto-arrange ----
-  const canArrange = bay.items.some((i) => i.kind === 'bloc') && bay.items.some((i) => i.kind === 'target')
+  // with several bays the search runs across all of them, so a bay with no PowerBloc can still get one
+  const pool = store.bays.flatMap((b) => b.items)
+  const canArrange = pool.some((i) => i.kind === 'bloc') && pool.some((i) => i.kind === 'target')
   const best = useRef<Proposal | null>(null)
   const stop = () => {
     workers.current.forEach((w) => w.terminate())
@@ -254,7 +259,10 @@ export default function BayEditor() {
     const total = iterations * SEARCHES
     const its = new Array<number>(SEARCHES).fill(0)
     let left = SEARCHES, top: AnnealResult | null = null
-    setProgress({ it: 0, total, kj })
+    const joined = store.bays.length > 1 ? joinBays(store.bays) : null
+    const src = joined?.bay ?? bay
+    const start = joined ? scoreBay(src, goal) : { kj, value }
+    setProgress({ it: 0, total, kj: start.kj })
     setHint('')
     best.current = null
     for (let k = 0; k < SEARCHES; k++) {
@@ -264,13 +272,14 @@ export default function BayEditor() {
         its[k] = m.it
         if (m.type !== 'tick') {
           top = top ? better(top, m) : m
-          best.current = { items: top.items, kj: top.kj, from: kj, value: top.value, fromValue: value, moved: top.moved }
+          const all = joined?.split(top.items)
+          best.current = { items: all ? all[store.active].items : top.items, kj: top.kj, from: start.kj, value: top.value, fromValue: start.value, moved: top.moved, ...(all && joined ? { all, across: joined.changed(top.items) } : {}) }
         }
-        if (m.type === 'done' && --left === 0) return finish(`Your layout is already the best one found (${kj} kJ a night). Run it again to try another search.`)
-        setProgress({ it: its.reduce((a, b) => a + b, 0), total, kj: top?.kj ?? kj })
+        if (m.type === 'done' && --left === 0) return finish(`Your layout is already the best one found (${start.kj} kJ a night${joined ? ' across your bays' : ''}). Run it again to try another search.`)
+        setProgress({ it: its.reduce((a, b) => a + b, 0), total, kj: top?.kj ?? start.kj })
       }
       w.onerror = () => { stop(); setHint('Auto-arrange failed to run in this browser.') }
-      w.postMessage({ bay, seed: Math.floor(Math.random() * 2 ** 31), iterations, goal })
+      w.postMessage({ bay: src, seed: Math.floor(Math.random() * 2 ** 31), iterations, goal })
     }
   }
   // what-ifs: add a bloc or a cell, or take out an item that takes no charge
@@ -289,13 +298,20 @@ export default function BayEditor() {
     setProposal({ items: s.items, kj: s.kj, from: kj, value: 0, fromValue: 0, text: `${s.text}: ${s.kj} kJ a night, ${gains} than the best arrangement of what you have now.` })
   }
   const proposalSay = !proposal ? '' : proposal.text ?? (() => {
-    const d = proposal.kj - proposal.from, g = bayPower({ ...bay, items: proposal.items }).fed - bayPower(bay).fed
+    const now = proposal.all ? combineBays(store.bays)! : bay
+    const d = proposal.kj - proposal.from, g = bayPower({ ...now, items: (proposal.all ? combineBays(proposal.all)! : proposal).items }).fed - bayPower(now).fed
     const mv = proposal.moved ? ` Moves ${proposal.moved} part${proposal.moved > 1 ? 's' : ''}.` : ''
-    return `A layout with ${proposal.kj} kJ a night${d > 0 ? `, ${d} more than yours` : d < 0 ? `, ${-d} less than yours` : ''}${g > 0 ? `, and machines get ${g} kJ more of the power they draw` : ''}.${mv}`
+    // parts that change bay have to be carried across in the game, so name them
+    const tally = new Map<string, number>()
+    for (const c of proposal.across ?? []) tally.set(`${c.name} to ${c.to}`, (tally.get(`${c.name} to ${c.to}`) ?? 0) + 1)
+    const across = tally.size ? ` Into another bay: ${[...tally].map(([t, n]) => (n > 1 ? `${n} x ${t}` : t)).join(', ')}.` : ''
+    return `A layout with ${proposal.kj} kJ a night${proposal.all ? ' across your bays' : ''}${d > 0 ? `, ${d} more than yours` : d < 0 ? `, ${-d} less than yours` : ''}${g > 0 ? `, and machines get ${g} kJ more of the power they draw` : ''}.${mv}${across}`
   })()
 
   const viewing = !!proposal && !peek
-  const shown = viewing ? proposal.items : bay.items
+  // a bay's number only when two share a name
+  const bayOptions = store.bays.map((b, i) => <option key={i} value={i}>{store.bays.filter((o) => o.name === b.name).length > 1 ? `${b.name} (${i + 1})` : b.name}</option>)
+  const shown = viewing ? (proposal.all?.[store.active]?.items ?? proposal.items) : bay.items
   const res = useMemo(() => results({ items: shown, psu: bay.psu }), [shown, bay.psu])
   const shownCharged = new Map(res.charged.map((r) => [r.item.uid, r.blocs]))
   const shownLinks = useMemo(() => links(shown), [shown])
@@ -379,7 +395,13 @@ export default function BayEditor() {
   const chargeable = res.charged.length + res.uncharged.length
   const applyProposal = () => {
     if (!proposal) return
-    save({ ...bay, items: proposal.items }, `Applied: ${proposal.kj} kJ a night.`)
+    if (proposal.all) {
+      setUndo(store)
+      setRaw({ ...store, bays: proposal.all }) // every bay in one write, so one Undo takes it all back
+      const msg = `Applied across your bays: ${proposal.kj} kJ a night.`
+      setHint(msg)
+      saidBySave.current = msg
+    } else save({ ...bay, items: proposal.items }, `Applied: ${proposal.kj} kJ a night.`)
     closeProposal()
   }
   // One lit button, three jobs in turn: Auto-arrange, Stop while it searches, Apply on a proposal.
@@ -494,10 +516,18 @@ export default function BayEditor() {
                 <progress value={progress.it} max={progress.total} aria-label="Search progress" /> <span>Searching for a better layout</span>
               </p>
             ) : proposal ? (
-              <div className="seg" role="group" aria-label="Show on the bay">
-                <button type="button" aria-pressed={!peek} onClick={() => setPeek(false)}>Proposed</button>
-                <button type="button" aria-pressed={peek} onClick={() => setPeek(true)}>Yours</button>
-              </div>
+              <>
+                <div className="seg" role="group" aria-label="Show on the bay">
+                  <button type="button" aria-pressed={!peek} onClick={() => setPeek(false)}>Proposed</button>
+                  <button type="button" aria-pressed={peek} onClick={() => setPeek(true)}>Yours</button>
+                </div>
+                {proposal.all && (
+                  <label>
+                    Show{' '}
+                    <select value={store.active} onChange={(e) => { setRaw({ ...store, active: Number(e.target.value) }); setSelected(null) }}>{bayOptions}</select>
+                  </label>
+                )}
+              </>
             ) : (
               <>
                 <label className="bay-size" title="Bay size">
@@ -521,7 +551,7 @@ export default function BayEditor() {
                   <label>
                     Show{' '}
                     <select value={store.active} onChange={(e) => { setRaw({ ...store, active: Number(e.target.value) }); setSelected(null) }}>
-                      {store.bays.map((b, i) => <option key={i} value={i}>{b.name} ({i + 1})</option>)}
+                      {bayOptions}
                     </select>
                   </label>
                 )}
