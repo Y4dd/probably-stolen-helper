@@ -35,6 +35,7 @@ export const MACHINE_PRESETS: MachinePreset[] = [
   { name: 'Fridge', draw: 2, source: TPOSE_POWER },
   { name: 'AgeWell', draw: 24, source: TPOSE_POWER },
   { name: 'Evaporator', draw: 6, source: WIKILY_MACHINES },
+  { name: 'Module Programmer', draw: 24, note: 'base draw read from a save (MACHINERY_DRAWN_POWER_BASE); added in the Junker Update', source: 'https://wikily.gg/probably-stolen/patches/the-junker-update-restocked-reloaded' },
 ]
 
 export interface CellPreset {

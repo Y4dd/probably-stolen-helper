@@ -180,7 +180,8 @@ function bayItem(it: SaveItem, byUuid: Map<string, SaveItem>): BayItem {
   if (mods.length) item.stats = statsNow(toShop([{ name: item.name, machineId: null, stage: 1, modules: mods }], []).machines[0])
   // what the machine draws a night, modules included, as the game saved it
   const need = value(it, 'machinery_drawn_power')?.valueInt
-  if (kind === 'target' && hasKey(it, 'MACHINE') && typeof need === 'number' && need > 0) item.need = need
+  // (the Module Programmer is a tool, not tagged MACHINE, yet draws 24 kJ from its cell like one)
+  if (kind === 'target' && typeof need === 'number' && need > 0) item.need = need
   // A machine on a Current Converter stays 'other' (no battery to charge, no need counted); its draw and the
   // converter's credits per kJ are kept for the "swap the converter for a cell" suggestion.
   const conv = (it.childItems ?? []).map((u) => byUuid.get(u)).find((c) => hasKey(c, 'CURRENT_CONVERTER_TAG'))
