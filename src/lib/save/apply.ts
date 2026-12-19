@@ -11,8 +11,8 @@ export const SAVE_FOLDER = '%USERPROFILE%\\AppData\\LocalLow\\Questing Goose Stu
 
 /** Last import, shown on Tonight. Value of "app:save". */
 export type SaveRecord = { fileName: string; at: number; items: number; bays: number; v?: number }
-/** Raise when the importer reads something new, so an older import asks to be loaded again. 2: Dec 19 2026 (categories, charge, machine numbers); 3: contraband, restricted and stolen marks; 4: contraband tier, markup and heat. */
-export const IMPORT_VERSION = 4
+/** Raise when the importer reads something new, so an older import asks to be loaded again. 2: Dec 19 2026 (categories, charge, machine numbers); 3: contraband, restricted and stolen marks; 4: contraband tier, markup and heat; 5: vending fixtures for converter costs. */
+export const IMPORT_VERSION = 5
 export const staleImport = (r: SaveRecord | null) => !!r && (r.v ?? 1) < IMPORT_VERSION
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
@@ -36,8 +36,8 @@ export function nextInventory(prevRaw: string | null, items: Item[], mode: 'add'
 
 /** New "bay:layout" value: the imported bay replaces the active bay; a missing or broken store becomes just this bay. */
 /** The save's bays replace every bay in the app, so the Machine Bay mirrors the shop. */
-export function nextBayStore(bays: Bay[], floor: BayItem[] = []) {
-  return normalizeStore({ bays, active: 0, floor })
+export function nextBayStore(bays: Bay[], floor: BayItem[] = [], fixed: BayItem[] = []) {
+  return normalizeStore({ bays, active: 0, floor, fixed })
 }
 
 export const MODULES_KEY = 'modules:owned'

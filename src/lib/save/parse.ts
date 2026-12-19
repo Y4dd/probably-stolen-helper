@@ -18,8 +18,11 @@ export type SaveModule = {
   universal: boolean // false for machine-only modules (solvent recovery, DNA filter...), which can't move
 }
 export type SaveMachine = { name: string; machineId: string | null; stage: 1 | 2 | 3; modules: SaveModule[] }
-/** floor: PowerBlocs, Energy Cells and machines lying loose on the shop floor (not in a bay, crate or storage). */
-export type ParsedSave = { version: string; inventory: Item[]; bays: Bay[]; machines: SaveMachine[]; spareModules: SaveModule[]; floor: BayItem[] }
+/**
+ * floor: PowerBlocs, Energy Cells and machines lying loose on the shop floor (not in a bay, crate or storage).
+ * fixed: the vending machine and fountain, which draw power (cell or Current Converter) but never move into a bay.
+ */
+export type ParsedSave = { version: string; inventory: Item[]; bays: Bay[]; machines: SaveMachine[]; spareModules: SaveModule[]; floor: BayItem[]; fixed: BayItem[] }
 
 export class SaveError extends Error {}
 
@@ -202,6 +205,7 @@ function bayItem(it: SaveItem, byUuid: Map<string, SaveItem>): BayItem {
 }
 
 // Modules a player owns: installed or stored in these, not for sale, sold or tutorial props.
+const FIXTURES = new Set(['vendingMachineInvJSON', 'vendingFountainInvJSON'])
 const MODULE_INVENTORIES = new Set(['mainInvJSON', 'backInvJSON', 'hirelingInvJSON'])
 const NOT_OWNED = new Set(['dossier', 'tutorial_book'])
 
@@ -253,6 +257,7 @@ export function parseSave(text: string): ParsedSave {
   const machines: SaveMachine[] = []
   const spareModules: SaveModule[] = []
   const floor: BayItem[] = []
+  const fixed: BayItem[] = []
   const lists = Object.entries(INVENTORIES).flatMap(([field, label]) => {
     const raw = store[field]
     if (typeof raw !== 'string') return []
@@ -304,6 +309,7 @@ export function parseSave(text: string): ParsedSave {
       // on the shop floor itself: its parent is the inventory root. Storage (bays, crates, the coordinator) stays out.
       if (field === 'mainInvJSON' && !parent.has(p.uuid) && !it._keys?.some((k) => /STORAGE|CONTAINER/.test(typeof k === 'string' ? k : (k as Feature)?.['<identifier>k__BackingField'] ?? '')))
         if (it.identifier === 'powerblock' || hasKey(it, 'ENERGY_CELL') || hasKey(it, 'MACHINE')) floor.push({ ...withNo(bayItem(it, byUuid)), x: 0, y: 0, rot: 0 })
+      if (FIXTURES.has(field) && !parent.has(p.uuid) && hasKey(it, 'MACHINE')) fixed.push({ ...bayItem(it, byUuid), x: 0, y: 0, rot: 0 })
       const location = parent.has(p.uuid) ? placeName.get(p.uuid)! : label
       const name = it.name || it.identifier
       // what the save marks on the item itself. Levels 1-4 are Low, Mid, High, Critical; the markups are the save's own
@@ -349,5 +355,5 @@ export function parseSave(text: string): ParsedSave {
     }
   }
   number(bays)
-  return { version, inventory: [...inventory.values()], bays, machines, spareModules, floor }
+  return { version, inventory: [...inventory.values()], bays, machines, spareModules, floor, fixed }
 }

@@ -47,9 +47,11 @@ export interface ConverterCost { name: string; draw: number; credits: number; fl
  * draw x the converter's credits per kJ, both read from the save (CURRENT_CONVERTER_RATE_FLOAT).
  */
 export function converterCosts(raw: string | null): ConverterCost[] {
-  let floor: unknown = []
+  let floor: unknown = [], fixed: unknown = []
   try {
-    floor = (JSON.parse(raw ?? 'null') as { floor?: unknown } | null)?.floor ?? []
+    const r = JSON.parse(raw ?? 'null') as { floor?: unknown; fixed?: unknown } | null
+    floor = r?.floor ?? []
+    fixed = r?.fixed ?? []
   } catch {
     // unreadable: no floor
   }
@@ -61,7 +63,8 @@ export function converterCosts(raw: string | null): ConverterCost[] {
       ? [{ name: it.name + (it.no ? ` ${it.no}` : ''), draw: c.draw, credits: Math.round(c.draw * c.rate), floor: onFloor }]
       : []
   }
-  return [...bayItems.flatMap((it) => row(it, false)), ...(Array.isArray(floor) ? (floor as Conv[]) : []).flatMap((it) => row(it, true))]
+  const list = (v: unknown) => (Array.isArray(v) ? (v as Conv[]) : [])
+  return [...bayItems.flatMap((it) => row(it, false)), ...list(floor).flatMap((it) => row(it, true)), ...list(fixed).flatMap((it) => row(it, false))]
 }
 
 /** kJ per PowerBloc from a raw "bay:layout" value: doubled when the shop has the Commercial Grade PSU. */

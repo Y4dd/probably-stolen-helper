@@ -85,7 +85,7 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
   function loadBay() {
     const bays = save?.data.bays ?? []
     if (!bays.length) return
-    const store = nextBayStore(bays, save?.data.floor)
+    const store = nextBayStore(bays, save?.data.floor, save?.data.fixed)
     // the same bay fills Energy's Power monitor, so Tonight can answer without a trip to Energy; one Undo reverts both
     const machines = energyFromBay(get(ENERGY_KEY), store)
     apply(
@@ -116,7 +116,7 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
     const d = save.data
     const prevInv = get(INVENTORY_KEY)
     if (prevInv && prevInv !== '[]' && !confirm('Replace your inventory, Machine Bay and module plan with what is in this save?')) return
-    const store = d.bays.length ? nextBayStore(d.bays, d.floor) : null
+    const store = d.bays.length ? nextBayStore(d.bays, d.floor, d.fixed) : null
     const energy = store && energyFromBay(get(ENERGY_KEY), store)
     apply(
       {

@@ -192,4 +192,9 @@ describe('converterCosts', () => {
     expect(converterCosts(raw)).toEqual([{ name: '3D Printer', draw: 22, credits: 33, floor: false }, { name: 'Mirage Projector', draw: 16, credits: 16, floor: true }])
     expect(converterCosts(null)).toEqual([])
   })
+  it('counts the vending fountain\'s converter too', () => {
+    const raw = JSON.stringify({ active: 0, bays: [{ name: 'B', w: 6, h: 8, items: [] }],
+      fixed: [{ uid: 'f', catalogId: 'vending_fountain', name: 'Vending Fountain', w: 4, h: 7, x: 0, y: 0, rot: 0, kind: 'other', converter: { draw: 4, rate: 0.9 } }] })
+    expect(converterCosts(raw)).toEqual([{ name: 'Vending Fountain', draw: 4, credits: 4, floor: false }])
+  })
 })
