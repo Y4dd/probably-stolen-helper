@@ -16,7 +16,7 @@ import { bayPower, powerSplit } from '../../lib/bayPower'
 import { statTag } from '../modules/helpers'
 import { GROUP_WEIGHT, joinBays, splitSummary } from './acrossBays'
 import { combineBays } from '../../lib/combineBays'
-import { asBattery, asConverter, chooseSwap, converterSwaps, type ConverterSwap } from './converters'
+import { applySwaps, asBattery, asConverter, chooseSwap, converterSwaps, type ConverterSwap } from './converters'
 import './bay.css'
 
 type Drag = { item: BayItem; fromGrid: boolean; ox: number; oy: number; sx: number; sy: number; px: number; py: number; moved: boolean; at?: { inside: boolean; x: number; y: number } }
@@ -285,9 +285,12 @@ export default function BayEditor() {
       const fedOf = (p: Proposal) => bayPower(p.all ? combineBays(p.all)! : { ...bay, items: p.items }).fed
       const c = chooseSwap(fedOf(off.best), fedOf(on.best), on.conv, on.best.all ?? on.bays)
       if (c.use === 'off') return { ...off.best, swaps: c.say }
-      // converters stay in: PowerBlocs beside those machines charge nothing, so count kJ as the shop really has it
-      const kj = c.swap ? on.best.kj : scoreBay(on.best.all ? combineBays(on.best.all)! : { ...bay, items: on.best.items }).kj
-      return { ...on.best, kj, swaps: c.say }
+      // with the swap, Apply stores each machine holding its cell and that loose cell gone; without it, the converters
+      // stay in and PowerBlocs beside them charge nothing. Either way kJ is counted as the shop will have it.
+      const all = on.best.all && c.swap ? applySwaps(on.best.all, on.conv) : on.best.all
+      const items = all ? all[store.active].items : c.swap ? applySwaps([{ ...on.bays[0], items: on.best.items }], on.conv)[0].items : on.best.items
+      const kj = scoreBay(all ? combineBays(all)! : { ...bay, items }).kj
+      return { ...on.best, items, ...(all && { all }), kj, swaps: c.say }
     }
     let left = SEARCHES
     setProgress({ it: 0, total, kj: mine.kj })
@@ -696,7 +699,7 @@ export default function BayEditor() {
                     <span className="fine">{selSays(sel)}<span className="bay-keys-touch">. Tap an empty spot to move it.</span></span>
                     {sel.kind !== 'bloc' && catalogIdOf(sel) !== 'energy-cell' && (
                       <label className="bay-check" title="Has an energy cell installed, so PowerBlocs charge it">
-                        <input type="checkbox" checked={sel.kind === 'target'} onChange={(e) => save({ ...bay, items: bay.items.map((o) => (o.uid === sel.uid ? { ...o, kind: e.target.checked ? 'target' : 'other' } : o)) })} />
+                        <input type="checkbox" checked={sel.kind === 'target'} onChange={(e) => save({ ...bay, items: bay.items.map((o) => (o.uid !== sel.uid ? o : e.target.checked ? { ...o, kind: 'target', converter: undefined } : { ...o, kind: 'other' })) })} />
                         Has a cell
                       </label>
                     )}

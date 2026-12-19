@@ -64,7 +64,7 @@ export function chooseSwap(fedOff: number, fedOn: number, swaps: ConverterSwap[]
     swap: false,
     say: swaps.map((s) => s.supply < s.draw
       ? swapSay(s, bays)
-      : `${s.machine.name}${where(s)}: keep its Current Converter. Feeding its ${s.draw} kJ would leave your other machines ${fedOff - fedOn} kJ a night short.`),
+      : `${s.machine.name}${where(s)}: a layout feeds it all ${s.draw} kJ, so a cell could replace its Current Converter (about ${s.credits} credits a night saved), but your other machines would get ${fedOff - fedOn} kJ a night less. The layout shown keeps the converter.`),
   }
 }
 
@@ -77,4 +77,20 @@ export function swapSay(s: ConverterSwap, bays: Bay[]): string {
     ? `fit the ${s.cell.item.name}${s.cell.item.charge ? ` at ${s.cell.item.charge.now}/${s.cell.item.charge.max} kJ` : ''}${bays.length > 1 ? ` from ${s.cell.bay}` : ''}${s.cell.blocs ? ` (it loses ${s.cell.blocs} PowerBloc side${s.cell.blocs > 1 ? 's' : ''} of charging)` : ''}`
     : 'fit an Energy Cell (none spare in your bays, so buy one)'
   return `${s.machine.name}${where}: swap its Current Converter for a cell: ${cell}. PowerBlocs give it ${s.supply} kJ a night for the ${s.draw} it draws, ${s.supply - s.draw} to spare, and you stop paying about ${s.credits} credits a night.`
+}
+
+/** The bays after the swaps: each machine holds its cell (a battery machine now) and that loose cell leaves the bay. */
+export function applySwaps(bays: Bay[], swaps: ConverterSwap[]): Bay[] {
+  const key = (bay: string, uid: string) => `${bay}\n${uid}`
+  const fitted = new Map(swaps.map((s) => [key(s.bay, s.machine.uid), s]))
+  const gone = new Set(swaps.flatMap((s) => (s.cell ? [key(s.cell.bay, s.cell.item.uid)] : [])))
+  return bays.map((b) => ({
+    ...b,
+    items: b.items.filter((it) => !gone.has(key(b.name, it.uid))).map((it) => {
+      const s = fitted.get(key(b.name, it.uid))
+      if (!s) return it
+      const { converter: _c, ...rest } = it
+      return { ...rest, kind: 'target', need: s.draw, ...(s.cell?.item.charge && { charge: s.cell.item.charge }) }
+    }),
+  }))
 }

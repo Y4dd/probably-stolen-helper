@@ -77,21 +77,18 @@ const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]]
 // kJ/night plus, per target uid, how many PowerBlocs charge it.
 /** Pairs that count toward a machine's need weigh this much more with the 'machines' goal. */
 export const NEED_WEIGHT = 2
-/** A Current Converter machine (searched as a battery machine) weighs less, so machines with batteries are fed first. */
-export const CONVERTER_WEIGHT = 1
-export const needWeight = (it: Pick<BayItem, 'converter'>) => (it.converter ? CONVERTER_WEIGHT : NEED_WEIGHT)
 /**
  * Search score in pair units: every pair counts, and with the 'machines' goal pairs that cover a machine's power need
- * count three times, twice for a converter machine (the solver uses the same rule).
+ * count three times (the solver uses the same rule).
  */
 export function bayValue(items: BayItem[], charged: Map<string, number>, per = KJ_PER_PAIR, goal: Goal = 'machines') {
   let pairs = 0, covered = 0
   for (const it of items) {
     const n = charged.get(it.uid) ?? 0
     pairs += n
-    if (it.need) covered += needWeight(it) * Math.min(n, Math.ceil(it.need / per))
+    if (it.need) covered += Math.min(n, Math.ceil(it.need / per))
   }
-  return pairs + (goal === 'machines' ? covered : 0)
+  return pairs + (goal === 'machines' ? NEED_WEIGHT * covered : 0)
 }
 
 /** kJ a night that reaches machines' needs, and the total they need. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asBattery, asConverter, chooseSwap, converterSwaps, swapSay } from './converters'
+import { applySwaps, asBattery, asConverter, chooseSwap, converterSwaps, swapSay } from './converters'
 import { GROUP_WEIGHT, joinBays } from './acrossBays'
 import { anneal, better } from './solver'
 import { fedKj, type Bay, type BayItem } from './model'
@@ -42,12 +42,12 @@ describe('converter machines', () => {
     expect(chooseSwap(10, 10, fed, [bay])).toMatchObject({ use: "on", swap: true })
     const lost = chooseSwap(10, 8, fed, [bay])
     expect(lost.use).toBe('off')
-    expect(lost.say[0]).toMatch(/keep its Current Converter. Feeding its 4 kJ would leave your other machines 2 kJ a night short/)
+    expect(lost.say[0]).toMatch(/feeds it all 4 kJ, so a cell could replace its Current Converter \(about 6 credits a night saved\), but your other machines would get 2 kJ a night less/)
     const short = converterSwaps([{ ...bay, items: bay.items.slice(0, 2) }])
     expect(chooseSwap(10, 12, short, [bay]).swap).toBe(false)
   })
 
-  it("on the real save, feeding the Mirage Projector would starve other machines, so it keeps its converter (save_2, Dec 18 2026 22:41)", () => {
+  it("feeds the real save's Mirage Projector its 16 kJ when asked (save_2, Dec 18 2026 22:41)", () => {
     const bays = save2 as unknown as Bay[]
     const search = (input: Bay[]) => {
       const j = joinBays(input)
@@ -55,19 +55,26 @@ describe('converter machines', () => {
       const out = j.split(r.items).map((b) => ({ ...b, items: asConverter(b.items) }))
       return { out, fed: out.reduce((a, b) => a + fedKj(b).fed, 0) }
     }
-    const off = search(bays), on = search(bays.map((b) => ({ ...b, items: asBattery(b.items) })))
+    const on = search(bays.map((b) => ({ ...b, items: asBattery(b.items) })))
     // nothing is lost, and the projector is stored with its converter again
     expect(on.out.flatMap((b) => b.items).length).toBe(bays.flatMap((b) => b.items).length)
     expect(on.out.flatMap((b) => b.items).find((i) => i.name === 'Mirage Projector')).toMatchObject({ kind: 'other', converter: { draw: 16, rate: 1 } })
     const swaps = converterSwaps(on.out)
     expect(swaps.map((s) => s.machine.name)).toEqual(['Mirage Projector'])
-    const c = chooseSwap(off.fed, on.fed, swaps, on.out)
-    expect(c.swap).toBe(false)
-    expect(c.say[0]).toMatch(/^Mirage Projector \(Machine Bay \(Expanded\) \d\): keep its Current Converter/)
+    expect(swaps[0].supply).toBeGreaterThanOrEqual(16)
+    expect(swaps[0].cell).not.toBeNull()
   }, 60_000)
 })
 
 it('shows the fed-converter layout without the swap when it happens to feed the others better', () => {
   const bay: Bay = { name: 'Bay', w: 3, h: 1, items: [part('b1', 'bloc', 0, 0), projector(1, 0)] }
   expect(chooseSwap(8, 10, converterSwaps([bay]), [bay])).toMatchObject({ use: 'on', swap: false })
+})
+
+it('applies a swap: the machine becomes a battery machine with the cell, and the loose cell leaves the bay', () => {
+  const bay: Bay = { name: 'Bay', w: 5, h: 3, items: [part('b1', 'bloc', 0, 0), projector(1, 0), part('b2', 'bloc', 2, 0), cell('low', 0, 2, 16)] }
+  const [out] = applySwaps([bay], converterSwaps([bay]))
+  expect(out.items.map((i) => i.uid)).toEqual(['b1', 'proj', 'b2'])
+  expect(out.items[1]).toMatchObject({ kind: 'target', need: 4, charge: { now: 16, max: 100 } })
+  expect(out.items[1].converter).toBeUndefined()
 })
