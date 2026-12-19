@@ -8,7 +8,7 @@ export type ChargedRow = { item: BayItem; blocs: number; kj: number }
 /**
  * A loose cell already full (from the save) gains nothing tonight: swap it into the machine that runs out soonest, if
  * that is within SOON_NIGHTS (Energy's "soon"; nights = charge / (draw - kJ from the bay)), else into one under half
- * charge, else sell or keep it.
+ * charge that isn't refilling (PowerBlocs giving more than it draws top it up anyway), else sell or keep it.
  */
 export type FullCell = { item: BayItem; into: BayItem | null; nights: number | null }
 export type Results = {
@@ -41,7 +41,7 @@ export function results(bay: Pick<Bay, 'items' | 'psu'>): Results {
   const net = (m: BayItem) => m.need! - (charged.get(m.uid) ?? 0) * per // kJ its battery loses a night
   const nightsLeft = (m: BayItem) => Math.floor(m.charge!.now / net(m))
   const draining = machines.filter((m) => net(m) > 0 && nightsLeft(m) <= SOON_NIGHTS).sort((a, b) => nightsLeft(a) - nightsLeft(b))
-  const low = machines.filter((m) => m.charge!.now < m.charge!.max / 2).sort((a, b) => a.charge!.now / a.charge!.max - b.charge!.now / b.charge!.max)
+  const low = machines.filter((m) => net(m) >= 0 && m.charge!.now < m.charge!.max / 2).sort((a, b) => a.charge!.now / a.charge!.max - b.charge!.now / b.charge!.max)
   const into = draining[0] ?? low[0] ?? null
   const full = bay.items
     .filter((it) => it.kind === 'target' && !it.need && it.charge && it.charge.now >= it.charge.max)

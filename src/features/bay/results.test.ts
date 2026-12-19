@@ -34,6 +34,8 @@ describe('results', () => {
     expect(results({ items: [items[0], fedAt(20), at('cell', 9, 100)] }).full.map((f) => [f.into?.uid, f.nights])).toEqual([['fed', null]])
     // nothing drains and nothing is low: sell it or keep it
     expect(results({ items: [items[0], fedAt(50), at('cell', 9, 100)] }).full[0].into).toBeNull()
+    // one its PowerBlocs refill (gets 2, draws 1) needs no fresh cell, however low
+    expect(results({ items: [items[0], { ...fedAt(20), need: 1 }, at('cell', 9, 100)] }).full[0].into).toBeNull()
     // a machine that drains slowly (100 nights left) isn't running low
     expect(results({ items: [items[0], at('far', 13, 100, 1), at('cell', 9, 100)] }).full[0].into).toBeNull()
   })
