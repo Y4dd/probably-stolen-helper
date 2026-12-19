@@ -102,8 +102,7 @@ export const ENTRIES: Entry[] = [
       footprint: b('3 x 3'),
       cost: b('200 Credits'),
       power: b('8 kJ per smelt (1 smelt/night)', {
-        unverified: true,
-        note: 'One Junker run report saw 6 kJ/night (whisperJunker).',
+        note: 'A real save stores 8 as its base draw (Dec 2026); modules change it. One Junker run report saw 6 kJ/night (whisperJunker).',
       }),
       output: b('2 Scrap Metal or Metal Ore -> 1 Metal Ingot; Junk Processing Module: 6 Junk -> 4 Scrap Metal'),
       obtain: b('Dr. Jackson'),
@@ -348,7 +347,7 @@ export const ENTRIES: Entry[] = [
     stats: {
       footprint: b('3 x 4'),
       cost: b('250 Credits', { note: 'Older guide: 300 (treyex); hotfix 1.0.0.5 set 250 (gdJackson).' }),
-      power: b('4 kJ', { unverified: true, note: 'Older guide: 5 kJ (treyex).' }),
+      power: b('4 kJ', { note: 'A real save stores 4 as its base draw (Dec 2026); modules change it. Older guide: 5 kJ (treyex).' }),
       output: b('Raises water purity over nights'),
       obtain: b('Dr. Jackson with Water Trading; Retired Water Merchant'),
     },
@@ -636,6 +635,17 @@ export const ENTRIES: Entry[] = [
       cost: { value: '1,200 Credits base (101-Rev5)', src: 'whisperJunker' },
       power: { value: '12 kJ', src: 'whisperJunker' },
       obtain: { value: 'Retired Junker', src: 'wikilyRuined' },
+    },
+  },
+  {
+    id: 'module-programmer',
+    name: 'Module Programmer',
+    category: 'Production',
+    description: 'A tool for machine modules, added in the Junker Update. It runs on an energy cell, so it can sit in a Machine Bay by PowerBlocs.',
+    src: 'wikilyJunker',
+    stats: {
+      footprint: { value: '3 x 3', src: 'wikilyJunker', note: 'Read from a real save (Dec 2026).' },
+      power: { value: '24 kJ', src: 'wikilyJunker', note: 'Base draw read from a real save (Dec 2026).' },
     },
   },
   {
