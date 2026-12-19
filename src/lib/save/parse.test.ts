@@ -199,3 +199,22 @@ it('merges the same item in one place at its average worth', () => {
   const s = parseSave(JSON.stringify({ playerStore: { value: { saveVersion: 'VERSION 100-Rev13', mainInvJSON: JSON.stringify(inv) } } }))
   expect(s.inventory).toMatchObject([{ quantity: 4, unitValue: 25 }])
 })
+
+it('gives same-named machines one save-order number in the bay, Modules and Where', () => {
+  const m = (uuid: string, kids: string[] = []) => item(uuid, 'water_purifier', 'Water Purifier', { ...shape(3, 4, uuid === 'w1' ? 4 : 0, 0), _keys: [feat('MACHINE')], childItems: kids })
+  const inv = {
+    saveItems: [
+      item('root', 'save_bag', 'Bag', { childItems: ['bay'] }),
+      item('bay', 'machine_bay_ext', 'Machine Bay (Expanded)', { childItems: ['w1', 'w2'] }),
+      m('w1', ['mod', 'filter']), m('w2', ['mod2']),
+      item('mod', 'system_module_quality', 'Quality Module', { ...shape(2, 2), ...mod(0, 8) }),
+      item('mod2', 'system_module_quality', 'Quality Module', { ...shape(2, 2), ...mod(0, 4) }),
+      item('filter', 'water_filter', 'Water Filter'),
+    ],
+  }
+  const s = parseSave(JSON.stringify({ playerStore: { value: { saveVersion: 'VERSION 100-Rev13', mainInvJSON: JSON.stringify(inv) } } }))
+  expect(s.bays[0].items.map((i) => [i.uid, i.no])).toEqual([['w1', 1], ['w2', 2]])
+  expect(s.machines.map((x) => x.name)).toEqual(['Water Purifier 1', 'Water Purifier 2'])
+  expect(s.machines[0].machineId).toBe('water-purifier')
+  expect(s.inventory.find((i) => i.name === 'Water Filter')!.location).toBe('Water Purifier 1')
+})

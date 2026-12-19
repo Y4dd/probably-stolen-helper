@@ -135,8 +135,8 @@ const CATEGORY_TAGS: [string, string[]][] = [
   ['Storage', ['STORAGE', 'SUPPLY_CRATE', 'BACKPACK_TAG']],
   ['Tools', ['TOOL']],
   ['Store & security', ['WEAPON', 'AMMUNITION', 'GUN_MOD', 'MUNITION', 'ACCESS_CARD']],
+  ['Materials', ['MATERIAL', 'MATERIAL_TAG']], // before Chemicals: Kotton Fabric is a material that also filters
   ['Chemicals', ['CHEM_ITEM_TAG', 'LIQUID_CONTAINER_TAG', 'CHEMICAL_SUPPLIES', 'WATER_PURIFICATION_SUPPLY', 'FILTER']],
-  ['Materials', ['MATERIAL', 'MATERIAL_TAG']],
   ['Misc', ['FOOD', 'MEDICAL', 'HOUSEHOLD_GOOD', 'LUXURY_ITEM', 'AMENITY_ITEM_TAG', 'DOCUMENT', 'CASSETTE_TAG', 'PRINTER_CHIP_TAG', 'DNA_DISK_TAG']],
 ]
 export function category(it: Pick<SaveItem, '_keys'>): string {
@@ -249,22 +249,38 @@ export function parseSave(text: string): ParsedSave {
   const machines: SaveMachine[] = []
   const spareModules: SaveModule[] = []
   const floor: BayItem[] = []
-  for (const [field, label] of Object.entries(INVENTORIES)) {
+  const lists = Object.entries(INVENTORIES).flatMap(([field, label]) => {
     const raw = store[field]
-    if (typeof raw !== 'string') continue
-    let items: SaveItem[]
+    if (typeof raw !== 'string') return []
     try {
-      items = (JSON.parse(raw) as { saveItems?: SaveItem[] }).saveItems ?? []
+      return [{ field, label, items: (JSON.parse(raw) as { saveItems?: SaveItem[] }).saveItems ?? [] }]
     } catch {
       throw new SaveError("Part of this save couldn't be read. It may be damaged.")
     }
+  })
+  // One number per same-named machine, in save order, shared by every tab (lib/partNo): the Bay, Modules and Inventory's
+  // "Where" all call the same purifier "Water Purifier 2", and it keeps that number wherever auto-arrange moves it.
+  const owned = lists.flatMap(({ items }) => {
+    const kids = new Set(items.flatMap((it) => it.childItems ?? []))
+    return items.filter((it) => kids.has(it.uuid) && hasKey(it, 'MACHINE') && it.identifier !== 'powerblock')
+  })
+  const machineNo = new Map<string, number>()
+  for (const it of owned) {
+    const same = owned.filter((o) => (o.name || o.identifier) === (it.name || it.identifier))
+    if (same.length > 1) machineNo.set(it.uuid, same.indexOf(it) + 1)
+  }
+  const withNo = (b: BayItem): BayItem => (machineNo.has(b.uid) ? { ...b, no: machineNo.get(b.uid) } : b)
+  const numbered = (it: SaveItem) => (it.name || it.identifier) + (machineNo.has(it.uuid) ? ` ${machineNo.get(it.uuid)}` : '')
+
+  for (const { field, label, items } of lists) {
     const byUuid = new Map(items.map((it) => [it.uuid, it]))
     const parent = new Map<string, SaveItem>()
     for (const it of items) for (const u of it.childItems ?? []) parent.set(u, it)
     // places with the same name (two Expanded bays, three purifiers) get numbers, in the order the bays are numbered
-    const places = items.filter((it) => parent.has(it.uuid) && (it.childItems?.length || it.identifier.startsWith('machine_bay'))).map((it) => ({ uuid: it.uuid, name: it.name || it.identifier }))
+    const places = items.filter((it) => parent.has(it.uuid) && !machineNo.has(it.uuid) && (it.childItems?.length || it.identifier.startsWith('machine_bay'))).map((it) => ({ uuid: it.uuid, name: it.name || it.identifier }))
     number(places)
     const placeName = new Map(places.map((c) => [c.uuid, c.name]))
+    for (const it of items) if (machineNo.has(it.uuid)) placeName.set(it.uuid, numbered(it))
 
     for (const it of items) {
       const p = parent.get(it.uuid)
@@ -274,7 +290,7 @@ export function parseSave(text: string): ParsedSave {
           const mods = machineModules(it, byUuid)
           const name = it.name || it.identifier
           const kits = Math.min(2, Math.max(0, value(it, 'MODULE_UPGRADE_STAGE_INT')?.valueInt ?? 0)) // expansion kits fitted
-          if (mods.length) machines.push({ name, stage: (kits + 1) as 1 | 2 | 3, machineId: MACHINES.find((m) => m.name.toLowerCase() === name.toLowerCase().replace(/^old /, ''))?.id ?? null, modules: mods })
+          if (mods.length) machines.push({ name: numbered(it), stage: (kits + 1) as 1 | 2 | 3, machineId: MACHINES.find((m) => m.name.toLowerCase() === name.toLowerCase().replace(/^old /, ''))?.id ?? null, modules: mods })
         } else if (!hasKey(p, 'MACHINE') && !NOT_OWNED.has(p.identifier)) {
           const m = saveModule(it)
           // machine-only modules (DNA filter, solvent recovery...) can't go in another machine, so only universal ones are spares
@@ -283,7 +299,7 @@ export function parseSave(text: string): ParsedSave {
       }
       // on the shop floor itself: its parent is the inventory root. Storage (bays, crates, the coordinator) stays out.
       if (field === 'mainInvJSON' && !parent.has(p.uuid) && !it._keys?.some((k) => /STORAGE|CONTAINER/.test(typeof k === 'string' ? k : (k as Feature)?.['<identifier>k__BackingField'] ?? '')))
-        if (it.identifier === 'powerblock' || hasKey(it, 'ENERGY_CELL') || hasKey(it, 'MACHINE')) floor.push({ ...bayItem(it, byUuid), x: 0, y: 0, rot: 0 })
+        if (it.identifier === 'powerblock' || hasKey(it, 'ENERGY_CELL') || hasKey(it, 'MACHINE')) floor.push({ ...withNo(bayItem(it, byUuid)), x: 0, y: 0, rot: 0 })
       const location = parent.has(p.uuid) ? placeName.get(p.uuid)! : label
       const name = it.name || it.identifier
       const key = `${it.identifier}\n${name}\n${location}`
@@ -308,7 +324,7 @@ export function parseSave(text: string): ParsedSave {
       if (it.identifier.startsWith('machine_bay')) {
         const bayItems = (it.childItems ?? []).flatMap((u) => {
           const c = byUuid.get(u)
-          return c ? [bayItem(c, byUuid)] : []
+          return c ? [withNo(bayItem(c, byUuid))] : []
         })
         const extent = (axis: 'w' | 'h') =>
           Math.max(1, ...bayItems.map((b) => (axis === 'w' ? b.x : b.y) + footprint(b)[axis]))
@@ -318,6 +334,5 @@ export function parseSave(text: string): ParsedSave {
     }
   }
   number(bays)
-  number(machines)
   return { version, inventory: [...inventory.values()], bays, machines, spareModules, floor }
 }

@@ -22,6 +22,7 @@ export type BayItem = {
   locked?: boolean // auto-arrange leaves it where it is
   charge?: { now: number; max: number } // kJ in its battery when the save was made
   converter?: { draw: number; rate: number } // runs on a Current Converter: kJ it draws a night, credits per kJ
+  no?: number // save-order number among same-named machines in the save (see lib/partNo)
 }
 /** psu: the shop has the Commercial Grade Power Supply Unit service, so each PowerBloc side gives 4 kJ, not 2. */
 export type Bay = { name: string; w: number; h: number; items: BayItem[]; psu?: boolean }
@@ -267,6 +268,7 @@ function cleanItem(v: unknown): BayItem | null {
     ...(o.locked === true ? { locked: true } : {}),
     ...(charge(o.charge) ? { charge: o.charge as BayItem['charge'] } : {}),
     ...(converter(o.converter) ? { converter: o.converter as BayItem['converter'] } : {}),
+    ...(int(o.no, 1, 999) ? { no: o.no as number } : {}),
   }
 }
 

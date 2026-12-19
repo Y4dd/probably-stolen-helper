@@ -14,3 +14,11 @@ describe('partNo', () => {
     expect(partNo(items, d)).toBe('')
   })
 })
+
+describe('partNo with save numbers', () => {
+  it('keeps the save number wherever the part sits, and numbers hand-added parts after it', () => {
+    const a = { name: 'Fridge', x: 5, y: 0, no: 2 }, b = { name: 'Fridge', x: 0, y: 0, no: 1 }, c = { name: 'Fridge', x: 0, y: 9 }
+    expect([a, b, c].map((it) => partNo([a, b, c], it))).toEqual(['\u00a02', '\u00a01', '\u00a03'])
+    expect(partNo([a], a)).toBe('\u00a02') // still "Fridge 2" when shown alone
+  })
+})
