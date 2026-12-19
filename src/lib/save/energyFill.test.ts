@@ -16,3 +16,9 @@ test('no machine to charge: nothing to write', () => {
   expect(energyFromBay(null, bay([bloc]))).toBeNull()
   expect(energyFromBay('broken', null)).toBeNull()
 })
+
+test('a machine on a cell outside the bays joins the monitor with nothing from PowerBlocs', () => {
+  const fountain = { uid: 'v', name: 'Vending Fountain', w: 4, h: 7, x: 0, y: 0, rot: 0, kind: 'target', need: 4, charge: { now: 20, max: 100 } }
+  const out = energyFromBay(null, { ...bay([bloc, furnace]), fixed: [fountain] })!
+  expect(out.find((m) => m.name === 'Vending Fountain')).toMatchObject({ received: 0, draw: 4, charge: 20, capacity: 100 })
+})
