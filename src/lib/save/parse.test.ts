@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { footprint, parseSave, quoteBareKeys, SaveError } from './parse'
+import { category, footprint, parseSave, quoteBareKeys, SaveError } from './parse'
 import { normalizeStore } from '../../features/bay/model'
 
 // Tiny hand-made fixture in the save's shape. All values are made up.
@@ -165,4 +165,37 @@ describe('the shop floor', () => {
     expect(floor.map((i) => i.uid)).toEqual(['floorpb'])
     expect(floor[0]).toMatchObject({ kind: 'bloc', x: 0, y: 0 })
   })
+})
+
+describe('inventory categories and places', () => {
+  it('sorts items by their game tags, first match wins', () => {
+    const k = (...tags: string[]) => ({ _keys: tags.map(feat) })
+    expect(category(k('TOOL', 'WEAPON', 'MELEE_WEAPON'))).toBe('Tools') // crowbar
+    expect(category(k('WEAPON', 'MELEE_WEAPON', 'HOUSEHOLD_GOOD'))).toBe('Store & security') // kitchen knife
+    expect(category(k('TOOL', 'CURRENT_CONVERTER_TAG'))).toBe('Power')
+    expect(category(k('MATERIAL', 'BASIC_MATERIAL', 'JUNK'))).toBe('Materials')
+    expect(category(k('LIQUID_CONTAINER_TAG', 'CHEMICAL_INTENT_TAG'))).toBe('Chemicals')
+    expect(category(k('MODULE', 'MODULE_TAG'))).toBe('Modules')
+    expect(category(k('GAMBLERS_COIN_TAG'))).toBe('')
+  })
+  it('numbers two bays with the same name, so their contents are told apart', () => {
+    const inv = {
+      saveItems: [
+        item('root', 'save_bag', 'Bag', { childItems: ['b1', 'b2'] }),
+        item('b1', 'machine_bay_ext', 'Machine Bay (Expanded)', { childItems: ['x'] }),
+        item('b2', 'machine_bay_ext', 'Machine Bay (Expanded)', { childItems: ['y'] }),
+        item('x', 'powerblock', 'PowerBloc', shape(2, 2)),
+        item('y', 'powerblock', 'PowerBloc', shape(2, 2)),
+      ],
+    }
+    const s = parseSave(JSON.stringify({ playerStore: { value: { saveVersion: 'VERSION 100-Rev13', mainInvJSON: JSON.stringify(inv) } } }))
+    expect(s.inventory.filter((i) => i.name === 'PowerBloc').map((i) => i.location).sort()).toEqual(['Machine Bay (Expanded) 1', 'Machine Bay (Expanded) 2'])
+    expect(s.bays.map((b) => b.name)).toEqual(['Machine Bay (Expanded) 1', 'Machine Bay (Expanded) 2'])
+  })
+})
+
+it('merges the same item in one place at its average worth', () => {
+  const inv = { saveItems: [item('root', 'save_bag', 'Bag', { childItems: ['a', 'b'] }), item('a', 'junk', 'Junk', { unitValue: 10 }), item('b', 'junk', 'Junk', { unitValue: 30, unitCount: 3 })] }
+  const s = parseSave(JSON.stringify({ playerStore: { value: { saveVersion: 'VERSION 100-Rev13', mainInvJSON: JSON.stringify(inv) } } }))
+  expect(s.inventory).toMatchObject([{ quantity: 4, unitValue: 25 }])
 })

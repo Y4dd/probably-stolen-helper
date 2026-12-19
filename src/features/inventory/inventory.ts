@@ -18,7 +18,7 @@ export type ItemInput = Omit<Item, 'id'>
 // Every one has a fixed colour in CATEGORY_COLORS. The user edits this list in the UI.
 export const DEFAULT_CATEGORIES = [
   'Power', 'Production', 'Water, wine & chemistry', 'Plants & genetics', 'Animals & fish', 'Store & security', 'Storage',
-  'Salvage', 'Machines', 'Energy cells', 'Chemicals', 'Seeds', 'Tools', 'Misc',
+  'Salvage', 'Materials', 'Machines', 'Energy cells', 'Chemicals', 'Seeds', 'Tools', 'Misc',
 ]
 // "Machine Bay" is the in-game container named in CLAUDE.md; the rest are plain descriptions.
 export const DEFAULT_LOCATIONS = ['Shop floor', 'Storage', 'Machine Bay']
@@ -215,6 +215,7 @@ export const CATEGORY_COLORS: Record<string, string> = {
   'store & security': '#e58fe0', // orchid
   storage: '#8f9bff', // periwinkle
   salvage: '#e0a77a', // tan
+  materials: '#a89070', // bronze: ore, ingots, filament
   'energy cells': '#ffad4a', // battery orange, as in the Bay
   machines: '#3d86ff', // deep blue
   chemicals: '#ff5fa2', // hot pink

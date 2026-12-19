@@ -124,11 +124,23 @@ const num = (shape: Shape | undefined, field: string) => {
 const hasKey = (it: SaveItem | undefined, key: string) =>
   !!it?._keys?.some((k) => (typeof k === 'string' ? k : (k as Feature)?.['<identifier>k__BackingField']) === key)
 
-function category(it: SaveItem): string {
-  if (hasKey(it, 'ENERGY_CELL')) return 'Energy cells'
-  if (hasKey(it, 'SEED_ITEM_TAG')) return 'Seeds'
-  if (hasKey(it, 'MACHINE')) return 'Machines'
-  return ''
+// Game tags -> inventory category, first match wins (tags read from a real save, Dec 2026). Anything else stays unsorted.
+const CATEGORY_TAGS: [string, string[]][] = [
+  ['Energy cells', ['ENERGY_CELL']],
+  ['Seeds', ['SEED_ITEM_TAG', 'SEED']],
+  ['Modules', ['MODULE_TAG']],
+  ['Power', ['CURRENT_CONVERTER_TAG']],
+  ['Machines', ['MACHINE']],
+  ['Animals & fish', ['ANIMAL_ITEM_TAG', 'CAGE_TAG']],
+  ['Storage', ['STORAGE', 'SUPPLY_CRATE', 'BACKPACK_TAG']],
+  ['Tools', ['TOOL']],
+  ['Store & security', ['WEAPON', 'AMMUNITION', 'GUN_MOD', 'MUNITION', 'ACCESS_CARD']],
+  ['Chemicals', ['CHEM_ITEM_TAG', 'LIQUID_CONTAINER_TAG', 'CHEMICAL_SUPPLIES', 'WATER_PURIFICATION_SUPPLY', 'FILTER']],
+  ['Materials', ['MATERIAL', 'MATERIAL_TAG']],
+  ['Misc', ['FOOD', 'MEDICAL', 'HOUSEHOLD_GOOD', 'LUXURY_ITEM', 'AMENITY_ITEM_TAG', 'DOCUMENT', 'CASSETTE_TAG', 'PRINTER_CHIP_TAG', 'DNA_DISK_TAG']],
+]
+export function category(it: Pick<SaveItem, '_keys'>): string {
+  return CATEGORY_TAGS.find(([, tags]) => tags.some((t) => hasKey(it as SaveItem, t)))?.[0] ?? ''
 }
 
 /** A machine's installed modules, with the cells each sits on. */
@@ -249,6 +261,10 @@ export function parseSave(text: string): ParsedSave {
     const byUuid = new Map(items.map((it) => [it.uuid, it]))
     const parent = new Map<string, SaveItem>()
     for (const it of items) for (const u of it.childItems ?? []) parent.set(u, it)
+    // places with the same name (two Expanded bays, three purifiers) get numbers, in the order the bays are numbered
+    const places = items.filter((it) => parent.has(it.uuid) && (it.childItems?.length || it.identifier.startsWith('machine_bay'))).map((it) => ({ uuid: it.uuid, name: it.name || it.identifier }))
+    number(places)
+    const placeName = new Map(places.map((c) => [c.uuid, c.name]))
 
     for (const it of items) {
       const p = parent.get(it.uuid)
@@ -268,13 +284,16 @@ export function parseSave(text: string): ParsedSave {
       // on the shop floor itself: its parent is the inventory root. Storage (bays, crates, the coordinator) stays out.
       if (field === 'mainInvJSON' && !parent.has(p.uuid) && !it._keys?.some((k) => /STORAGE|CONTAINER/.test(typeof k === 'string' ? k : (k as Feature)?.['<identifier>k__BackingField'] ?? '')))
         if (it.identifier === 'powerblock' || hasKey(it, 'ENERGY_CELL') || hasKey(it, 'MACHINE')) floor.push({ ...bayItem(it, byUuid), x: 0, y: 0, rot: 0 })
-      const location = parent.has(p.uuid) ? p.name || p.identifier : label
+      const location = parent.has(p.uuid) ? placeName.get(p.uuid)! : label
       const name = it.name || it.identifier
       const key = `${it.identifier}\n${name}\n${location}`
       const row = inventory.get(key)
       const count = Math.max(1, Math.round(it.unitCount ?? 1))
-      if (row) row.quantity += count
-      else
+      if (row) {
+        // same item, different condition: keep the row's worth as the average, so the total stays right
+        row.unitValue = Math.round((row.unitValue * row.quantity + Math.max(0, it.unitValue ?? 0) * count) / (row.quantity + count))
+        row.quantity += count
+      } else
         inventory.set(key, {
           id: newId(),
           name,
