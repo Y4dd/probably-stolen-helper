@@ -132,12 +132,12 @@ const CATEGORY_TAGS: [string, string[]][] = [
   ['Power', ['CURRENT_CONVERTER_TAG']],
   ['Machines', ['MACHINE']],
   ['Animals & fish', ['ANIMAL_ITEM_TAG', 'CAGE_TAG']],
-  ['Storage', ['STORAGE', 'SUPPLY_CRATE', 'BACKPACK_TAG']],
-  ['Tools', ['TOOL']],
+  ['Storage', ['STORAGE', 'SUPPLY_CRATE', 'BACKPACK_TAG', 'HOPPER_INTAKE_TAG', 'HOPPER_OUTLET_TAG']],
+  ['Tools', ['TOOL', 'LABELER_TAG', 'LABELER_BLUE']],
   ['Store & security', ['WEAPON', 'AMMUNITION', 'GUN_MOD', 'MUNITION', 'ACCESS_CARD']],
   ['Materials', ['MATERIAL', 'MATERIAL_TAG']], // before Chemicals: Kotton Fabric is a material that also filters
-  ['Chemicals', ['CHEM_ITEM_TAG', 'LIQUID_CONTAINER_TAG', 'CHEMICAL_SUPPLIES', 'WATER_PURIFICATION_SUPPLY', 'FILTER']],
-  ['Misc', ['FOOD', 'MEDICAL', 'HOUSEHOLD_GOOD', 'LUXURY_ITEM', 'AMENITY_ITEM_TAG', 'DOCUMENT', 'CASSETTE_TAG', 'PRINTER_CHIP_TAG', 'DNA_DISK_TAG']],
+  ['Chemicals', ['CHEM_ITEM_TAG', 'LIQUID_CONTAINER_TAG', 'CHEMICAL_SUPPLIES', 'WATER_PURIFICATION_SUPPLY', 'FILTER', 'FARMING_SUPPLIES']],
+  ['Misc', ['FOOD', 'MEDICAL', 'HOUSEHOLD_GOOD', 'LUXURY_ITEM', 'AMENITY_ITEM_TAG', 'DOCUMENT', 'CASSETTE_TAG', 'PRINTER_CHIP_TAG', 'DNA_DISK_TAG', 'PROGRESS_ITEM_TAG', 'SHOWCASE_SPECIAL_ITEM_TAG']],
 ]
 export function category(it: Pick<SaveItem, '_keys'>): string {
   return CATEGORY_TAGS.find(([, tags]) => tags.some((t) => hasKey(it as SaveItem, t)))?.[0] ?? ''
