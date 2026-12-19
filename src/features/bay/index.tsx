@@ -20,7 +20,7 @@ import './bay.css'
 
 type Drag = { item: BayItem; fromGrid: boolean; ox: number; oy: number; sx: number; sy: number; px: number; py: number; moved: boolean; at?: { inside: boolean; x: number; y: number } }
 // all: every bay, when the search ran across all of them (items is then the open bay's part of it)
-type Proposal = { items: BayItem[]; kj: number; from: number; value: number; fromValue: number; moved?: number; text?: string; all?: Bay[]; across?: { name: string; to: string }[] }
+type Proposal = { items: BayItem[]; kj: number; from: number; value: number; fromValue: number; moved?: number; text?: string; all?: Bay[]; across?: { name: string; to: string }[]; lead?: string }
 
 // Parts read from a save keep the save's own ids ("powerblock"), so the parts list counts them by catalog name.
 const catalogIdOf = (it: Pick<BayItem, 'catalogId' | 'name'>) => CATALOG.find((c) => c.name === it.name)?.catalogId ?? it.catalogId
@@ -44,7 +44,6 @@ export default function BayEditor() {
   const [first] = useState(() => defaultStore(oldSpares()))
   const [raw, setRaw] = useLocalStorage<unknown>(STORE_KEY, first)
   const store = useMemo(() => normalizeStore(raw, () => defaultStore(oldSpares())), [raw])
-  const bay = store.bays[store.active]
   const [undo, setUndo] = useState<BayStore | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [hint, setHint] = useState('')
@@ -60,6 +59,9 @@ export default function BayEditor() {
   const [proposal, setProposal] = useState<Proposal | null>(null)
   const [peek, setPeek] = useState(false) // during a proposal: look at your own layout again before deciding
   const closeProposal = () => { setProposal(null); setPeek(false) }
+  const [pv, setPv] = useState(0) // the bay shown while a proposal across bays is up (may be a bay you don't have yet)
+  // a proposal across bays shows one of its bays; a bay it adds is empty under "Yours"
+  const bay = proposal?.all ? (store.bays[pv] ?? { ...proposal.all[pv], items: [] }) : store.bays[store.active]
   const customFold = useRef<HTMLDetailsElement>(null)
   const [custom, setCustom] = useState({ name: '', w: 2, h: 2, chargeable: true })
   const gridRef = useRef<HTMLDivElement>(null)
@@ -67,7 +69,7 @@ export default function BayEditor() {
   const justDragged = useRef(false)
   const focusNext = useRef<string | null>(null)
 
-  const { kj, value } = useMemo(() => scoreBay(bay, goal), [bay, goal])
+  const { kj } = useMemo(() => scoreBay(bay, goal), [bay, goal])
   const per = kjPerBloc(bay) // kJ a night per PowerBloc side
   const [ideas, setIdeas] = useState<{ for: Bay; list: Suggestion[] | null } | null>(null)
   const locked = !!progress || !!proposal
@@ -250,39 +252,69 @@ export default function BayEditor() {
   const finish = (msg: string) => {
     stop()
     const b = best.current
-    if (b && b.value > b.fromValue) setProposal(b)
+    if (b && (b.value > b.fromValue || b.lead)) { setPv(store.active); setProposal(b) }
     else setHint(msg)
   }
   // Several searches side by side, each with its own seed; the best (then the one with fewest moves) wins.
-  const arrange = () => {
+  // compare: half the searches on your bays, half with one more empty Expanded bay, then say whether it's worth buying.
+  const arrange = (compare = false) => {
     stop()
     const iterations = effort === 'thorough' ? EFFORT.thorough : EFFORT.normal
     const total = iterations * SEARCHES
     const its = new Array<number>(SEARCHES).fill(0)
-    let left = SEARCHES, top: AnnealResult | null = null
-    const joined = store.bays.length > 1 ? joinBays(store.bays) : null
-    const src = joined?.bay ?? bay
-    const groups = joined && together ? joined.groups(GROUP_WEIGHT) : undefined
-    const start = joined ? (({ kj, value }) => ({ kj, value: value - (groups ? groupCost(src.items, groups) * GROUP_WEIGHT : 0) }))(scoreBay(src, goal)) : { kj, value }
-    setProgress({ it: 0, total, kj: start.kj })
+    const extra: Bay = { name: `Machine Bay (Expanded) ${store.bays.length + 1}`, w: 11, h: 14, items: [], ...(bay.psu ? { psu: true } : {}) }
+    const runs = (compare ? [store.bays, [...store.bays, extra]] : [store.bays]).map((bays) => {
+      const joined = bays.length > 1 ? joinBays(bays) : null
+      const src = joined?.bay ?? bays[0]
+      const groups = joined && together ? joined.groups(GROUP_WEIGHT) : undefined
+      const sc = scoreBay(src, goal)
+      const start = { kj: sc.kj, value: sc.value - (groups ? groupCost(src.items, groups) * GROUP_WEIGHT : 0) }
+      return { bays, joined, src, groups, start, top: null as AnnealResult | null, best: null as Proposal | null }
+    })
+    const mine = runs[0].start
+    let left = SEARCHES
+    setProgress({ it: 0, total, kj: mine.kj })
     setHint('')
     best.current = null
     for (let k = 0; k < SEARCHES; k++) {
+      const run = runs[k % runs.length]
       const w = spawn()
       w.onmessage = (e: MessageEvent<{ type: string; it: number } & AnnealResult>) => {
         const m = e.data
         its[k] = m.it
         if (m.type !== 'tick') {
-          top = top ? better(top, m) : m
-          const all = joined?.split(top.items)
-          best.current = { items: all ? all[store.active].items : top.items, kj: top.kj, from: start.kj, value: top.value, fromValue: start.value, moved: top.moved, ...(all && joined ? { all, across: joined.changed(top.items) } : {}) }
+          const top = (run.top = run.top ? better(run.top, m) : m)
+          const all = run.joined?.split(top.items)
+          run.best = { items: all ? all[store.active].items : top.items, kj: top.kj, from: mine.kj, value: top.value, fromValue: mine.value, moved: top.moved, ...(all && run.joined ? { all, across: run.joined.changed(top.items) } : {}) }
+          if (!compare) best.current = run.best
         }
-        if (m.type === 'done' && --left === 0) return finish(`Your layout is already the best one found (${start.kj} kJ a night${joined ? ' across your bays' : ''}). Run it again to try another search.`)
-        setProgress({ it: its.reduce((a, b) => a + b, 0), total, kj: top?.kj ?? start.kj })
+        if (m.type === 'done' && --left === 0) {
+          const say = compare ? pickBayCount(runs[0].best, runs[1].best, runs[1].bays.length) : ''
+          if (say) return finish(say)
+          return finish(`Your layout is already the best one found (${mine.kj} kJ a night${runs[0].joined ? ' across your bays' : ''}). Run it again to try another search.`)
+        }
+        setProgress({ it: its.reduce((a, b) => a + b, 0), total, kj: Math.max(...runs.map((r) => r.top?.kj ?? 0), mine.kj) })
       }
       w.onerror = () => { stop(); setHint('Auto-arrange failed to run in this browser.') }
-      w.postMessage({ bay: src, seed: Math.floor(Math.random() * 2 ** 31), iterations, goal, groups })
+      w.postMessage({ bay: run.src, seed: Math.floor(Math.random() * 2 ** 31), iterations, goal, groups: run.groups })
     }
+  }
+  // Another bay is worth buying when machines get a noticeable amount more, or every kind finally fits in its own bay.
+  // Sets best.current; returns words for when there is nothing to show.
+  const pickBayCount = (now: Proposal | null, more: Proposal | null, n: number): string => {
+    best.current = now
+    if (!now || !more?.all) return ''
+    const fed = (p: Proposal) => bayPower(p.all ? combineBays(p.all)! : { ...bay, items: p.items }).fed
+    const split = (p: Proposal) => (p.all ? splitSummary(p.all).split.length : 0)
+    const gain = fed(more) - fed(now)
+    const worth = gain >= noticeableKj(bay) || (together && split(more) < split(now) && gain >= 0)
+    const need = bayPower(combineBays(store.bays)!).need
+    const them = `${store.bays.length} bay${store.bays.length > 1 ? 's' : ''}`
+    if (worth) { best.current = { ...more, lead: `Worth another bay: with ${n} bays machines get ${fed(more)} of ${need} kJ, against ${fed(now)} with your ${them}${split(more) < split(now) ? ', and no kind is split across bays' : ''}. Buy a Machine Bay (Expanded) first, then apply this.` }; return '' }
+    const no = `Another bay isn't worth it: machines would get ${Math.max(0, gain)} kJ more (${fed(more)} of ${need}).`
+    if (now.value <= now.fromValue) { best.current = null; return `${no} Your ${them} ${store.bays.length > 1 ? 'are' : 'is'} already arranged as well as the search found.` }
+    best.current = { ...now, lead: `${no} Here's the best for your ${them}.` }
+    return ''
   }
   // what-ifs: add a bloc or a cell, or take out an item that takes no charge
   const findIdeas = () => {
@@ -309,13 +341,13 @@ export default function BayEditor() {
     const across = tally.size ? ` Into another bay: ${[...tally].map(([t, n]) => (n > 1 ? `${n} x ${t}` : t)).join(', ')}.` : ''
     const sum = proposal.all && together ? splitSummary(proposal.all) : null
     const groupsSay = sum ? ` ${sum.bays.join('. ')}.${sum.split.length ? ` Still split, because keeping ${sum.split.join(' and ')} together cost too much power.` : ''}` : ''
-    return `A layout with ${proposal.kj} kJ a night${proposal.all ? ' across your bays' : ''}${d > 0 ? `, ${d} more than yours` : d < 0 ? `, ${-d} less than yours` : ''}${g > 0 ? `, and machines get ${g} kJ more of the power they draw` : ''}.${mv}${across}${groupsSay}`
+    return `${proposal.lead ? `${proposal.lead} ` : ''}A layout with ${proposal.kj} kJ a night${proposal.all ? ' across your bays' : ''}${d > 0 ? `, ${d} more than yours` : d < 0 ? `, ${-d} less than yours` : ''}${g > 0 ? `, and machines get ${g} kJ more of the power they draw` : ''}.${mv}${across}${groupsSay}`
   })()
 
   const viewing = !!proposal && !peek
   // a bay's number only when two share a name
   const bayOptions = store.bays.map((b, i) => <option key={i} value={i}>{store.bays.filter((o) => o.name === b.name).length > 1 ? `${b.name} (${i + 1})` : b.name}</option>)
-  const shown = viewing ? (proposal.all?.[store.active]?.items ?? proposal.items) : bay.items
+  const shown = viewing ? (proposal.all?.[pv]?.items ?? proposal.items) : bay.items
   const res = useMemo(() => results({ items: shown, psu: bay.psu }), [shown, bay.psu])
   const shownCharged = new Map(res.charged.map((r) => [r.item.uid, r.blocs]))
   const shownLinks = useMemo(() => links(shown), [shown])
@@ -401,7 +433,7 @@ export default function BayEditor() {
     if (!proposal) return
     if (proposal.all) {
       setUndo(store)
-      setRaw({ ...store, bays: proposal.all }) // every bay in one write, so one Undo takes it all back
+      setRaw({ ...store, bays: proposal.all, active: pv }) // every bay in one write, so one Undo takes it all back
       const msg = `Applied across your bays: ${proposal.kj} kJ a night.`
       setHint(msg)
       saidBySave.current = msg
@@ -413,7 +445,7 @@ export default function BayEditor() {
     ? { label: 'Stop', run: () => finish('Stopped before finding anything better.'), off: false }
     : proposal
       ? { label: 'Apply', run: applyProposal, off: false }
-      : { label: 'Auto-arrange', run: arrange, off: !canArrange }
+      : { label: 'Auto-arrange', run: () => arrange(), off: !canArrange }
   const primaryButton = (
     // while the example banner asks for a save, "Load my save" is the lit button and Auto-arrange steps back
     <button type="button" className={`primary${example && !locked ? ' unlit' : ''}`} onClick={primary.run} disabled={primary.off} title={primary.off ? 'Add a PowerBloc and something to charge first' : undefined}>
@@ -528,7 +560,7 @@ export default function BayEditor() {
                 {proposal.all && (
                   <label>
                     Show{' '}
-                    <select value={store.active} onChange={(e) => { setRaw({ ...store, active: Number(e.target.value) }); setSelected(null) }}>{bayOptions}</select>
+                    <select value={pv} onChange={(e) => setPv(Number(e.target.value))}>{proposal.all.map((b, i) => <option key={i} value={i}>{b.name}{i >= store.bays.length ? ' (new)' : ''}</option>)}</select>
                   </label>
                 )}
               </>
@@ -659,7 +691,7 @@ export default function BayEditor() {
                 <span className="sticker tone-ok">{proposal.text ? 'Idea' : 'Found'}</span>
                 {/* the whole sentence rides in the title, since a narrow strip clips it at two lines */}
                 <p className="bay-focus-say" title={proposalSay}>
-                  {proposal.text ?? <>A layout with <strong>{proposal.kj} kJ</strong>{proposalSay.slice(`A layout with ${proposal.kj} kJ`.length)}</>}
+                  {proposal.text ?? <>{proposal.lead && `${proposal.lead} `}A layout with <strong>{proposal.kj} kJ</strong>{proposalSay.slice(`${proposal.lead ? `${proposal.lead} ` : ''}A layout with ${proposal.kj} kJ`.length)}</>}
                 </p>
               </div>
             ) : progress ? (
@@ -795,6 +827,7 @@ export default function BayEditor() {
                     <p id="bay-idea-hint" className="fine">
                       Auto-arrange only moves what you have. One more PowerBloc or Energy Cell, or one part fewer, may do better.{' '}
                       <button type="button" className="link" onClick={findIdeas} disabled={locked}>Look for a better set of parts</button>
+                      {' '}or <button type="button" className="link" onClick={() => arrange(true)} disabled={locked || !canArrange}>see if another bay is worth buying</button>
                     </p>
                   </>
                 ) : ideas.list === null ? (
