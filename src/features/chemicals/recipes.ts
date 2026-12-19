@@ -50,7 +50,8 @@ export const SEED_RECIPES: Recipe[] = [
   finisher('birth-control-pill', 'Birth Control Pill', 'Contraceptive Hormones', 0.1),
   finisher('phanta-pill', 'Phanta Pill', 'Phanta', 0.5,
     'How to make Phanta itself is not documented; the in-game manual says it degrades above 130 °C.'),
-  finisher('nomore-injector', 'Nomore Injector', 'Nomore', 4),
+  finisher('nomore-injector', 'Nomore Injector', 'Nomore', 4,
+    'Nomore, per one guide only (noobfeed.com/articles/probably-stolen-nomore-injectors): Dream Cap Extract reacted with an equal part of Reducing Agent and a quarter part of Lipobond Agent at 45-55 °C, then filtered and dried.'),
   {
     id: 'gunpowder',
     name: 'Gunpowder',
