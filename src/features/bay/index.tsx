@@ -384,7 +384,12 @@ export default function BayEditor() {
   // a bay's number only when two share a name
   const bayOptions = store.bays.map((b, i) => <option key={i} value={i}>{store.bays.filter((o) => o.name === b.name).length > 1 ? `${b.name} (${i + 1})` : b.name}</option>)
   const shown = viewing ? (proposal.all?.[pv]?.items ?? proposal.items) : bay.items
-  const res = useMemo(() => results({ items: shown, psu: bay.psu }), [shown, bay.psu])
+  // the other bays as they are (or as the proposal leaves them), so a full cell can go to a machine there
+  const otherBays = useMemo(() => {
+    const at = proposal?.all ? pv : store.active
+    return (viewing ? proposal.all ?? [] : store.bays).filter((_, i) => i !== at)
+  }, [viewing, proposal, pv, store])
+  const res = useMemo(() => results({ items: shown, psu: bay.psu }, otherBays), [shown, bay.psu, otherBays])
   const shownCharged = new Map(res.charged.map((r) => [r.item.uid, r.blocs]))
   const shownLinks = useMemo(() => links(shown), [shown])
   const lit = hover ?? pointed ?? (locked ? null : selected) // the part whose PowerBloc contacts light up
@@ -393,7 +398,7 @@ export default function BayEditor() {
   // where a full loose cell should go (results.ts picks the machine)
   const fullSays = (f: FullCell) => !f.into
     ? 'Sell it, or keep it for a machine that runs low'
-    : `Swap into ${f.into.name}${dupNo(f.into)}${f.nights !== null ? `, out in ${f.nights} night${f.nights === 1 ? '' : 's'}` : ` (${f.into.charge!.now} of ${f.into.charge!.max} kJ)`}`
+    : `Swap into ${f.into.name}${f.bay ? ` in ${f.bay}` : dupNo(f.into)}${f.nights !== null ? `, out in ${f.nights} night${f.nights === 1 ? '' : 's'}` : ` (${f.into.charge!.now} of ${f.into.charge!.max} kJ)`}`
   const selSays = (it: BayItem) => {
     const n = shownLinks.filter((l) => l.bloc === it.uid || l.target === it.uid).length
     if (it.kind === 'bloc') return n ? `feeds ${n} part${n > 1 ? 's' : ''}, +${n * per} kJ` : 'feeds nothing here'

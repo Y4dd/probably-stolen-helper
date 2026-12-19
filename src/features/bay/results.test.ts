@@ -40,3 +40,11 @@ describe('results', () => {
     expect(results({ items: [items[0], at('far', 13, 100, 1), at('cell', 9, 100)] }).full[0].into).toBeNull()
   })
 })
+
+it('points a full loose cell at a hungrier machine in another bay, naming that bay', () => {
+  const cell = { ...item('c', 'target', 0, 0, 1, 2), charge: { now: 12, max: 12 } }
+  const here = { ...item('m', 'target', 4, 0, 2, 2), need: 4, charge: { now: 40, max: 48 } }
+  const there = { ...item('t', 'target', 0, 0, 2, 2), need: 6, charge: { now: 6, max: 48 } }
+  const r = results({ items: [cell, here], psu: false }, [{ items: [there], psu: false, name: 'Back bay' }])
+  expect(r.full[0]).toMatchObject({ into: there, nights: 1, bay: 'Back bay' })
+})
