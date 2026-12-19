@@ -3,6 +3,10 @@
 // is given in `note`. Footprints are in inventory cells (W x H) and mostly come from a single source (bloxodes).
 
 export const SOURCES = {
+  wikilyJunker: {
+    title: 'Wikily: The Junker Update patch notes (Dec 11, 2026)',
+    url: 'https://wikily.gg/probably-stolen/patches/the-junker-update-restocked-reloaded',
+  },
   bloxodes: {
     title: 'Bloxodes wiki: Machines (updated 2026-11-17)',
     url: 'https://bloxodes.com/wiki/probably-stolen/machines',
@@ -375,7 +379,7 @@ export const ENTRIES: Entry[] = [
     stats: {
       footprint: b('2 x 3'),
       cost: b('100 Credits'),
-      power: b('4-11 kJ per bottle'),
+      power: b('4, 5 or 9 kJ per bottle (small, standard, large)', { src: 'wikilyJunker' }),
       output: b('Small, Standard or Large bottles'),
       obtain: b('Dr. Jackson with Water Trading'),
     },
