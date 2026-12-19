@@ -37,6 +37,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString
 const MODULE_NAMES = new Set([...MODULES.map((m) => m.name), ...['node', 'node-small', 'node-medium'].map(KIND_NAME)].map((n) => n.toLowerCase()))
 const gameCategory = (name: string) => findCatalogItem(CATALOG, name)?.category ?? (MODULE_NAMES.has(name.trim().toLowerCase()) ? 'Modules' : '')
 const catName = (c: string) => c || 'Not sorted'
+const MARKS = ['Contraband', 'Restricted', 'Stolen']
 
 // One spelling per place: "Vending fountain" and "Vending Fountain" are one place, shown as the spelling most lines use.
 function placeSpelling(items: Item[]): (loc: string) => string {
@@ -675,6 +676,8 @@ export default function Inventory() {
                                 : <span className="inv-name"><Hit text={it.name} q={q} /></span>}
                             </button>
                             {!member && <CatTag category={it.category} />}
+                            {/* the save import writes these marks into notes (lib/save/parse.ts) */}
+                            {!member && MARKS.filter((m) => it.notes.includes(m)).map((m) => <span key={m} className="sticker tone-warn" title={`The save marks it ${m.toLowerCase()}`}>{m}</span>)}
                           </span>
                           {!member && <Sub parts={[sortKey === 'unitValue' && it.unitValue > 0 && worthText(it.unitValue), it.location]} category={it.category} />}</th>
                           <td className="inv-qty">

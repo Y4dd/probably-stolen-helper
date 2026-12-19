@@ -303,7 +303,13 @@ export function parseSave(text: string): ParsedSave {
         if (it.identifier === 'powerblock' || hasKey(it, 'ENERGY_CELL') || hasKey(it, 'MACHINE')) floor.push({ ...withNo(bayItem(it, byUuid)), x: 0, y: 0, rot: 0 })
       const location = parent.has(p.uuid) ? placeName.get(p.uuid)! : label
       const name = it.name || it.identifier
-      const key = `${it.identifier}\n${name}\n${location}`
+      // what the save marks on the item itself, as the game tags it (no guess at what the police do about it)
+      const level = value(it, 'CONTRABAND_LEVEL')?.valueInt
+      const flags = [
+        hasKey(it, 'CONTRABAND') ? `Contraband${level ? ` level ${level}` : ''}` : hasKey(it, 'RESTRICTED_1') ? 'Restricted' : '',
+        hasKey(it, 'STOLEN_TAG') ? 'Stolen' : '',
+      ].filter(Boolean)
+      const key = `${it.identifier}\n${name}\n${location}\n${flags}`
       const row = inventory.get(key)
       const count = Math.max(1, Math.round(it.unitCount ?? 1))
       if (row) {
@@ -319,7 +325,7 @@ export function parseSave(text: string): ParsedSave {
           unitCost: 0,
           unitValue: Math.max(0, it.unitValue ?? 0), // unverified: which save value is the shop price
           location,
-          notes: `Game id: ${it.identifier}`,
+          notes: [`Game id: ${it.identifier}`, ...flags].join(' · '),
         })
 
       if (it.identifier.startsWith('machine_bay')) {

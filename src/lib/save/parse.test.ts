@@ -218,3 +218,12 @@ it('gives same-named machines one save-order number in the bay, Modules and Wher
   expect(s.machines[0].machineId).toBe('water-purifier')
   expect(s.inventory.find((i) => i.name === 'Water Filter')!.location).toBe('Water Purifier 1')
 })
+
+it('notes what the save marks contraband, restricted or stolen, and keeps those apart from clean ones', () => {
+  const inv = { saveItems: [item('root', 'save_bag', 'Bag', { childItems: ['a', 'b', 'c'] }),
+    item('a', 'sec_keycard', 'Keycard', { _keys: [feat('CONTRABAND'), feat('CONTRABAND_LEVEL'), feat('STOLEN_TAG')], _values: [val('CONTRABAND_LEVEL', 2)] }),
+    item('b', 'sec_keycard', 'Keycard'),
+    item('c', 'ammo', 'Ammo', { _keys: [feat('RESTRICTED_1')] })] }
+  const s = parseSave(JSON.stringify({ playerStore: { value: { saveVersion: 'VERSION 100-Rev13', mainInvJSON: JSON.stringify(inv) } } }))
+  expect(s.inventory.map((i) => i.notes)).toEqual(['Game id: sec_keycard · Contraband level 2 · Stolen', 'Game id: sec_keycard', 'Game id: ammo · Restricted'])
+})
