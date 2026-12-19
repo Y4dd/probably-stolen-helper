@@ -38,6 +38,9 @@ const MODULE_NAMES = new Set([...MODULES.map((m) => m.name), ...['node', 'node-s
 const gameCategory = (name: string) => findCatalogItem(CATALOG, name)?.category ?? (MODULE_NAMES.has(name.trim().toLowerCase()) ? 'Modules' : '')
 const catName = (c: string) => c || 'Not sorted'
 const MARKS = ['Contraband', 'Restricted', 'Stolen']
+// the save import writes these marks into notes (lib/save/parse.ts); a group shows any its places carry
+const Marks = ({ items }: { items: Item[] }) => MARKS.filter((m) => items.some((it) => it.notes.includes(m)))
+  .map((m) => <span key={m} className="sticker tone-warn" title={`The save marks ${items.length > 1 ? 'some of it' : 'it'} ${m.toLowerCase()}`}>{m}</span>)
 
 // One spelling per place: "Vending fountain" and "Vending Fountain" are one place, shown as the spelling most lines use.
 function placeSpelling(items: Item[]): (loc: string) => string {
@@ -650,6 +653,7 @@ export default function Inventory() {
                                 <span className="inv-name"><Hit text={name} q={q} /></span>
                               </button>
                               <CatTag category={b[0].category} />
+                              <Marks items={b} />
                             </span>
                             <Sub parts={[sortKey === 'unitValue' && worthRange && `worth ${worthRange}`, `in ${b.length} places`]} category={b[0].category} /></th>
                             {/* the total sits where a stepper's count does; each place's own stepper is one row down, once opened */}
@@ -676,8 +680,7 @@ export default function Inventory() {
                                 : <span className="inv-name"><Hit text={it.name} q={q} /></span>}
                             </button>
                             {!member && <CatTag category={it.category} />}
-                            {/* the save import writes these marks into notes (lib/save/parse.ts) */}
-                            {!member && MARKS.filter((m) => it.notes.includes(m)).map((m) => <span key={m} className="sticker tone-warn" title={`The save marks it ${m.toLowerCase()}`}>{m}</span>)}
+                            <Marks items={[it]} />
                           </span>
                           {!member && <Sub parts={[sortKey === 'unitValue' && it.unitValue > 0 && worthText(it.unitValue), it.location]} category={it.category} />}</th>
                           <td className="inv-qty">

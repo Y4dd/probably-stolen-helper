@@ -382,12 +382,14 @@ export default function BayEditor() {
 
   const viewing = !!proposal && !peek
   // a bay's number only when two share a name
-  const bayOptions = store.bays.map((b, i) => <option key={i} value={i}>{store.bays.filter((o) => o.name === b.name).length > 1 ? `${b.name} (${i + 1})` : b.name}</option>)
+  const bayLabel = (i: number) => { const b = store.bays[i]; return store.bays.filter((o) => o.name === b.name).length > 1 ? `${b.name} (${i + 1})` : b.name }
+  const bayOptions = store.bays.map((_, i) => <option key={i} value={i}>{bayLabel(i)}</option>)
   const shown = viewing ? (proposal.all?.[pv]?.items ?? proposal.items) : bay.items
   // the other bays as they are (or as the proposal leaves them), so a full cell can go to a machine there
   const otherBays = useMemo(() => {
     const at = proposal?.all ? pv : store.active
-    return (viewing ? proposal.all ?? [] : store.bays).filter((_, i) => i !== at)
+    const named = (viewing ? proposal.all ?? [] : store.bays).map((b, i) => ({ ...b, name: store.bays[i] ? bayLabel(i) : b.name }))
+    return named.filter((_, i) => i !== at)
   }, [viewing, proposal, pv, store])
   const res = useMemo(() => results({ items: shown, psu: bay.psu }, otherBays), [shown, bay.psu, otherBays])
   const shownCharged = new Map(res.charged.map((r) => [r.item.uid, r.blocs]))
@@ -398,7 +400,7 @@ export default function BayEditor() {
   // where a full loose cell should go (results.ts picks the machine)
   const fullSays = (f: FullCell) => !f.into
     ? 'Sell it, or keep it for a machine that runs low'
-    : `Swap into ${f.into.name}${f.bay ? ` in ${f.bay}` : dupNo(f.into)}${f.nights !== null ? `, out in ${f.nights} night${f.nights === 1 ? '' : 's'}` : ` (${f.into.charge!.now} of ${f.into.charge!.max} kJ)`}`
+    : `Swap into ${f.into.name}${partNo(otherBays.find((b) => b.items.includes(f.into!))?.items ?? shown, f.into)}${f.bay ? ` in ${f.bay}` : ''}${f.nights !== null ? `, out in ${f.nights} night${f.nights === 1 ? '' : 's'}` : ` (${f.into.charge!.now} of ${f.into.charge!.max} kJ)`}`
   const selSays = (it: BayItem) => {
     const n = shownLinks.filter((l) => l.bloc === it.uid || l.target === it.uid).length
     if (it.kind === 'bloc') return n ? `feeds ${n} part${n > 1 ? 's' : ''}, +${n * per} kJ` : 'feeds nothing here'

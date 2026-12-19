@@ -44,7 +44,7 @@ export function results(bay: Pick<Bay, 'items' | 'psu'>, others: Pick<Bay, 'item
     const c = b === bay ? charged : scoreBay(b).charged
     for (const it of b.items) if (it.kind === 'target' && it.need && it.charge) {
       fed.set(it, (c.get(it.uid) ?? 0) * kjPerBloc(b))
-      if (name) where.set(it, name)
+      if (b !== bay) where.set(it, name)
     }
   }
   const machines = [...fed.keys()]
