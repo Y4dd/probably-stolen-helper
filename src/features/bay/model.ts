@@ -25,7 +25,8 @@ export type BayItem = {
 }
 /** psu: the shop has the Commercial Grade Power Supply Unit service, so each PowerBloc side gives 4 kJ, not 2. */
 export type Bay = { name: string; w: number; h: number; items: BayItem[]; psu?: boolean }
-export type BayStore = { bays: Bay[]; active: number } // value of "bay:layout"
+/** floor: PowerBlocs, cells and machines lying on the shop floor at the last save, which auto-arrange may bring in. */
+export type BayStore = { bays: Bay[]; active: number; floor?: BayItem[] } // value of "bay:layout"
 
 export const STORE_KEY = 'bay:layout'
 export const KJ_PER_PAIR = 2 // without the Commercial Grade PSU
@@ -295,7 +296,8 @@ export function normalizeStore(raw: unknown, fallback: () => BayStore = defaultS
     bays.push(bay)
   }
   if (!bays.length) return fallback()
-  return { bays, active: int(r.active, 0, bays.length - 1) ? (r.active as number) : 0 }
+  const floor = (Array.isArray(r.floor) ? r.floor : []).flatMap((v) => cleanItem(v) ?? [])
+  return { bays, active: int(r.active, 0, bays.length - 1) ? (r.active as number) : 0, ...(floor.length && { floor }) }
 }
 
 // True when a bay still holds the built-in example layout (same items in the same spots; uids and the

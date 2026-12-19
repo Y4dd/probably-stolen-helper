@@ -26,7 +26,9 @@ const item = (uuid: string, identifier: string, name: string, extra: object = {}
 
 const mainInv = {
   saveItems: [
-    item('root', 'save_bag', 'Bag', { childItems: ['bay', 'loose', 'spare'] }),
+    item('root', 'save_bag', 'Bag', { childItems: ['bay', 'loose', 'spare', 'floorpb', 'floorbox'] }),
+    item('floorpb', 'powerblock', 'PowerBloc', { ...shape(2, 2, 7, 5), _keys: [feat('MACHINE')] }),
+    item('floorbox', 'storage_coordinator', 'Storage Coordinator', { _keys: [feat('MACHINE'), feat('STORAGE_COORDINATOR_TAG')] }),
     item('bay', 'machine_bay_ext', 'Machine Bay (Expanded)', { childItems: ['pb', 'hydro', 'cell', 'conv', 'mod', 'mirage'] }),
     item('pb', 'powerblock', 'PowerBloc', shape(2, 2, 0, 0)),
     item('hydro', 'hydroponic', 'Hydroponic System', { ...shape(3, 4, 2, 0, 3), _keys: [feat('MACHINE')], _values: [val('MODULE_UPGRADE_STAGE_INT', 1)], childItems: ['inner', 'm1', 'n1'] }),
@@ -107,7 +109,7 @@ describe('parseSave', () => {
     expect(save.version).toBe('VERSION 100-Rev13')
     const water = save.inventory.find((i) => i.notes === 'Game id: bottled_water')!
     expect(water).toMatchObject({ name: 'Water {1:"x"}', quantity: 3, location: 'Shop floor' })
-    expect(save.inventory.find((i) => i.notes === 'Game id: powerblock')!.location).toBe('Machine Bay (Expanded)')
+    expect(save.inventory.filter((i) => i.notes === 'Game id: powerblock').map((i) => i.location).sort()).toEqual(['Machine Bay (Expanded)', 'Shop floor'])
     expect(save.inventory.find((i) => i.name === 'Sold TV')).toBeUndefined()
     expect(save.inventory.find((i) => i.notes === 'Game id: save_bag')).toBeUndefined()
   })
@@ -154,5 +156,13 @@ describe('machines on a Current Converter', () => {
     expect(mirage.need).toBeUndefined()
     // and the Machine Bay's storage keeps it
     expect(normalizeStore({ bays: parseSave(fixture()).bays, active: 0 }).bays[0].items.find((i) => i.uid === 'mirage')!.converter).toEqual({ draw: 16, rate: 1 })
+  })
+})
+
+describe('the shop floor', () => {
+  it('lists PowerBlocs, cells and machines lying on it, not storage or what sits inside bays', () => {
+    const { floor } = parseSave(fixture())
+    expect(floor.map((i) => i.uid)).toEqual(['floorpb'])
+    expect(floor[0]).toMatchObject({ kind: 'bloc', x: 0, y: 0 })
   })
 })

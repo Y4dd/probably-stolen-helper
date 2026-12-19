@@ -85,7 +85,7 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
   function loadBay() {
     const bays = save?.data.bays ?? []
     if (!bays.length) return
-    const store = nextBayStore(bays)
+    const store = nextBayStore(bays, save?.data.floor)
     // the same bay fills Energy's Power monitor, so Tonight can answer without a trip to Energy; one Undo reverts both
     const machines = energyFromBay(get(ENERGY_KEY), store)
     apply(

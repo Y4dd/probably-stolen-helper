@@ -1,7 +1,7 @@
 // Writes an imported save into the tabs' existing localStorage keys, with a one-step undo.
 // Pure apart from the Storage passed in, so it is tested without a browser.
 import { newId, type Item } from '../../features/inventory/inventory'
-import { normalizeStore, type Bay } from '../../features/bay/model'
+import { normalizeStore, type Bay, type BayItem } from '../../features/bay/model'
 import type { Piece } from '../../features/modules/layout'
 import type { SaveMachine, SaveModule } from './parse'
 
@@ -33,8 +33,8 @@ export function nextInventory(prevRaw: string | null, items: Item[], mode: 'add'
 
 /** New "bay:layout" value: the imported bay replaces the active bay; a missing or broken store becomes just this bay. */
 /** The save's bays replace every bay in the app, so the Machine Bay mirrors the shop. */
-export function nextBayStore(bays: Bay[]) {
-  return normalizeStore({ bays, active: 0 })
+export function nextBayStore(bays: Bay[], floor: BayItem[] = []) {
+  return normalizeStore({ bays, active: 0, floor })
 }
 
 export const MODULES_KEY = 'modules:owned'

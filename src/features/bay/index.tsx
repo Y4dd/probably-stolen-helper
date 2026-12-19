@@ -16,12 +16,13 @@ import { bayPower, powerSplit } from '../../lib/bayPower'
 import { statTag } from '../modules/helpers'
 import { GROUP_WEIGHT, joinBays, splitSummary } from './acrossBays'
 import { combineBays } from '../../lib/combineBays'
+import { broughtSay, floorLeft, fromFloor, keepHelpful, placeFloor } from './floor'
 import { applySwaps, asBattery, asConverter, chooseSwap, converterSwaps, type ConverterSwap } from './converters'
 import './bay.css'
 
 type Drag = { item: BayItem; fromGrid: boolean; ox: number; oy: number; sx: number; sy: number; px: number; py: number; moved: boolean; at?: { inside: boolean; x: number; y: number } }
 // all: every bay, when the search ran across all of them (items is then the open bay's part of it)
-type Proposal = { items: BayItem[]; kj: number; from: number; value: number; fromValue: number; moved?: number; text?: string; all?: Bay[]; across?: { name: string; to: string }[]; lead?: string; swaps?: string[] }
+type Proposal = { items: BayItem[]; kj: number; from: number; value: number; fromValue: number; moved?: number; text?: string; all?: Bay[]; across?: { name: string; to: string }[]; lead?: string; swaps?: string[]; brought?: { item: BayItem; to: string }[]; noRoom?: BayItem[]; floorLeft?: BayItem[] }
 
 // Parts read from a save keep the save's own ids ("powerblock"), so the parts list counts them by catalog name.
 const catalogIdOf = (it: Pick<BayItem, 'catalogId' | 'name'>) => CATALOG.find((c) => c.name === it.name)?.catalogId ?? it.catalogId
@@ -52,6 +53,7 @@ export default function BayEditor() {
   const [effort, setEffort] = useLocalStorage<keyof typeof EFFORT>('bay:effort', 'normal')
   const [goal, setGoal] = useLocalStorage<Goal>('bay:goal', 'machines')
   const [together, setTogether] = useLocalStorage('bay:together', true) // keep a category's machines in one bay
+  const [useFloorParts, setUseFloorParts] = useLocalStorage('bay:floor', false) // bring PowerBlocs, cells and machines in from the shop floor
   const [convSwap, setConvSwap] = useLocalStorage('bay:converters', false) // feed Current Converter machines too, and say when a cell can replace the converter
   const [kept, setKept] = useLocalStorage('bay:exampleKept', false)
   const [query, setQuery] = useState('')
@@ -254,7 +256,7 @@ export default function BayEditor() {
   const finish = (msg: string) => {
     stop()
     const b = best.current
-    if (b && (b.value > b.fromValue || b.lead || b.swaps)) { setPv(store.active); setProposal(b) }
+    if (b && (b.value > b.fromValue || b.lead || b.swaps || b.brought?.length)) { setPv(store.active); setProposal(b) }
     else setHint(msg)
   }
   // Several searches side by side, each with its own seed; the best (then the one with fewest moves) wins.
@@ -266,31 +268,41 @@ export default function BayEditor() {
     const its = new Array<number>(SEARCHES).fill(0)
     const extra: Bay = { name: `Machine Bay (Expanded) ${store.bays.length + 1}`, w: 11, h: 14, items: [], ...(bay.psu ? { psu: true } : {}) }
     // "Swap converters for cells": each set of bays is searched twice, as it is and with converter machines fed
-    const swapping = convSwap && store.bays.some((b) => b.items.some((i) => i.converter))
+    // "Use parts from the shop floor": floor parts start in the first free spots of every set of bays
+    const floor = useFloorParts ? store.floor ?? [] : []
+    const swapping = convSwap && [...store.bays.flatMap((b) => b.items), ...floor].some((i) => i.converter)
     const per = swapping ? 2 : 1
-    const runs = (compare ? [store.bays, [...store.bays, extra]] : [store.bays]).flatMap((own) => (swapping ? [false, true] : [false]).map((swap) => {
+    const runs = (compare ? [store.bays, [...store.bays, extra]] : [store.bays]).flatMap((have) => (swapping ? [false, true] : [false]).map((swap) => {
+      const { bays: own, noRoom } = floor.length ? placeFloor(have, floor) : { bays: have, noRoom: [] }
       const bays = swap ? own.map((b) => ({ ...b, items: asBattery(b.items) })) : own
       const joined = bays.length > 1 ? joinBays(bays) : null
       const src = joined?.bay ?? bays[0]
       const groups = joined && together ? joined.groups(GROUP_WEIGHT) : undefined
       const sc = scoreBay(src, goal)
       const start = { kj: sc.kj, value: sc.value - (groups ? groupCost(src.items, groups) * GROUP_WEIGHT : 0) }
-      return { bays, joined, src, groups, start, swap, top: null as AnnealResult | null, best: null as Proposal | null, conv: [] as ConverterSwap[] }
+      return { bays, joined, src, groups, start, swap, noRoom, top: null as AnnealResult | null, best: null as Proposal | null, conv: [] as ConverterSwap[] }
     }))
-    const mine = runs[0].start
+    const mine = floor.length ? { kj: scoreBay(combineBays(store.bays)!).kj } : runs[0].start // your kJ now, floor parts not counted
+    // floor parts that do nothing go back to the floor; consumed: floor cells fitted into a converter machine
+    const withFloor = (p: Proposal | null, v: number, consumed: string[] = []): Proposal | null => {
+      if (!p?.all || !floor.length) return p
+      const { bays: all, brought } = keepHelpful(p.all)
+      return { ...p, all, items: all[store.active].items, brought, noRoom: runs[v * per].noRoom, floorLeft: floorLeft(floor, all, consumed) }
+    }
     // the layout to show for set v: with the swap only when it feeds every converter machine and costs the others nothing
     const chosen = (v: number): Proposal | null => {
       const off = runs[v * per], on = runs[v * per + 1]
-      if (!on?.best || !off.best) return off.best
+      if (!on?.best || !off.best) return withFloor(off.best, v)
       const fedOf = (p: Proposal) => bayPower(p.all ? combineBays(p.all)! : { ...bay, items: p.items }).fed
       const c = chooseSwap(fedOf(off.best), fedOf(on.best), on.conv, on.best.all ?? on.bays)
-      if (c.use === 'off') return { ...off.best, swaps: c.say }
+      if (c.use === 'off') return withFloor({ ...off.best, swaps: c.say }, v)
       // with the swap, Apply stores each machine holding its cell and that loose cell gone; without it, the converters
       // stay in and PowerBlocs beside them charge nothing. Either way kJ is counted as the shop will have it.
       const all = on.best.all && c.swap ? applySwaps(on.best.all, on.conv) : on.best.all
       const items = all ? all[store.active].items : c.swap ? applySwaps([{ ...on.bays[0], items: on.best.items }], on.conv)[0].items : on.best.items
       const kj = scoreBay(all ? combineBays(all)! : { ...bay, items }).kj
-      return { ...on.best, items, ...(all && { all }), kj, swaps: c.say }
+      const consumed = c.swap ? on.conv.flatMap((s) => (s.cell && fromFloor(s.cell.item) ? [s.cell.item.uid] : [])) : []
+      return withFloor({ ...on.best, items, ...(all && { all }), kj, swaps: c.say }, v, consumed)
     }
     let left = SEARCHES
     setProgress({ it: 0, total, kj: mine.kj })
@@ -304,10 +316,11 @@ export default function BayEditor() {
         its[k] = m.it
         if (m.type !== 'tick') {
           const top = (run.top = run.top ? better(run.top, m) : m)
-          const all = run.joined?.split(top.items).map((b) => ({ ...b, items: asConverter(b.items) }))
+          // with floor parts every proposal carries all its bays, so Apply can also say what left the floor
+          const all = run.joined?.split(top.items).map((b) => ({ ...b, items: asConverter(b.items) })) ?? (floor.length ? [{ ...run.bays[0], items: asConverter(top.items) }] : undefined)
           const items = asConverter(all ? all[store.active].items : top.items)
           if (run.swap) run.conv = converterSwaps(all ?? [{ ...run.bays[0], items }])
-          run.best = { items, kj: top.kj, from: mine.kj, value: top.value, fromValue: run.start.value, moved: top.moved, ...(all && run.joined ? { all, across: run.joined.changed(top.items) } : {}) }
+          run.best = { items, kj: top.kj, from: mine.kj, value: top.value, fromValue: run.start.value, moved: top.moved - top.items.filter((i) => fromFloor(i) && ((s) => !!s && (s.x !== i.x || s.y !== i.y || s.rot !== i.rot))(run.src.items.find((o) => o.uid === i.uid))).length, ...(all ? { all, ...(run.joined && { across: run.joined.changed(top.items.filter((i) => !fromFloor(i))) }) } : {}) }
           if (!compare) best.current = chosen(0)
         }
         if (m.type === 'done' && --left === 0) {
@@ -360,10 +373,11 @@ export default function BayEditor() {
     // parts that change bay have to be carried across in the game, so name them
     const tally = new Map<string, number>()
     for (const c of proposal.across ?? []) tally.set(`${c.name} to ${c.to}`, (tally.get(`${c.name} to ${c.to}`) ?? 0) + 1)
+    const floorSay = proposal.brought?.length ? ` Bring in from the shop floor: ${broughtSay(proposal.brought)}.` : ''
     const across = tally.size ? ` Into another bay: ${[...tally].map(([t, n]) => (n > 1 ? `${n} x ${t}` : t)).join(', ')}.` : ''
     const sum = proposal.all && together ? splitSummary(proposal.all) : null
     const groupsSay = sum ? ` ${sum.bays.join('. ')}.${sum.split.length ? ` Still split, because keeping ${sum.split.join(' and ')} together cost too much power.` : ''}` : ''
-    return `${proposal.lead ? `${proposal.lead} ` : ''}A layout with ${proposal.kj} kJ a night${proposal.all ? ' across your bays' : ''}${d > 0 ? `, ${d} more than yours` : d < 0 ? `, ${-d} less than yours` : ''}${g > 0 ? `, and machines get ${g} kJ more of the power they draw` : ''}.${mv}${across}${groupsSay}`
+    return `${proposal.lead ? `${proposal.lead} ` : ''}A layout with ${proposal.kj} kJ a night${proposal.all ? ' across your bays' : ''}${d > 0 ? `, ${d} more than yours` : d < 0 ? `, ${-d} less than yours` : ''}${g > 0 ? `, and machines get ${g} kJ more of the power they draw` : ''}.${mv}${floorSay}${across}${groupsSay}`
   })()
 
   const viewing = !!proposal && !peek
@@ -455,7 +469,7 @@ export default function BayEditor() {
     if (!proposal) return
     if (proposal.all) {
       setUndo(store)
-      setRaw({ ...store, bays: proposal.all, active: pv }) // every bay in one write, so one Undo takes it all back
+      setRaw({ ...store, bays: proposal.all, active: pv, ...(proposal.floorLeft && { floor: proposal.floorLeft }) }) // every bay in one write, so one Undo takes it all back
       const msg = `Applied across your bays: ${proposal.kj} kJ a night.`
       setHint(msg)
       saidBySave.current = msg
@@ -629,7 +643,13 @@ export default function BayEditor() {
                     <span>Keep kinds together</span>
                   </label>
                 )}
-                {pool.some((i) => i.converter) && (
+                {!!store.floor?.length && (
+                  <label className="bay-longer bay-check" title="PowerBlocs, cells and machines lying on the shop floor at your last save join auto-arrange; the result says which to carry in">
+                    <input type="checkbox" checked={useFloorParts} onChange={(e) => setUseFloorParts(e.target.checked)} />
+                    <span>Use parts from the shop floor</span>
+                  </label>
+                )}
+                {[...pool, ...(useFloorParts ? store.floor ?? [] : [])].some((i) => i.converter) && (
                   <label className="bay-longer bay-check" title="Machines on a Current Converter get PowerBlocs too, and the result says when a cell can replace the converter">
                     <input type="checkbox" checked={convSwap} onChange={(e) => setConvSwap(e.target.checked)} />
                     <span>Swap converters for cells</span>
@@ -812,6 +832,15 @@ export default function BayEditor() {
               ))
             ) : (
               <p className="fine bay-res-none">Nothing is charged yet. Put chargeable items next to a PowerBloc&apos;s sides.</p>
+            )}
+
+            {viewing && (!!proposal.brought?.length || !!proposal.floorLeft?.length || !!proposal.noRoom?.length) && (
+              <div className="bay-res-sec">
+                <h3 className="label">Shop floor</h3>
+                {!!proposal.brought?.length && <p className="fine">Bring in: {broughtSay(proposal.brought)}.</p>}
+                {!!proposal.floorLeft?.some((f) => !proposal.noRoom?.includes(f)) && <p className="fine">Leave on the floor, they would charge or feed nothing here: {broughtSay(proposal.floorLeft.filter((f) => !proposal.noRoom?.includes(f)).map((item) => ({ item, to: 'the floor' }))).replace(/ to the floor/g, '')}.</p>}
+                {!!proposal.noRoom?.length && <p className="fine">No room in your bays for: {proposal.noRoom.map((i) => i.name).join(', ')}.</p>}
+              </div>
             )}
 
             {viewing && !!proposal.swaps?.length && (

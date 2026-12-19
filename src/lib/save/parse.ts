@@ -18,7 +18,8 @@ export type SaveModule = {
   universal: boolean // false for machine-only modules (solvent recovery, DNA filter...), which can't move
 }
 export type SaveMachine = { name: string; machineId: string | null; stage: 1 | 2 | 3; modules: SaveModule[] }
-export type ParsedSave = { version: string; inventory: Item[]; bays: Bay[]; machines: SaveMachine[]; spareModules: SaveModule[] }
+/** floor: PowerBlocs, Energy Cells and machines lying loose on the shop floor (not in a bay, crate or storage). */
+export type ParsedSave = { version: string; inventory: Item[]; bays: Bay[]; machines: SaveMachine[]; spareModules: SaveModule[]; floor: BayItem[] }
 
 export class SaveError extends Error {}
 
@@ -235,6 +236,7 @@ export function parseSave(text: string): ParsedSave {
   const bays: Bay[] = []
   const machines: SaveMachine[] = []
   const spareModules: SaveModule[] = []
+  const floor: BayItem[] = []
   for (const [field, label] of Object.entries(INVENTORIES)) {
     const raw = store[field]
     if (typeof raw !== 'string') continue
@@ -263,6 +265,9 @@ export function parseSave(text: string): ParsedSave {
           if (m?.universal) spareModules.push(m)
         }
       }
+      // on the shop floor itself: its parent is the inventory root. Storage (bays, crates, the coordinator) stays out.
+      if (field === 'mainInvJSON' && !parent.has(p.uuid) && !it._keys?.some((k) => /STORAGE|CONTAINER/.test(typeof k === 'string' ? k : (k as Feature)?.['<identifier>k__BackingField'] ?? '')))
+        if (it.identifier === 'powerblock' || hasKey(it, 'ENERGY_CELL') || hasKey(it, 'MACHINE')) floor.push({ ...bayItem(it, byUuid), x: 0, y: 0, rot: 0 })
       const location = parent.has(p.uuid) ? p.name || p.identifier : label
       const name = it.name || it.identifier
       const key = `${it.identifier}\n${name}\n${location}`
@@ -295,5 +300,5 @@ export function parseSave(text: string): ParsedSave {
   }
   number(bays)
   number(machines)
-  return { version, inventory: [...inventory.values()], bays, machines, spareModules }
+  return { version, inventory: [...inventory.values()], bays, machines, spareModules, floor }
 }

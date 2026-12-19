@@ -58,7 +58,7 @@ export function converterSwaps(bays: Bay[]): ConverterSwap[] {
 export function chooseSwap(fedOff: number, fedOn: number, swaps: ConverterSwap[], bays: Bay[]): { use: 'off' | 'on'; swap: boolean; say: string[] } {
   const all = swaps.every((s) => s.supply >= s.draw)
   if (all && fedOn >= fedOff) return { use: 'on', swap: true, say: swaps.map((s) => swapSay(s, bays)) }
-  const where = (s: ConverterSwap) => (bays.length > 1 ? ` (${s.bay})` : '')
+  const where = (s: ConverterSwap) => (String(s.machine.uid).startsWith('floor:') ? ' (on the shop floor)' : bays.length > 1 ? ` (${s.bay})` : '')
   return {
     use: fedOn > fedOff ? 'on' : 'off',
     swap: false,
@@ -70,11 +70,11 @@ export function chooseSwap(fedOff: number, fedOn: number, swaps: ConverterSwap[]
 
 /** One sentence per converter machine, for the proposal. */
 export function swapSay(s: ConverterSwap, bays: Bay[]): string {
-  const where = bays.length > 1 ? ` (${s.bay})` : ''
+  const where = String(s.machine.uid).startsWith('floor:') ? ' (on the shop floor)' : bays.length > 1 ? ` (${s.bay})` : ''
   if (s.supply < s.draw)
     return `${s.machine.name}${where}: keep its Current Converter. The best layout found gives it only ${s.supply} of the ${s.draw} kJ it draws a night.`
   const cell = s.cell
-    ? `fit the ${s.cell.item.name}${s.cell.item.charge ? ` at ${s.cell.item.charge.now}/${s.cell.item.charge.max} kJ` : ''}${bays.length > 1 ? ` from ${s.cell.bay}` : ''}${s.cell.blocs ? ` (it loses ${s.cell.blocs} PowerBloc side${s.cell.blocs > 1 ? 's' : ''} of charging)` : ''}`
+    ? `fit the ${s.cell.item.name}${s.cell.item.charge ? ` at ${s.cell.item.charge.now}/${s.cell.item.charge.max} kJ` : ''}${String(s.cell.item.uid).startsWith('floor:') ? ' from the shop floor' : bays.length > 1 ? ` from ${s.cell.bay}` : ''}${s.cell.blocs ? ` (it loses ${s.cell.blocs} PowerBloc side${s.cell.blocs > 1 ? 's' : ''} of charging)` : ''}`
     : 'fit an Energy Cell (none spare in your bays, so buy one)'
   return `${s.machine.name}${where}: swap its Current Converter for a cell: ${cell}. PowerBlocs give it ${s.supply} kJ a night for the ${s.draw} it draws, ${s.supply - s.draw} to spare, and you stop paying about ${s.credits} credits a night.`
 }
