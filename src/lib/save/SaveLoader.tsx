@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react'
 import { STORE_KEY } from '../../features/bay/model'
 import { parseSave, SaveError, type ParsedSave } from './parse'
-import { INVENTORY_KEY, MODULES_KEY, SAVE_FOLDER, SHOP_KEY, SPARES_KEY, toShop, nextBayStore, nextInventory, nextModules, readSaveRecord, SAVE_KEY, toPieces, undo, write, type SaveRecord, type Snapshot } from './apply'
+import { INVENTORY_KEY, MODULES_KEY, SAVE_FOLDER, SHOP_KEY, SPARES_KEY, toShop, nextBayStore, nextInventory, nextModules, readSaveRecord, SAVE_KEY, IMPORT_VERSION, staleImport, toPieces, undo, write, type SaveRecord, type Snapshot } from './apply'
 import { OPEN_EVENT } from './open'
 import { ENERGY_KEY, energyFromBay } from './energyFill'
 import { ago } from '../../features/tonight/summary'
@@ -57,7 +57,7 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
 
   function apply(values: Record<string, unknown>, text: string) {
     if (!save) return
-    const record: SaveRecord = { fileName: save.file, at: Date.now(), items: save.data.inventory.length, bays: save.data.bays.length }
+    const record: SaveRecord = { fileName: save.file, at: Date.now(), items: save.data.inventory.length, bays: save.data.bays.length, v: IMPORT_VERSION }
     try {
       setDone({ text, snap: write(localStorage, { ...values, [SAVE_KEY]: record }) })
     } catch {
@@ -110,6 +110,25 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
     )
   }
 
+  // The one obvious step: everything the save holds, in one write, so one Undo puts it all back.
+  function loadAll() {
+    if (!save) return
+    const d = save.data
+    const prevInv = get(INVENTORY_KEY)
+    if (prevInv && prevInv !== '[]' && !confirm('Replace your inventory, Machine Bay and module plan with what is in this save?')) return
+    const store = d.bays.length ? nextBayStore(d.bays, d.floor) : null
+    const energy = store && energyFromBay(get(ENERGY_KEY), store)
+    apply(
+      {
+        [INVENTORY_KEY]: nextInventory(prevInv, d.inventory, 'replace'),
+        ...(store && { [STORE_KEY]: store }),
+        ...(energy && { [ENERGY_KEY]: energy }),
+        ...(d.machines.length && { [SHOP_KEY]: toShop(d.machines, d.spareModules), 'modules:view': 'shop' }),
+      },
+      `Loaded ${plural(d.inventory.length, 'item')}${store ? `, ${plural(d.bays.length, 'bay')}` : ''}${d.machines.length ? ` and the modules of ${plural(d.machines.length, 'machine')}` : ''} from ${save.file}.`,
+    )
+  }
+
   function loadShop() {
     if (!save) return
     apply({ [SHOP_KEY]: toShop(save.data.machines, save.data.spareModules), 'modules:view': 'shop' }, 'Loaded every machine and spare module into Modules. It opens on the Whole shop view to share them out.')
@@ -147,7 +166,7 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
           <Icon name="save" />
           <span className="save-loader-label">
             <b>{label}</b>
-            <span className="save-status-file">{loaded ? `${loaded.fileName}, loaded ${ago(loaded.at, Date.now())}` : 'No save loaded yet'}</span>
+            <span className="save-status-file">{staleImport(loaded) ? 'Load it again: the helper reads more from it now' : loaded ? `${loaded.fileName}, loaded ${ago(loaded.at, Date.now())}` : 'No save loaded yet'}</span>
           </span>
         </button>
       </div>
@@ -163,7 +182,7 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
         </div>
         <div className="win-body">
         <p className="save-loader-row">
-          <button ref={chooseRef} type="button" className="primary" onClick={() => fileRef.current?.click()}>
+          <button ref={chooseRef} type="button" className={data ? undefined : 'primary'} onClick={() => fileRef.current?.click()}>
             Choose save file
           </button>
           <input ref={fileRef} type="file" accept=".es3" hidden onChange={pick} />
@@ -191,6 +210,12 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
             <p>
               Found {plural(data.inventory.length, 'item')}, {plural(data.bays.length, 'machine bay')} and {plural(machines.length, 'machine')} with modules in {save.file}.
             </p>
+            <p className="save-loader-row">
+              <button type="button" className="primary" onClick={loadAll}>Load everything</button>
+              <span className="muted">Inventory, Machine Bay, Energy and modules.</span>
+            </p>
+            <details className="fold">
+            <summary>Load only part of it</summary>
             {data.inventory.length > 0 && (
               <p className="save-loader-row">
                 <button type="button" onClick={() => addInventory('add')}>Add to inventory</button>
@@ -212,6 +237,7 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
                 <button type="button" onClick={loadShop}>Load every machine's modules</button>
               </p>
             )}
+            </details>
           </div>
         )}
         <p className="save-loader-row" role="status">

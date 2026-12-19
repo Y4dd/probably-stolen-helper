@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextBayStore, nextInventory, readSaveRecord, undo, write } from './apply'
+import { IMPORT_VERSION, nextBayStore, nextInventory, readSaveRecord, staleImport, undo, write } from './apply'
 import type { Item } from '../../features/inventory/inventory'
 import type { Bay } from '../../features/bay/model'
 
@@ -76,5 +76,13 @@ describe('nextBayStore with the shop floor', () => {
     const s = nextBayStore([{ name: 'Bay', w: 4, h: 4, items: [] }], [pb])
     expect(s.floor).toEqual([pb])
     expect(nextBayStore([{ name: 'Bay', w: 4, h: 4, items: [] }]).floor).toBeUndefined()
+  })
+})
+
+describe('staleImport', () => {
+  it('asks for a reload only when an import predates the current importer', () => {
+    expect(staleImport(null)).toBe(false)
+    expect(staleImport({ fileName: 'a', at: 1, items: 0, bays: 0 })).toBe(true)
+    expect(staleImport({ fileName: 'a', at: 1, items: 0, bays: 0, v: IMPORT_VERSION })).toBe(false)
   })
 })
