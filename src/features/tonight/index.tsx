@@ -65,6 +65,8 @@ type Short = { uid: string; name: string; color: string; fed: number; need: numb
  * Energy's nights ride along only when its row is surely the same tile: the names pair through machineNames, Energy
  * has as many rows of that name as the bay has tiles, and the row still gets what the tile gets. Otherwise "—".
  */
+const nightsOf = (s: Short) => ('n' in s.nights ? s.nights.n : Infinity)
+
 function shortOf(bay: Bay, ms: Machine[], names: Map<string, string>): Short[] {
   const got = new Map(results(bay).charged.map((r) => [r.item.uid, r.kj]))
   const tiles = bay.items.filter((it) => it.kind === 'target')
@@ -86,7 +88,8 @@ function shortOf(bay: Bay, ms: Machine[], names: Map<string, string>): Short[] {
         : { none: 'Energy has no power use for it yet' }
       return [{ uid: it.uid, name, color: colorOfPart(it), fed, need: it.need, nights }]
     })
-    .sort((a, b) => b.need - b.fed - (a.need - a.fed))
+    // first to run dry first, then the biggest shortfall
+    .sort((a, b) => nightsOf(a) - nightsOf(b) || b.need - b.fed - (a.need - a.fed))
 }
 
 /** One line of "Your night": icon plate, name with at most one sticker, one fine line, then a figure or a step. */

@@ -169,3 +169,18 @@ describe('applyBay uses the Machine Bay draw', () => {
     expect(out[0]).toMatchObject({ draw: 10, received: 4 })
   })
 })
+
+describe('applyBay takes the battery from the save', () => {
+  it("uses the save's charge and size, for new rows and matched ones", () => {
+    const out = applyBay(
+      [m('1', { name: 'Furnace', charge: 100, capacity: 100 })],
+      [{ name: 'Furnace', kj: 8, charge: { now: 42, max: 250 } }, { name: 'Evaporator', kj: 2, catalogId: 'evaporator', charge: { now: 7, max: 100 } }, { name: 'Fridge', kj: 2 }],
+      100,
+    )
+    expect(out.map((x) => [x.name, x.charge, x.capacity, !!x.measured])).toEqual([['Furnace', 42, 250, true], ['Evaporator', 7, 100, true], ['Fridge', 100, 100, false]])
+  })
+  it('passes the charge through bayTargets', () => {
+    const items: BayItemLike[] = [{ uid: 'a', name: 'Furnace', w: 3, h: 3, x: 0, y: 0, rot: 0, kind: 'target', charge: { now: 5, max: 100 } }]
+    expect(bayTargets(items)[0].charge).toEqual({ now: 5, max: 100 })
+  })
+})

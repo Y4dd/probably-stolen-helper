@@ -105,7 +105,7 @@ export default function Energy() {
   const update = (id: string, patch: Partial<Machine>) =>
     setMachines(machines.map((m) => {
       if (m.id !== id) return m
-      const next = { ...m, ...patch }
+      const next = { ...m, ...patch, ...('charge' in patch && { measured: true }) } // a typed charge is no longer a guess
       return { ...next, charge: Math.min(next.charge, next.capacity) } // a battery never holds more than its max
     }))
   const remove = (m: Machine) => {
@@ -187,7 +187,7 @@ export default function Energy() {
     : genWarn ? { sev: genSev, text: `${storeLine}.` } : { sev: 'empty', text: 'No machines to check yet' }
   // What it means, in one line: the assumption the nights rest on, else who goes first when the answer doesn't say.
   const caps = new Set(machines.map((m) => m.capacity))
-  const fullCount = machines.filter((m) => m.charge === m.capacity).length
+  const fullCount = machines.filter((m) => m.charge === m.capacity && !m.measured).length
   const firstDry = worstKnown && nightsFigure(worstKnown) !== '∞' ? worstKnown : null
   const sub = empty
     ? (bayItems ? null : 'Your save\u2019s Machine Bay fills this in: every powered machine and the kJ its PowerBlocs give.')

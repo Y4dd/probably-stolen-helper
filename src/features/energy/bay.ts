@@ -9,7 +9,7 @@ import { CELL_PRESETS, MACHINE_PRESETS } from './data'
 type Cell = [number, number]
 export interface BayItemLike {
   uid: string; catalogId?: string; name: string; w: number; h: number; x: number; y: number
-  rot: 0 | 1 | 2 | 3; kind: 'bloc' | 'target' | 'other'; cells?: Cell[]; need?: number
+  rot: 0 | 1 | 2 | 3; kind: 'bloc' | 'target' | 'other'; cells?: Cell[]; need?: number; charge?: { now: number; max: number }
 }
 
 export const KJ_PER_BLOC = 2 // per edge-adjacent PowerBloc; 4 with the Commercial Grade PSU (the bay's psu flag, see readPerBloc)
@@ -17,7 +17,7 @@ export const KJ_PER_BLOC = 2 // per edge-adjacent PowerBloc; 4 with the Commerci
 /** Grid cells an item occupies, using the bay editor's rotation rule so both tabs agree. */
 export const occupied = (it: BayItemLike): Cell[] => shapeCells(it).map(([x, y]): Cell => [x + it.x, y + it.y])
 
-export interface BayTarget { name: string; kj: number; catalogId?: string; need?: number }
+export interface BayTarget { name: string; kj: number; catalogId?: string; need?: number; charge?: { now: number; max: number } }
 
 /** Chargeable items of the active bay with kJ/night from edge-adjacent blocs (each bloc counts once per item). */
 export function bayTargets(items: BayItemLike[], perBloc = KJ_PER_BLOC): BayTarget[] {
@@ -26,7 +26,7 @@ export function bayTargets(items: BayItemLike[], perBloc = KJ_PER_BLOC): BayTarg
   return items.filter((i) => i.kind === 'target').map((t) => {
     const near = new Set(occupied(t).flatMap(([x, y]) => [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].map((c) => key(c as Cell))))
     const kj = perBloc * blocs.filter((b) => [...b].some((c) => near.has(c))).length
-    return { name: t.name, kj, ...(t.catalogId ? { catalogId: t.catalogId } : {}), ...(t.need ? { need: t.need } : {}) }
+    return { name: t.name, kj, ...(t.catalogId ? { catalogId: t.catalogId } : {}), ...(t.need ? { need: t.need } : {}), ...(t.charge ? { charge: t.charge } : {}) }
   })
 }
 
@@ -70,6 +70,9 @@ export function bayDraw(it: { catalogId?: string; name: string; kind?: string; n
   return null
 }
 
+// The battery as the save left it: real figures, so they win over a typed or assumed-full one.
+const fromSave = (t: BayTarget) => (t.charge ? { capacity: t.charge.max, charge: Math.min(t.charge.now, t.charge.max), measured: true } : {})
+
 /**
  * Sets each machine's received kJ from bay targets with the same name (case-insensitive, one target per machine).
  * Bay targets with no matching machine are added with their preset draw (null when unknown) and a full battery.
@@ -86,9 +89,9 @@ export function applyBay(machines: Machine[], targets: BayTarget[], capacity: nu
     // draw 0 is what the old bay fill wrote for every item; replace it with the preset (or unknown).
     const d = bayDraw(t)
     // the bay's draw is the save's real figure, so it wins over a typed or preset one
-    return { ...m, received: t.kj, ...((m.draw === 0 || t.need) && d !== 'skip' ? { draw: d } : {}) }
+    return { ...m, received: t.kj, ...((m.draw === 0 || t.need) && d !== 'skip' ? { draw: d } : {}), ...fromSave(t) }
   })
   return [...next, ...left.map((t) => ({
-    id: crypto.randomUUID(), name: t.name, capacity, charge: capacity, draw: bayDraw(t) as number | null, received: t.kj,
+    id: crypto.randomUUID(), name: t.name, capacity, charge: capacity, draw: bayDraw(t) as number | null, received: t.kj, ...fromSave(t),
   }))]
 }

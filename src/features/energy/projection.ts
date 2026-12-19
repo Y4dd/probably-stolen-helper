@@ -8,6 +8,7 @@ export interface Machine {
   charge: number // kJ now
   draw: number | null // kJ per night; null = unknown (use status(), which reports it, rather than the raw numbers)
   received: number // kJ per night from PowerBlocs, reactor, eels, self-charging cell...
+  measured?: boolean // charge and capacity read from the save, not assumed full
 }
 
 // shortcut: unknown draw counts as 0 here so the maths stays finite; status() and the UI flag it as unknown.
