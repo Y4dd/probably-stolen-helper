@@ -206,6 +206,9 @@ const MODULE_INVENTORIES = new Set(['mainInvJSON', 'backInvJSON', 'hirelingInvJS
 const NOT_OWNED = new Set(['dossier', 'tutorial_book'])
 
 /** Several of the same kind get a number so a picker can tell them apart. */
+const LEVELS = ['Low', 'Mid', 'High', 'Critical']
+const figure = (v: unknown) => (typeof v === 'number' && v > 0 ? v : 0)
+
 function number(list: { name: string }[]) {
   const total = new Map<string, number>()
   for (const b of list) total.set(b.name, (total.get(b.name) ?? 0) + 1)
@@ -303,11 +306,16 @@ export function parseSave(text: string): ParsedSave {
         if (it.identifier === 'powerblock' || hasKey(it, 'ENERGY_CELL') || hasKey(it, 'MACHINE')) floor.push({ ...withNo(bayItem(it, byUuid)), x: 0, y: 0, rot: 0 })
       const location = parent.has(p.uuid) ? placeName.get(p.uuid)! : label
       const name = it.name || it.identifier
-      // what the save marks on the item itself, as the game tags it (no guess at what the police do about it)
-      const level = value(it, 'CONTRABAND_LEVEL')?.valueInt
+      // what the save marks on the item itself. Levels 1-4 are Low, Mid, High, Critical; the markups are the save's own
+      // contrabandMarkup* figures (35/70/100/150 in save_2, matching the guides). Heat is STOLEN_VALUE_INT, which guides
+      // describe as the % chance an inspection finds the item when it isn't hidden or locked away.
+      const level = value(it, 'CONTRABAND_LEVEL')?.valueInt ?? 0
+      const tier = LEVELS[level - 1]
+      const markup = tier && figure(store[`contrabandMarkup${tier === 'Critical' ? 'Critial' : tier}`])
+      const heat = value(it, 'STOLEN_VALUE_INT')?.valueInt
       const flags = [
-        hasKey(it, 'CONTRABAND') ? `Contraband${level ? ` level ${level}` : ''}` : hasKey(it, 'RESTRICTED_1') ? 'Restricted' : '',
-        hasKey(it, 'STOLEN_TAG') ? 'Stolen' : '',
+        hasKey(it, 'CONTRABAND') ? `Contraband${tier ? `: ${tier}${markup ? `, sells +${markup}%` : ''}` : ''}` : hasKey(it, 'RESTRICTED_1') ? 'Restricted' : '',
+        hasKey(it, 'STOLEN_TAG') ? `Stolen${heat ? `, heat ${heat}` : ''}` : '',
       ].filter(Boolean)
       const key = `${it.identifier}\n${name}\n${location}\n${flags}`
       const row = inventory.get(key)

@@ -11,8 +11,8 @@ export const SAVE_FOLDER = '%USERPROFILE%\\AppData\\LocalLow\\Questing Goose Stu
 
 /** Last import, shown on Tonight. Value of "app:save". */
 export type SaveRecord = { fileName: string; at: number; items: number; bays: number; v?: number }
-/** Raise when the importer reads something new, so an older import asks to be loaded again. 2: Dec 19 2026 (categories, charge, machine numbers); 3: contraband, restricted and stolen marks. */
-export const IMPORT_VERSION = 3
+/** Raise when the importer reads something new, so an older import asks to be loaded again. 2: Dec 19 2026 (categories, charge, machine numbers); 3: contraband, restricted and stolen marks; 4: contraband tier, markup and heat. */
+export const IMPORT_VERSION = 4
 export const staleImport = (r: SaveRecord | null) => !!r && (r.v ?? 1) < IMPORT_VERSION
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>

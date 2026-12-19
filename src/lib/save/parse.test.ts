@@ -221,9 +221,9 @@ it('gives same-named machines one save-order number in the bay, Modules and Wher
 
 it('notes what the save marks contraband, restricted or stolen, and keeps those apart from clean ones', () => {
   const inv = { saveItems: [item('root', 'save_bag', 'Bag', { childItems: ['a', 'b', 'c'] }),
-    item('a', 'sec_keycard', 'Keycard', { _keys: [feat('CONTRABAND'), feat('CONTRABAND_LEVEL'), feat('STOLEN_TAG')], _values: [val('CONTRABAND_LEVEL', 2)] }),
+    item('a', 'sec_keycard', 'Keycard', { _keys: [feat('CONTRABAND'), feat('CONTRABAND_LEVEL'), feat('STOLEN_TAG')], _values: [val('CONTRABAND_LEVEL', 2), val('STOLEN_VALUE_INT', 28)] }),
     item('b', 'sec_keycard', 'Keycard'),
     item('c', 'ammo', 'Ammo', { _keys: [feat('RESTRICTED_1')] })] }
-  const s = parseSave(JSON.stringify({ playerStore: { value: { saveVersion: 'VERSION 100-Rev13', mainInvJSON: JSON.stringify(inv) } } }))
-  expect(s.inventory.map((i) => i.notes)).toEqual(['Game id: sec_keycard · Contraband level 2 · Stolen', 'Game id: sec_keycard', 'Game id: ammo · Restricted'])
+  const s = parseSave(JSON.stringify({ playerStore: { value: { saveVersion: 'VERSION 100-Rev13', contrabandMarkupMid: 70, mainInvJSON: JSON.stringify(inv) } } }))
+  expect(s.inventory.map((i) => i.notes)).toEqual(['Game id: sec_keycard · Contraband: Mid, sells +70% · Stolen, heat 28', 'Game id: sec_keycard', 'Game id: ammo · Restricted'])
 })

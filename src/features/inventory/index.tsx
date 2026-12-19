@@ -40,7 +40,12 @@ const catName = (c: string) => c || 'Not sorted'
 const MARKS = ['Contraband', 'Restricted', 'Stolen']
 // the save import writes these marks into notes (lib/save/parse.ts); a group shows any its places carry
 const Marks = ({ items }: { items: Item[] }) => MARKS.filter((m) => items.some((it) => it.notes.includes(m)))
-  .map((m) => <span key={m} className="sticker tone-warn" title={`The save marks ${items.length > 1 ? 'some of it' : 'it'} ${m.toLowerCase()}`}>{m}</span>)
+  .map((m) => {
+    // the notes' own detail ("Contraband: Mid, sells +70%", "Stolen, heat 28"), each place's once
+    const said = [...new Set(items.map((it) => it.notes.split(' · ').find((p) => p.startsWith(m))))]
+    const title = said.includes(undefined) ? `The save marks some of it ${m.toLowerCase()}` : said.join('; ')
+    return <span key={m} className="sticker tone-warn" title={title}>{m}</span>
+  })
 
 // One spelling per place: "Vending fountain" and "Vending Fountain" are one place, shown as the spelling most lines use.
 function placeSpelling(items: Item[]): (loc: string) => string {
