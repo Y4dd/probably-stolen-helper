@@ -21,6 +21,7 @@ export type BayItem = {
   stats?: { p: number; e: number; q: number } // a machine's module stats from the save, shown beside its name
   locked?: boolean // auto-arrange leaves it where it is
   charge?: { now: number; max: number } // kJ in its battery when the save was made
+  converter?: { draw: number; rate: number } // runs on a Current Converter: kJ it draws a night, credits per kJ
 }
 /** psu: the shop has the Commercial Grade Power Supply Unit service, so each PowerBloc side gives 4 kJ, not 2. */
 export type Bay = { name: string; w: number; h: number; items: BayItem[]; psu?: boolean }
@@ -76,18 +77,21 @@ const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]]
 // kJ/night plus, per target uid, how many PowerBlocs charge it.
 /** Pairs that count toward a machine's need weigh this much more with the 'machines' goal. */
 export const NEED_WEIGHT = 2
+/** A Current Converter machine (searched as a battery machine) weighs less, so machines with batteries are fed first. */
+export const CONVERTER_WEIGHT = 1
+export const needWeight = (it: Pick<BayItem, 'converter'>) => (it.converter ? CONVERTER_WEIGHT : NEED_WEIGHT)
 /**
  * Search score in pair units: every pair counts, and with the 'machines' goal pairs that cover a machine's power need
- * count three times (the solver uses the same rule).
+ * count three times, twice for a converter machine (the solver uses the same rule).
  */
 export function bayValue(items: BayItem[], charged: Map<string, number>, per = KJ_PER_PAIR, goal: Goal = 'machines') {
   let pairs = 0, covered = 0
   for (const it of items) {
     const n = charged.get(it.uid) ?? 0
     pairs += n
-    if (it.need) covered += Math.min(n, Math.ceil(it.need / per))
+    if (it.need) covered += needWeight(it) * Math.min(n, Math.ceil(it.need / per))
   }
-  return pairs + (goal === 'machines' ? NEED_WEIGHT * covered : 0)
+  return pairs + (goal === 'machines' ? covered : 0)
 }
 
 /** kJ a night that reaches machines' needs, and the total they need. */
@@ -238,6 +242,8 @@ const int = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Num
 
 const stats = (v: unknown) => !!v && typeof v === 'object' && ['p', 'e', 'q'].every((k) => int((v as Record<string, unknown>)[k], -9999, 9999))
 
+const converter = (v: unknown) => !!v && typeof v === 'object' && int((v as Record<string, unknown>).draw, 1, 999) && Number.isFinite((v as Record<string, unknown>).rate)
+
 const charge = (v: unknown) => !!v && typeof v === 'object' && int((v as Record<string, unknown>).max, 1, 99999) && int((v as Record<string, unknown>).now, 0, 99999)
 
 function cleanItem(v: unknown): BayItem | null {
@@ -262,6 +268,7 @@ function cleanItem(v: unknown): BayItem | null {
     ...(stats(o.stats) ? { stats: o.stats as BayItem['stats'] } : {}),
     ...(o.locked === true ? { locked: true } : {}),
     ...(charge(o.charge) ? { charge: o.charge as BayItem['charge'] } : {}),
+    ...(converter(o.converter) ? { converter: o.converter as BayItem['converter'] } : {}),
   }
 }
 

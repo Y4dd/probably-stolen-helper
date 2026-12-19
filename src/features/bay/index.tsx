@@ -16,11 +16,12 @@ import { bayPower, powerSplit } from '../../lib/bayPower'
 import { statTag } from '../modules/helpers'
 import { GROUP_WEIGHT, joinBays, splitSummary } from './acrossBays'
 import { combineBays } from '../../lib/combineBays'
+import { asBattery, asConverter, chooseSwap, converterSwaps, type ConverterSwap } from './converters'
 import './bay.css'
 
 type Drag = { item: BayItem; fromGrid: boolean; ox: number; oy: number; sx: number; sy: number; px: number; py: number; moved: boolean; at?: { inside: boolean; x: number; y: number } }
 // all: every bay, when the search ran across all of them (items is then the open bay's part of it)
-type Proposal = { items: BayItem[]; kj: number; from: number; value: number; fromValue: number; moved?: number; text?: string; all?: Bay[]; across?: { name: string; to: string }[]; lead?: string }
+type Proposal = { items: BayItem[]; kj: number; from: number; value: number; fromValue: number; moved?: number; text?: string; all?: Bay[]; across?: { name: string; to: string }[]; lead?: string; swaps?: string[] }
 
 // Parts read from a save keep the save's own ids ("powerblock"), so the parts list counts them by catalog name.
 const catalogIdOf = (it: Pick<BayItem, 'catalogId' | 'name'>) => CATALOG.find((c) => c.name === it.name)?.catalogId ?? it.catalogId
@@ -51,6 +52,7 @@ export default function BayEditor() {
   const [effort, setEffort] = useLocalStorage<keyof typeof EFFORT>('bay:effort', 'normal')
   const [goal, setGoal] = useLocalStorage<Goal>('bay:goal', 'machines')
   const [together, setTogether] = useLocalStorage('bay:together', true) // keep a category's machines in one bay
+  const [convSwap, setConvSwap] = useLocalStorage('bay:converters', false) // feed Current Converter machines too, and say when a cell can replace the converter
   const [kept, setKept] = useLocalStorage('bay:exampleKept', false)
   const [query, setQuery] = useState('')
   const [hover, setHover] = useState<string | null>(null)
@@ -252,7 +254,7 @@ export default function BayEditor() {
   const finish = (msg: string) => {
     stop()
     const b = best.current
-    if (b && (b.value > b.fromValue || b.lead)) { setPv(store.active); setProposal(b) }
+    if (b && (b.value > b.fromValue || b.lead || b.swaps)) { setPv(store.active); setProposal(b) }
     else setHint(msg)
   }
   // Several searches side by side, each with its own seed; the best (then the one with fewest moves) wins.
@@ -263,15 +265,30 @@ export default function BayEditor() {
     const total = iterations * SEARCHES
     const its = new Array<number>(SEARCHES).fill(0)
     const extra: Bay = { name: `Machine Bay (Expanded) ${store.bays.length + 1}`, w: 11, h: 14, items: [], ...(bay.psu ? { psu: true } : {}) }
-    const runs = (compare ? [store.bays, [...store.bays, extra]] : [store.bays]).map((bays) => {
+    // "Swap converters for cells": each set of bays is searched twice, as it is and with converter machines fed
+    const swapping = convSwap && store.bays.some((b) => b.items.some((i) => i.converter))
+    const per = swapping ? 2 : 1
+    const runs = (compare ? [store.bays, [...store.bays, extra]] : [store.bays]).flatMap((own) => (swapping ? [false, true] : [false]).map((swap) => {
+      const bays = swap ? own.map((b) => ({ ...b, items: asBattery(b.items) })) : own
       const joined = bays.length > 1 ? joinBays(bays) : null
       const src = joined?.bay ?? bays[0]
       const groups = joined && together ? joined.groups(GROUP_WEIGHT) : undefined
       const sc = scoreBay(src, goal)
       const start = { kj: sc.kj, value: sc.value - (groups ? groupCost(src.items, groups) * GROUP_WEIGHT : 0) }
-      return { bays, joined, src, groups, start, top: null as AnnealResult | null, best: null as Proposal | null }
-    })
+      return { bays, joined, src, groups, start, swap, top: null as AnnealResult | null, best: null as Proposal | null, conv: [] as ConverterSwap[] }
+    }))
     const mine = runs[0].start
+    // the layout to show for set v: with the swap only when it feeds every converter machine and costs the others nothing
+    const chosen = (v: number): Proposal | null => {
+      const off = runs[v * per], on = runs[v * per + 1]
+      if (!on?.best || !off.best) return off.best
+      const fedOf = (p: Proposal) => bayPower(p.all ? combineBays(p.all)! : { ...bay, items: p.items }).fed
+      const c = chooseSwap(fedOf(off.best), fedOf(on.best), on.conv, on.best.all ?? on.bays)
+      if (c.use === 'off') return { ...off.best, swaps: c.say }
+      // converters stay in: PowerBlocs beside those machines charge nothing, so count kJ as the shop really has it
+      const kj = c.swap ? on.best.kj : scoreBay(on.best.all ? combineBays(on.best.all)! : { ...bay, items: on.best.items }).kj
+      return { ...on.best, kj, swaps: c.say }
+    }
     let left = SEARCHES
     setProgress({ it: 0, total, kj: mine.kj })
     setHint('')
@@ -284,12 +301,14 @@ export default function BayEditor() {
         its[k] = m.it
         if (m.type !== 'tick') {
           const top = (run.top = run.top ? better(run.top, m) : m)
-          const all = run.joined?.split(top.items)
-          run.best = { items: all ? all[store.active].items : top.items, kj: top.kj, from: mine.kj, value: top.value, fromValue: mine.value, moved: top.moved, ...(all && run.joined ? { all, across: run.joined.changed(top.items) } : {}) }
-          if (!compare) best.current = run.best
+          const all = run.joined?.split(top.items).map((b) => ({ ...b, items: asConverter(b.items) }))
+          const items = asConverter(all ? all[store.active].items : top.items)
+          if (run.swap) run.conv = converterSwaps(all ?? [{ ...run.bays[0], items }])
+          run.best = { items, kj: top.kj, from: mine.kj, value: top.value, fromValue: run.start.value, moved: top.moved, ...(all && run.joined ? { all, across: run.joined.changed(top.items) } : {}) }
+          if (!compare) best.current = chosen(0)
         }
         if (m.type === 'done' && --left === 0) {
-          const say = compare ? pickBayCount(runs[0].best, runs[1].best, runs[1].bays.length) : ''
+          const say = compare ? pickBayCount(chosen(0), chosen(1), store.bays.length + 1) : ''
           if (say) return finish(say)
           return finish(`Your layout is already the best one found (${mine.kj} kJ a night${runs[0].joined ? ' across your bays' : ''}). Run it again to try another search.`)
         }
@@ -607,6 +626,12 @@ export default function BayEditor() {
                     <span>Keep kinds together</span>
                   </label>
                 )}
+                {pool.some((i) => i.converter) && (
+                  <label className="bay-longer bay-check" title="Machines on a Current Converter get PowerBlocs too, and the result says when a cell can replace the converter">
+                    <input type="checkbox" checked={convSwap} onChange={(e) => setConvSwap(e.target.checked)} />
+                    <span>Swap converters for cells</span>
+                  </label>
+                )}
                 <label className="bay-longer bay-check" title="Try harder: searches about three times as long, for a better chance at the best layout">
                   <input type="checkbox" aria-label="Try harder (slower)" checked={effort === 'thorough'} onChange={(e) => setEffort(e.target.checked ? 'thorough' : 'normal')} />
                   <span aria-hidden="true"><span className="when-wide">Try harder (slower)</span><span className="when-narrow">Try harder</span></span>
@@ -784,6 +809,13 @@ export default function BayEditor() {
               ))
             ) : (
               <p className="fine bay-res-none">Nothing is charged yet. Put chargeable items next to a PowerBloc&apos;s sides.</p>
+            )}
+
+            {viewing && !!proposal.swaps?.length && (
+              <div className="bay-res-sec">
+                <h3 className="label">Current Converters</h3>
+                {proposal.swaps.map((s) => <p key={s} className="fine">{s}</p>)}
+              </div>
             )}
 
             {res.full.length > 0 && (

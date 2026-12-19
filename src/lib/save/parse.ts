@@ -40,7 +40,7 @@ const INVENTORIES: Record<string, string> = {
   vendingFountainInvJSON: 'Vending fountain',
 }
 
-type Feature = { '<identifier>k__BackingField'?: string; valueInt?: number; internalValueString?: string }
+type Feature = { '<identifier>k__BackingField'?: string; valueInt?: number; valueFloat?: number; internalValueString?: string }
 type Shape = Record<string, unknown> & { data?: number[] }
 type SaveItem = {
   identifier: string
@@ -168,6 +168,11 @@ function bayItem(it: SaveItem, byUuid: Map<string, SaveItem>): BayItem {
   // what the machine draws a night, modules included, as the game saved it
   const need = value(it, 'machinery_drawn_power')?.valueInt
   if (kind === 'target' && hasKey(it, 'MACHINE') && typeof need === 'number' && need > 0) item.need = need
+  // A machine on a Current Converter stays 'other' (no battery to charge, no need counted); its draw and the
+  // converter's credits per kJ are kept for the "swap the converter for a cell" suggestion.
+  const conv = (it.childItems ?? []).map((u) => byUuid.get(u)).find((c) => hasKey(c, 'CURRENT_CONVERTER_TAG'))
+  const rate = conv && value(conv, 'CURRENT_CONVERTER_RATE_FLOAT')?.valueFloat
+  if (kind === 'other' && conv && typeof need === 'number' && need > 0) item.converter = { draw: need, rate: Math.round((rate ?? 1.5) * 100) / 100 }
   // Charge in its battery (a loose cell's own, or the cell installed in a machine) as of the save
   const cell = hasKey(it, 'ENERGY_CELL') ? it : (it.childItems ?? []).map((u) => byUuid.get(u)).find((c) => hasKey(c, 'ENERGY_CELL'))
   const energy = (id: string) => (cell ? value(cell, id)?.valueInt : undefined)

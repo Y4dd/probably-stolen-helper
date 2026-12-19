@@ -4,7 +4,7 @@
 // Starts from the current layout, so the result is never worse than what the user has. Every item may rotate;
 // locked items stay put. After the search, moved items go back home wherever that keeps the score, so the user
 // has fewer parts to move.
-import { CATALOG, dims, fedKj, firstFree, fromCatalog, kjPerBloc, NEED_WEIGHT, scoreBay, shapeCells, type Bay, type BayItem, type Goal, type Rot } from './model'
+import { CATALOG, dims, fedKj, firstFree, fromCatalog, kjPerBloc, needWeight, scoreBay, shapeCells, type Bay, type BayItem, type Goal, type Rot } from './model'
 
 type Placement = { cells: Int32Array; nb: Int32Array; x: number; y: number; rot: Rot }
 
@@ -148,18 +148,18 @@ export function anneal(o: AnnealOptions): AnnealResult {
   const home = st.slice()
 
   // Incremental score, same rule as bayValue: every pair counts 1, and a pair covering a machine's need counts
-  // NEED_WEIGHT more with the 'machines' goal. adj[b * N + t] = 1 when bloc b touches target t.
+  // needWeight more with the 'machines' goal. adj[b * N + t] = 1 when bloc b touches target t.
   const per = kjPerBloc(o.bay)
   const cap = Int32Array.from(items, (it) => (it.need ? Math.ceil(it.need / per) : 0))
-  const WN = goal === 'machines' ? NEED_WEIGHT : 0
+  const WN = Int32Array.from(items, (it) => (goal === 'machines' ? needWeight(it) : 0))
   const adj = new Uint8Array(N * N), hits = new Int32Array(N)
   let total = 0, pairs = 0
   const setPair = (b: number, t: number, v: number) => {
     const k = b * N + t
     if (adj[k] === v) return
     adj[k] = v
-    if (v) { total++; pairs++; if (hits[t]++ < cap[t]) total += WN }
-    else { total--; pairs--; if (--hits[t] < cap[t]) total -= WN }
+    if (v) { total++; pairs++; if (hits[t]++ < cap[t]) total += WN[t] }
+    else { total--; pairs--; if (--hits[t] < cap[t]) total -= WN[t] }
   }
   const mark = new Int32Array(N)
   let stamp = 0

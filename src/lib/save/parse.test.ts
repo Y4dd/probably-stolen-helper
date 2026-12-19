@@ -27,7 +27,7 @@ const item = (uuid: string, identifier: string, name: string, extra: object = {}
 const mainInv = {
   saveItems: [
     item('root', 'save_bag', 'Bag', { childItems: ['bay', 'loose', 'spare'] }),
-    item('bay', 'machine_bay_ext', 'Machine Bay (Expanded)', { childItems: ['pb', 'hydro', 'cell', 'conv', 'mod'] }),
+    item('bay', 'machine_bay_ext', 'Machine Bay (Expanded)', { childItems: ['pb', 'hydro', 'cell', 'conv', 'mod', 'mirage'] }),
     item('pb', 'powerblock', 'PowerBloc', shape(2, 2, 0, 0)),
     item('hydro', 'hydroponic', 'Hydroponic System', { ...shape(3, 4, 2, 0, 3), _keys: [feat('MACHINE')], _values: [val('MODULE_UPGRADE_STAGE_INT', 1)], childItems: ['inner', 'm1', 'n1'] }),
     item('m1', 'system_module_performance', 'Performance Module', { ...shape(3, 2, 2, 0, 1, [1, 1, 1, 0, 0, 1]), ...mod(20, 0, 'MODULE_EFFECT_RECEIVER', 'MODULE_EFFECT_SOMETHING_NEW') }),
@@ -37,6 +37,8 @@ const mainInv = {
     item('cell', 'energy_credit', 'Energy Cell', { ...shape(1, 2, 0, 2, 1), _keys: [feat('ENERGY_CELL')], _values: [val('power_source_item_energy', 100), val('power_source_item_max_energy', 100)] }),
     item('conv', 'current_converter', 'Current Converter', { ...shape(1, 2, 0, 3), _keys: [feat('power_source_item_energy')] }),
     item('mod', 'system_module_quality', 'Module', shape(3, 2, 6, 0, 0, [1, 1, 1, 0, 0, 1])),
+    item('mirage', 'mirage_projector', 'Mirage Projector', { ...shape(3, 3, 6, 2), _keys: [feat('MACHINE')], _values: [val('machinery_drawn_power', 16)], childItems: ['mconv'] }),
+    item('mconv', 'current_converter', 'Current Converter', { _keys: [feat('CURRENT_CONVERTER_TAG')], _values: [{ ...feat('CURRENT_CONVERTER_RATE_FLOAT'), valueFloat: 0.9999998807907104 }] }),
     item('loose', 'bottled_water', 'Water {1:"x"}', { unitCount: 3 }),
   ],
 }
@@ -142,5 +144,15 @@ describe('parseSave', () => {
     expect(() => parseSave('PK\u0003\u0004binary')).toThrow(SaveError)
     expect(() => parseSave('{"settings":{}}')).toThrow(/no shop data/)
     expect(() => parseSave('{oops')).toThrow(/couldn't be read/)
+  })
+})
+
+describe('machines on a Current Converter', () => {
+  it('keeps their draw and the converter rate, without counting them as machines to charge', () => {
+    const mirage = parseSave(fixture()).bays[0].items.find((i) => i.uid === 'mirage')!
+    expect(mirage).toMatchObject({ kind: 'other', converter: { draw: 16, rate: 1 } })
+    expect(mirage.need).toBeUndefined()
+    // and the Machine Bay's storage keeps it
+    expect(normalizeStore({ bays: parseSave(fixture()).bays, active: 0 }).bays[0].items.find((i) => i.uid === 'mirage')!.converter).toEqual({ draw: 16, rate: 1 })
   })
 })
