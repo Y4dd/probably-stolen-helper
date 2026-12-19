@@ -643,12 +643,11 @@ export default function BayEditor() {
                     <span>Keep kinds together</span>
                   </label>
                 )}
-                {!!store.floor?.length && (
-                  <label className="bay-longer bay-check" title="PowerBlocs, cells and machines lying on the shop floor at your last save join auto-arrange; the result says which to carry in">
-                    <input type="checkbox" checked={useFloorParts} onChange={(e) => setUseFloorParts(e.target.checked)} />
-                    <span>Use parts from the shop floor</span>
-                  </label>
-                )}
+                {/* always shown, so a bay loaded before this option existed says why it has nothing to use */}
+                <label className="bay-longer bay-check" title={store.floor?.length ? `${store.floor.length} PowerBlocs, cells and machines lying on the shop floor at your last save join auto-arrange; the result says which to carry in` : 'No shop floor parts known yet: Load my save, then Load every bay, to read your shop floor'}>
+                  <input type="checkbox" checked={useFloorParts && !!store.floor?.length} disabled={!store.floor?.length} onChange={(e) => setUseFloorParts(e.target.checked)} />
+                  <span>Use parts from the shop floor{store.floor?.length ? ` (${store.floor.length})` : ' (load your save)'}</span>
+                </label>
                 {[...pool, ...(useFloorParts ? store.floor ?? [] : [])].some((i) => i.converter) && (
                   <label className="bay-longer bay-check" title="Machines on a Current Converter get PowerBlocs too, and the result says when a cell can replace the converter">
                     <input type="checkbox" checked={convSwap} onChange={(e) => setConvSwap(e.target.checked)} />

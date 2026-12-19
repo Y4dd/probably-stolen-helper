@@ -69,3 +69,12 @@ describe('readSaveRecord', () => {
     expect(readSaveRecord(JSON.stringify({ fileName: 3 }))).toBeNull()
   })
 })
+
+describe('nextBayStore with the shop floor', () => {
+  it('stores the floor parts beside the bays, so auto-arrange can offer them', () => {
+    const pb = { uid: 'pb', catalogId: 'powerblock', name: 'PowerBloc', w: 2, h: 2, x: 0, y: 0, rot: 0 as const, kind: 'bloc' as const }
+    const s = nextBayStore([{ name: 'Bay', w: 4, h: 4, items: [] }], [pb])
+    expect(s.floor).toEqual([pb])
+    expect(nextBayStore([{ name: 'Bay', w: 4, h: 4, items: [] }]).floor).toBeUndefined()
+  })
+})

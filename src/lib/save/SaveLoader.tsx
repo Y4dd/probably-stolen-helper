@@ -90,7 +90,7 @@ export function SaveLoader({ onChange }: { onChange: () => void }) {
     const machines = energyFromBay(get(ENERGY_KEY), store)
     apply(
       { [STORE_KEY]: store, ...(machines ? { [ENERGY_KEY]: machines } : {}) },
-      `Loaded ${bays.length > 1 ? `${bays.length} bays` : bays[0].name} into Machine Bay, replacing the bays you had${machines ? `, and added ${bays.length > 1 ? 'their' : 'its'} powered machines to Energy` : ''}.`,
+      `Loaded ${bays.length > 1 ? `${bays.length} bays` : bays[0].name} into Machine Bay, replacing the bays you had${save?.data.floor.length ? `, with ${plural(save.data.floor.length, 'part')} on your shop floor for auto-arrange` : ''}${machines ? `, and added ${bays.length > 1 ? 'their' : 'its'} powered machines to Energy` : ''}.`,
     )
   }
 
