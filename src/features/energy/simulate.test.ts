@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Machine } from './projection'
 import { generatorText, severity, simulate, status, statusText, verdict, worstFirst } from './simulate'
-import { applyBay, bayDraw, bayTargets, occupied, readBay, type BayItemLike } from './bay'
+import { applyBay, bayDraw, bayTargets, converterCosts, occupied, readBay, type BayItemLike } from './bay'
 
 const m = (id: string, over: Partial<Machine> = {}): Machine =>
   ({ id, name: id, capacity: 100, charge: 50, draw: 4, received: 0, ...over })
@@ -182,5 +182,14 @@ describe('applyBay takes the battery from the save', () => {
   it('passes the charge through bayTargets', () => {
     const items: BayItemLike[] = [{ uid: 'a', name: 'Furnace', w: 3, h: 3, x: 0, y: 0, rot: 0, kind: 'target', charge: { now: 5, max: 100 } }]
     expect(bayTargets(items)[0].charge).toEqual({ now: 5, max: 100 })
+  })
+})
+
+describe('converterCosts', () => {
+  it('lists converter machines in bays and on the floor with credits a night', () => {
+    const raw = JSON.stringify({ active: 0, bays: [{ name: 'B', w: 6, h: 8, items: [{ uid: 'p', catalogId: 'printer', name: '3D Printer', w: 3, h: 3, x: 0, y: 0, rot: 0, kind: 'other', converter: { draw: 22, rate: 1.5 } }] }],
+      floor: [{ uid: 'm', catalogId: 'mirage', name: 'Mirage Projector', w: 3, h: 3, x: 0, y: 0, rot: 0, kind: 'other', converter: { draw: 16, rate: 1 } }] })
+    expect(converterCosts(raw)).toEqual([{ name: '3D Printer', draw: 22, credits: 33, floor: false }, { name: 'Mirage Projector', draw: 16, credits: 16, floor: true }])
+    expect(converterCosts(null)).toEqual([])
   })
 })

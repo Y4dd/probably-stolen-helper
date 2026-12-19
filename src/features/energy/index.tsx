@@ -14,7 +14,7 @@ import {
   chargeAfter, EXPLODE_THRESHOLD, nightsUntilIntegrity, reactorLoss, reactorOutput, STORE_POWER_THRESHOLD, type Machine,
 } from './projection'
 import { generatorText, severity, SOON_NIGHTS, simulate, status, statusText, verdict, worstFirst, type Severity, type Status } from './simulate'
-import { applyBay, bayDraw, bayTargets, readBay, readPerBloc } from './bay'
+import { applyBay, bayDraw, bayTargets, converterCosts, readBay, readPerBloc } from './bay'
 import { generatorSeverity, machineColor, nightsFigure, PIPS, pips, sameMachines } from './meter'
 import AddMachine, { MachineList, OTHER } from './AddMachine'
 import './energy.css'
@@ -74,6 +74,7 @@ export default function Energy() {
   const bayRaw = localStorage.getItem('bay:layout')
   const bayItems = readBay(bayRaw)
   const perBloc = readPerBloc(bayRaw)
+  const converters = converterCosts(bayRaw)
   // The bay's own power story (the Bay and Tonight say the same words), shown where Energy's "gets" figures come from.
   const power = bayItems ? bayPower({ items: bayItems as unknown as BayItem[], psu: perBloc > 2 }) : null
   // One name per machine: repeated machines carry the bay tile's number. Stored order, so the k-th row is the k-th tile.
@@ -464,6 +465,15 @@ export default function Energy() {
                       </span>
                       <Icon name="arrow" className="row-go" />
                     </a>
+                  </li>
+                )}
+                {/* machines that skip the battery and pay for power instead */}
+                {converters.length > 0 && (
+                  <li className="row">
+                    <span className="row-main">
+                      <span className="energy-charge-name">Current Converters: about {converters.reduce((n, c) => n + c.credits, 0)} credits a night</span>
+                      <span className="fine">{converters.map((c) => `${c.name}${c.floor ? ' (shop floor)' : ''} ${c.draw} kJ, ${c.credits} credits`).join('; ')}</span>
+                    </span>
                   </li>
                 )}
                 {CHARGE_SOURCES.map((s) => (

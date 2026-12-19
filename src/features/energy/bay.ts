@@ -41,6 +41,29 @@ export function readBay(raw: string | null): BayItemLike[] | null {
   }
 }
 
+export interface ConverterCost { name: string; draw: number; credits: number; floor: boolean }
+/**
+ * Machines running on a Current Converter (in a bay or on the shop floor) and what each costs a night:
+ * draw x the converter's credits per kJ, both read from the save (CURRENT_CONVERTER_RATE_FLOAT).
+ */
+export function converterCosts(raw: string | null): ConverterCost[] {
+  let floor: unknown = []
+  try {
+    floor = (JSON.parse(raw ?? 'null') as { floor?: unknown } | null)?.floor ?? []
+  } catch {
+    // unreadable: no floor
+  }
+  type Conv = { name: string; no?: number; converter?: { draw: number; rate: number } }
+  const bayItems = (readAllBays(() => raw)?.items ?? []) as Conv[]
+  const row = (it: Conv, onFloor: boolean): ConverterCost[] => {
+    const c = it.converter
+    return c && Number.isFinite(c.draw) && Number.isFinite(c.rate) && c.draw > 0
+      ? [{ name: it.name + (it.no ? ` ${it.no}` : ''), draw: c.draw, credits: Math.round(c.draw * c.rate), floor: onFloor }]
+      : []
+  }
+  return [...bayItems.flatMap((it) => row(it, false)), ...(Array.isArray(floor) ? (floor as Conv[]) : []).flatMap((it) => row(it, true))]
+}
+
 /** kJ per PowerBloc from a raw "bay:layout" value: doubled when the shop has the Commercial Grade PSU. */
 export function readPerBloc(raw: string | null): number {
   return readAllBays(() => raw)?.psu ? 2 * KJ_PER_BLOC : KJ_PER_BLOC
