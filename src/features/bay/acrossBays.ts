@@ -2,6 +2,7 @@
 // the column between them and below a shorter bay, so nothing straddles two bays and no PowerBloc charges across.
 // The solver moves parts freely across the board; split() turns its answer back into the separate bays.
 import type { Bay, BayItem } from './model'
+import type { Groups } from './solver'
 
 const WALL = 'bay-wall'
 
@@ -10,6 +11,31 @@ export type Joined = {
   split: (items: BayItem[]) => Bay[]
   /** Parts that end up in another bay than they started in. */
   changed: (items: BayItem[]) => { name: string; to: string }[]
+  /** Board data for the solver's keep-categories-together term. */
+  groups: (weight: number) => Groups
+}
+
+// Machine categories the user confirmed (Dec 19 2026); parts not listed (PowerBlocs, cells, chargers) go anywhere.
+export const CATEGORIES: { name: string; machines: string[] }[] = [
+  { name: 'Plants & genetics', machines: ['Hydroponic System', 'Old Hydroponic System', 'DNA Manipulator'] },
+  { name: 'Chemistry', machines: ['Blender', 'Heating Plate', 'Chem Finisher', 'Evaporator'] },
+  { name: 'Water & drinks', machines: ['Water Purifier', 'Moisture Farm', 'Bottle Printer', 'Fridge', 'AgeWell'] },
+  { name: 'Production', machines: ['Furnace', '3D Printer', 'Cryptographic Desequencer'] },
+  { name: 'Animals & fish', machines: ['Animal Cage', 'Livestock Feed Dispenser', 'Auto Butcher', 'Recirculating Aquaculture System', 'Cleaner Robot', 'Mouse Trap'] },
+  { name: 'Store & security', machines: ['Alarm System', 'Mirage Projector', 'Vending Machine', 'Vending Fountain', 'Aug Scanner'] },
+]
+/** One point per machine kept out of its category's bay: about one PowerBloc side to a machine, so a few kJ. */
+export const GROUP_WEIGHT = 3
+const lower = (s: string) => s.trim().toLowerCase().replace(/ \d+$/, '') // 'Water Purifier 2' -> 'water purifier'
+export const categoryOf = (name: string) => CATEGORIES.findIndex((c) => c.machines.some((m) => m.toLowerCase() === lower(name)))
+
+/** 'Machine Bay 1: Chemistry, Production' per bay, plus the categories still split across bays. */
+export function splitSummary(bays: Bay[]): { bays: string[]; split: string[] } {
+  const inBay = bays.map((b) => new Set(b.items.map((i) => categoryOf(i.name)).filter((c) => c >= 0)))
+  return {
+    bays: bays.map((b, k) => `${b.name}: ${[...inBay[k]].sort().map((c) => CATEGORIES[c].name).join(', ') || 'no machines'}`),
+    split: CATEGORIES.flatMap((c, i) => (inBay.filter((s) => s.has(i)).length > 1 ? [c.name] : [])),
+  }
 }
 
 export function joinBays(bays: Bay[]): Joined {
@@ -40,5 +66,11 @@ export function joinBays(bays: Bay[]): Joined {
     const k = home.get(it.uid)
     return k !== undefined && bayAt(it.x) !== k ? [{ name: it.name, to: bays[bayAt(it.x)].name }] : []
   })
-  return { bay: { name: bays.map((b) => b.name).join(' + '), w: W, h: H, items, ...(bays.some((b) => b.psu) ? { psu: true } : {}) }, split, changed }
+  const groups = (weight: number): Groups => ({
+    of: Int32Array.from(items, (it) => (it.catalogId === WALL ? -1 : categoryOf(it.name))),
+    bayOfCol: Int32Array.from({ length: W }, (_, x) => bayAt(x)),
+    bays: bays.length,
+    weight,
+  })
+  return { bay: { name: bays.map((b) => b.name).join(' + '), w: W, h: H, items, ...(bays.some((b) => b.psu) ? { psu: true } : {}) }, split, changed, groups }
 }

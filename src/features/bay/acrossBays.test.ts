@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { joinBays } from './acrossBays'
-import { anneal, better, SEARCHES } from './solver'
+import { categoryOf, GROUP_WEIGHT, joinBays, splitSummary } from './acrossBays'
+import { anneal, better, groupCost, SEARCHES } from './solver'
 import { canPlace, fedKj, normalizeStore, scoreBay, type Bay, type BayItem } from './model'
 import twoBays from './save2-two-bays.fixture.json'
 
@@ -48,4 +48,27 @@ describe('joinBays', () => {
     expect(r.value).toBeGreaterThanOrEqual(alone)
     expect(fedKj({ ...j.bay, items: r.items }).fed).toBeGreaterThanOrEqual(85) // 90 of 91 seen
   }, 60_000)
+  it('names categories the way the user confirmed them', () => {
+    expect(categoryOf('Evaporator')).toBe(categoryOf('Blender'))
+    expect(categoryOf('Old Hydroponic System')).toBe(categoryOf('DNA Manipulator'))
+    expect(categoryOf('Water Purifier 2')).toBe(categoryOf('Fridge'))
+    expect(categoryOf('PowerBloc')).toBe(-1)
+  })
+  it('keeps a category in one bay when asked, on the real save, for at most a few kJ to machines', () => {
+    const bays = twoBays as unknown as Bay[]
+    const j = joinBays(bays)
+    const g = j.groups(GROUP_WEIGHT)
+    expect(groupCost(j.bay.items, g)).toBe(1) // the Evaporator sits with the plants
+    const r = Array.from({ length: SEARCHES }, (_, k) => anneal({ bay: j.bay, seed: 40 + k, iterations: 1_000_000, groups: g })).reduce(better)
+    expect(groupCost(r.items, g)).toBe(0)
+    expect(splitSummary(j.split(r.items)).split).toEqual([])
+    expect(r.value).toBe(scoreBay({ ...j.bay, items: r.items }).value)
+    expect(fedKj({ ...j.bay, items: r.items }).fed).toBeGreaterThanOrEqual(80) // 83 to 87 seen, against 84 to 90 without
+  }, 60_000)
+  it('tracks the grouping cost incrementally, matching a full rescore', () => {
+    const j = joinBays(twoBays as unknown as Bay[])
+    let n = 0
+    anneal({ bay: j.bay, seed: 7, iterations: 300_000, groups: j.groups(GROUP_WEIGHT), progressEvery: 1_000, onProgress: (_, v, best) => { expect(best().value).toBe(v); n++ } })
+    expect(n).toBeGreaterThan(10)
+  })
 })

@@ -60,6 +60,26 @@ export type AnnealOptions = {
   /** Called every progressEvery iterations; best() builds the best layout so far, so call it only when it is needed. */
   onProgress?: (it: number, value: number, best: () => AnnealResult) => void
   progressEvery?: number
+  /** Keep machines of a category in one bay: each that sits outside its category's main bay costs weight points. */
+  groups?: Groups
+}
+
+/** of: category index per item (-1 = none); bayOfCol: which bay each board column belongs to. */
+export type Groups = { of: Int32Array; bayOfCol: Int32Array; bays: number; weight: number }
+
+/** Machines outside their category's main bay, summed over categories (bay = the bay of the item's left column). */
+export function groupCost(items: BayItem[], g: Groups): number {
+  const cnt = new Map<number, number[]>()
+  items.forEach((it, i) => {
+    const c = g.of[i]
+    if (c < 0) return
+    const row = cnt.get(c) ?? new Array<number>(g.bays).fill(0)
+    row[g.bayOfCol[it.x]]++
+    cnt.set(c, row)
+  })
+  let cost = 0
+  for (const row of cnt.values()) cost += row.reduce((a, b) => a + b, 0) - Math.max(...row)
+  return cost
 }
 
 export function anneal(o: AnnealOptions): AnnealResult {
@@ -86,7 +106,37 @@ export function anneal(o: AnnealOptions): AnnealResult {
 
   const grid = new Int32Array(W * H).fill(-1)
   const st = new Int32Array(N) // placement index per item
-  const put = (i: number, v: number) => { const c = PL[i][st[i]].cells; for (let k = 0; k < c.length; k++) grid[c[k]] = v }
+  const put = (i: number, v: number) => {
+    const c = PL[i][st[i]].cells
+    for (let k = 0; k < c.length; k++) grid[c[k]] = v
+    if (gOn && G!.of[i] >= 0) regroup(i, v >= 0 ? 1 : -1)
+  }
+  // grouping: cnt[cat * bays + bay] machines of a category per bay; its cost is the ones outside its fullest bay
+  const G = o.groups
+  const GB = G?.bays ?? 1
+  const members = new Int32Array(64), cnt = new Int32Array(64 * GB)
+  if (G) items.forEach((_, i) => { if (G.of[i] >= 0) members[G.of[i]]++ })
+  let gOn = false, gCost = 0
+  const catCost = (c: number) => { let m = 0; for (let b = 0; b < GB; b++) m = Math.max(m, cnt[c * GB + b]); return members[c] - m }
+  const regroup = (i: number, d: number) => {
+    const c = G!.of[i], before = catCost(c)
+    cnt[c * GB + G!.bayOfCol[PL[i][st[i]].cells[0] % W]] += d
+    const delta = catCost(c) - before
+    gCost += delta
+    total -= delta * G!.weight
+  }
+  // (re)count from the current placements and fold the cost into total
+  const groupStart = () => {
+    if (!G) return
+    gOn = false
+    total += gCost * G.weight
+    gCost = 0
+    cnt.fill(0)
+    for (let i = 0; i < N; i++) if (G.of[i] >= 0) cnt[G.of[i] * GB + G.bayOfCol[PL[i][st[i]].cells[0] % W]]++
+    for (let c = 0; c < 64; c++) if (members[c]) gCost += catCost(c)
+    total -= gCost * G.weight
+    gOn = true
+  }
   const fits = (cells: Int32Array) => { for (let k = 0; k < cells.length; k++) if (grid[cells[k]] >= 0) return false; return true }
   items.forEach((it, i) => {
     const key = shapeCells(it).map(([cx, cy]) => it.x + cx + W * (it.y + cy)).sort((a, b) => a - b).join(',')
@@ -123,6 +173,7 @@ export function anneal(o: AnnealOptions): AnnealResult {
     else for (const b of blocs) setPair(b, m, +(mark[b] === stamp))
   }
   for (const b of blocs) rescan(b)
+  groupStart()
 
   const result = (s: Int32Array): AnnealResult => {
     let moved = 0
@@ -133,7 +184,7 @@ export function anneal(o: AnnealOptions): AnnealResult {
       return { ...it, x: p.x, y: p.y, rot: p.rot }
     })
     const sc = scoreBay({ ...o.bay, items: out }, goal)
-    return { kj: sc.kj, value: sc.value, items: out, moved }
+    return { kj: sc.kj, value: sc.value - (G ? groupCost(out, G) * G.weight : 0), items: out, moved }
   }
 
   let cur = total, best = cur, bestSt = st.slice()
@@ -186,18 +237,21 @@ export function anneal(o: AnnealOptions): AnnealResult {
   // Fewer moves for the same score: send moved items back home where the score holds, or trade places with a
   // twin (same shape, kind and draw) that sits on its home. In between, moved items wander among spots that keep
   // the score, so one blocking another's home can step aside.
+  gOn = false
   grid.fill(-1)
   st.set(bestSt)
   for (let i = 0; i < N; i++) put(i, i)
   for (const b of blocs) rescan(b)
-  const twin = items.map((it) => `${it.kind}|${it.need ?? 0}|${it.w}x${it.h}|${JSON.stringify(it.cells ?? null)}`)
+  groupStart()
+  // twins share a category too, so trading their places leaves the grouping count as it is
+  const twin = items.map((it, i) => `${it.kind}|${it.need ?? 0}|${it.w}x${it.h}|${JSON.stringify(it.cells ?? null)}|${G?.of[i] ?? -1}`)
   const goHome = () => {
     for (let changed = true; changed;) {
       changed = false
       for (const i of free_) {
         if (st[i] === home[i]) continue
         const j = free_.find((k) => k !== i && st[k] === home[i] && twin[k] === twin[i])
-        if (j !== undefined) { st[j] = st[i]; st[i] = home[i]; put(i, i); put(j, j); rescan(i); rescan(j); changed = true; continue }
+        if (j !== undefined) { const g = gOn; gOn = false; st[j] = st[i]; st[i] = home[i]; put(i, i); put(j, j); gOn = g; rescan(i); rescan(j); changed = true; continue }
         const old = st[i]
         put(i, -1)
         if (!fits(PL[i][home[i]].cells)) { put(i, i); continue }

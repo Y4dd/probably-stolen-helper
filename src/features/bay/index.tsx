@@ -5,7 +5,7 @@ import {
   canPlace, CATALOG, defaultStore, dims, firstFree, fromCatalog, isExample, kjPerBloc, MAX_SIZE, newUid, normalizeStore, PRESETS,
   scoreBay, shapeCells, STORE_KEY, type Bay, type BayItem, type BayStore, type CatalogItem, type Goal, type PlaceProblem, type Rot,
 } from './model'
-import { better, EFFORT, noticeableKj, SEARCHES, type AnnealResult, type Suggestion } from './solver'
+import { better, EFFORT, groupCost, noticeableKj, SEARCHES, type AnnealResult, type Suggestion } from './solver'
 import { MY_ITEMS, paletteGroups, shortLabel } from './palette'
 import { results, type FullCell } from './results'
 import { links } from './links'
@@ -14,7 +14,7 @@ import { Icon } from '../../lib/Icon'
 import { openSaveLoader } from '../../lib/save/open'
 import { bayPower, powerSplit } from '../../lib/bayPower'
 import { statTag } from '../modules/helpers'
-import { joinBays } from './acrossBays'
+import { GROUP_WEIGHT, joinBays, splitSummary } from './acrossBays'
 import { combineBays } from '../../lib/combineBays'
 import './bay.css'
 
@@ -51,6 +51,7 @@ export default function BayEditor() {
   const [drag, setDrag] = useState<Drag | null>(null)
   const [effort, setEffort] = useLocalStorage<keyof typeof EFFORT>('bay:effort', 'normal')
   const [goal, setGoal] = useLocalStorage<Goal>('bay:goal', 'machines')
+  const [together, setTogether] = useLocalStorage('bay:together', true) // keep a category's machines in one bay
   const [kept, setKept] = useLocalStorage('bay:exampleKept', false)
   const [query, setQuery] = useState('')
   const [hover, setHover] = useState<string | null>(null)
@@ -261,7 +262,8 @@ export default function BayEditor() {
     let left = SEARCHES, top: AnnealResult | null = null
     const joined = store.bays.length > 1 ? joinBays(store.bays) : null
     const src = joined?.bay ?? bay
-    const start = joined ? scoreBay(src, goal) : { kj, value }
+    const groups = joined && together ? joined.groups(GROUP_WEIGHT) : undefined
+    const start = joined ? (({ kj, value }) => ({ kj, value: value - (groups ? groupCost(src.items, groups) * GROUP_WEIGHT : 0) }))(scoreBay(src, goal)) : { kj, value }
     setProgress({ it: 0, total, kj: start.kj })
     setHint('')
     best.current = null
@@ -279,7 +281,7 @@ export default function BayEditor() {
         setProgress({ it: its.reduce((a, b) => a + b, 0), total, kj: top?.kj ?? start.kj })
       }
       w.onerror = () => { stop(); setHint('Auto-arrange failed to run in this browser.') }
-      w.postMessage({ bay: src, seed: Math.floor(Math.random() * 2 ** 31), iterations, goal })
+      w.postMessage({ bay: src, seed: Math.floor(Math.random() * 2 ** 31), iterations, goal, groups })
     }
   }
   // what-ifs: add a bloc or a cell, or take out an item that takes no charge
@@ -305,7 +307,9 @@ export default function BayEditor() {
     const tally = new Map<string, number>()
     for (const c of proposal.across ?? []) tally.set(`${c.name} to ${c.to}`, (tally.get(`${c.name} to ${c.to}`) ?? 0) + 1)
     const across = tally.size ? ` Into another bay: ${[...tally].map(([t, n]) => (n > 1 ? `${n} x ${t}` : t)).join(', ')}.` : ''
-    return `A layout with ${proposal.kj} kJ a night${proposal.all ? ' across your bays' : ''}${d > 0 ? `, ${d} more than yours` : d < 0 ? `, ${-d} less than yours` : ''}${g > 0 ? `, and machines get ${g} kJ more of the power they draw` : ''}.${mv}${across}`
+    const sum = proposal.all && together ? splitSummary(proposal.all) : null
+    const groupsSay = sum ? ` ${sum.bays.join('. ')}.${sum.split.length ? ` Still split, because keeping ${sum.split.join(' and ')} together cost too much power.` : ''}` : ''
+    return `A layout with ${proposal.kj} kJ a night${proposal.all ? ' across your bays' : ''}${d > 0 ? `, ${d} more than yours` : d < 0 ? `, ${-d} less than yours` : ''}${g > 0 ? `, and machines get ${g} kJ more of the power they draw` : ''}.${mv}${across}${groupsSay}`
   })()
 
   const viewing = !!proposal && !peek
@@ -564,10 +568,18 @@ export default function BayEditor() {
               {proposal ? (
                 <button type="button" onClick={closeProposal}>Keep mine</button>
               ) : progress ? null : (
+                <>
+                {store.bays.length > 1 && (
+                  <label className="bay-longer bay-check" title="Keep machines of the same kind (chemistry, plants, water...) in one bay, even if that costs a few kJ">
+                    <input type="checkbox" checked={together} onChange={(e) => setTogether(e.target.checked)} />
+                    <span>Keep kinds together</span>
+                  </label>
+                )}
                 <label className="bay-longer bay-check" title="Try harder: searches about three times as long, for a better chance at the best layout">
                   <input type="checkbox" aria-label="Try harder (slower)" checked={effort === 'thorough'} onChange={(e) => setEffort(e.target.checked ? 'thorough' : 'normal')} />
                   <span aria-hidden="true"><span className="when-wide">Try harder (slower)</span><span className="when-narrow">Try harder</span></span>
                 </label>
+                </>
               )}
               {primaryButton}
             </span>
