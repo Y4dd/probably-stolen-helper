@@ -13,7 +13,7 @@ import { colorOfPart } from '../../lib/partColor'
 import { Icon } from '../../lib/Icon'
 import { openSaveLoader } from '../../lib/save/open'
 import { bayPower, powerSplit } from '../../lib/bayPower'
-import { statTag } from '../modules/helpers'
+import { statTag, statTitle } from '../modules/helpers'
 import { GROUP_WEIGHT, joinBays, splitSummary } from './acrossBays'
 import { combineBays } from '../../lib/combineBays'
 import { broughtSay, floorLeft, fromFloor, keepHelpful, placeFloor } from './floor'
@@ -444,7 +444,7 @@ export default function BayEditor() {
   const dupNo = (it: BayItem) => partNo(shown, it)
   // a long name wraps to a second line; its number stays on the last word
   const nameCell = (it: BayItem) => (
-    <span className="row-main bay-res-name">{it.name}{dupNo(it) && <span className="bay-res-no">{dupNo(it)}</span>}{it.stats && statTag(it.stats) && <span className="bay-tag"> {statTag(it.stats)}</span>}</span>
+    <span className="row-main bay-res-name">{it.name}{dupNo(it) && <span className="bay-res-no">{dupNo(it)}</span>}{it.stats && statTag(it.stats) && <span className="bay-tag" title={statTitle(it.stats)}> {statTag(it.stats)}</span>}</span>
   )
 
   const example = isExample(bay) && !kept
@@ -713,7 +713,7 @@ export default function BayEditor() {
                 <span className="swatch" style={{ '--swatch': colorOfPart(sel) } as CSSProperties} aria-hidden="true" />
                 {/* two lines: name and size; what it does here and whether it holds a cell. The keys are in the idle line and the titles. */}
                 <div className="bay-focus-say">
-                  <p className="bay-sel-a"><strong>{sel.name}</strong>{sel.stats && statTag(sel.stats) && <span className="bay-tag"> {statTag(sel.stats)}</span>} <span className="fine">{sel.w} x {sel.h}</span></p>
+                  <p className="bay-sel-a"><strong>{sel.name}</strong>{sel.stats && statTag(sel.stats) && <span className="bay-tag" title={statTitle(sel.stats)}> {statTag(sel.stats)}</span>} <span className="fine">{sel.w} x {sel.h}</span></p>
                   <p className="bay-sel-b">
                     <span className="fine">{selSays(sel)}<span className="bay-keys-touch">. Tap an empty spot to move it.</span></span>
                     {sel.kind !== 'bloc' && catalogIdOf(sel) !== 'energy-cell' && (

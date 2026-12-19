@@ -10,7 +10,7 @@ import { TRAITS, TYPE_COLOR, type Machine, type Stats } from './data'
 import { reached } from './calc'
 import { bayMask, evaluate, type Goal, type Piece, type Placed } from './layout'
 import { BayGrid, BayKey, BayThumb, Mini } from './parts'
-import { KEYS, nameOf, signed, STAT, statTag, typeColor } from './helpers'
+import { KEYS, nameOf, signed, STAT, statTag, statTitle, typeColor } from './helpers'
 import { defaultGoal, machineInfo, modeOf, ordered, planShop, statsNow, type Amount, type Mode, type ShopPrefs, type ShopResult } from './shopPlan'
 
 const MODES: { id: Mode; label: string; help: string }[] = [
@@ -323,7 +323,7 @@ export default function ShopView({ switcher, onOne }: { switcher: ReactNode; onO
                       <button type="button" className={`row shop-toggle ${tone}`} aria-expanded={isOpen} aria-controls={isOpen ? editId : undefined} onClick={() => toggle(m.key)}>
                         <span className="shop-rank">{i + 1}</span>
                         {shown ? <BayThumb mask={mask} placed={shown} /> : <span className="mod-thumb is-unknown" aria-hidden="true" />}
-                        <b className="shop-name">{m.name}{tag && <span className="shop-tag"> {tag}</span>}</b>
+                        <b className="shop-name">{m.name}{tag && <span className="shop-tag" title={statTitle(statsNow(m))}> {tag}</span>}</b>
                         {/* keyed on the words, so a changed setting replays the flash */}
                         <span key={setting} className={`fine shop-sum ${changed === m.key ? 'flash' : ''}`} onAnimationEnd={() => setChanged(null)}>
                           {moves} · {showFig && mode === 'plan' && <span className="shop-sum-goal">{STAT[goal]}, </span>}{setting}
