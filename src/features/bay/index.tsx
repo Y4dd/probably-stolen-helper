@@ -402,7 +402,7 @@ export default function BayEditor() {
     if (full) return `full. ${fullSays(full)}`
     return n ? `+${n * per} kJ from ${n} PowerBloc${n > 1 ? 's' : ''}` : 'not charged'
   }
-  const { pinned, groups } = paletteGroups(CATALOG, query)
+  const { pinned, groups } = paletteGroups(CATALOG, query, store.bays.some((b) => b.items.some((i) => i.catalogId.startsWith('my-'))))
   const chip = (c: CatalogItem) => {
     const shape = fromCatalog(c)
     const px = Math.max(3, Math.min(8, Math.floor(28 / Math.max(c.w, c.h)))) // preview fits a 28px box

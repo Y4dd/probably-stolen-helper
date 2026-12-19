@@ -159,6 +159,8 @@ const refFootprint = (id: string) => {
 export const CATALOG: CatalogItem[] = [
   { catalogId: 'powerbloc', name: 'PowerBloc', ...refFootprint('powerbloc')!, kind: 'bloc', group: 'basic' },
   { catalogId: 'energy-cell', name: 'Energy Cell', ...refFootprint('energy-cell')!, kind: 'target', group: 'basic' },
+  // 1 x 2 like the Energy Cell, read from a real save's itemShape (Dec 2026); 250 kJ (energy/data.ts)
+  { catalogId: 'energy-cell-mk2', name: 'Energy Cell (Mk. II)', w: 1, h: 2, kind: 'target', group: 'basic' },
   { catalogId: 'my-filter', name: 'Filter', w: 3, h: 4, kind: 'target', group: 'yours' },
   { catalogId: 'my-grow-tube', name: 'Grow tube', w: 3, h: 4, kind: 'target', group: 'yours' },
   { catalogId: 'my-grey-unit', name: 'Grey unit', w: 3, h: 3, kind: 'target', group: 'yours' },
